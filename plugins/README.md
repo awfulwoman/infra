@@ -30,3 +30,28 @@ Filters for processing the declarative `zfs` dictionary structure defined in hos
 - debug:
     msg: "{{ zfs | zfs_backup_datasets }}"
 ```
+
+## Lookup Plugins
+
+Located in `lookup/`. They run on the controller.
+
+### `onepassword_connect`
+
+Reads one field of one 1Password item through Connect. This is how roles and inventory read a secret.
+
+```yaml
+github_stars_token: "{{ lookup('onepassword_connect', 'External - GitHub', 'stars token') }}"
+```
+
+- **Arguments:** the item title, then the field. The field matches a label first, then a field id (a Login or Server item's built-ins are `username` and `password`). The optional `vault='...'` names another vault; the default is the Infra vault.
+- **Settings:** the variables `onepassword_connect_host`, `onepassword_connect_token` (the read token) and `onepassword_connect_vault_id`, set in `inventory/group_vars/infra/core.yaml`.
+- **Failure:** a missing item, missing field, duplicate title or label, empty value, HTTP error or unreachable Connect raises an error that names the title and field and never the value. There is no `default=`: a secret that cannot be read must stop the run.
+- **Cost:** each item is fetched once per run and cached.
+- **Scope:** fields only. Multi-line values and documents are not supported.
+- **Never print the result.** Put it in a task with `no_log: true`. See [`docs/1password-connect.md`](../docs/1password-connect.md).
+
+`op_connect_client.py` is its HTTP client, shared with `scripts/onepassword.py`. `op_audit.py` holds the checks that `playbooks/utility/audit-secrets.yaml` runs. It works on titles, tags and field labels only, never values. Tests are in `tests/test_op_connect_client.py` and `tests/test_op_audit.py`.
+
+### `composition_dns_subdomains`
+
+Scans `roles/composition-*/defaults/main.yaml` for each role's `composition_dns_subdomains` list and returns a dict of composition name to subdomains. `discover_composition_subdomains.py` holds the pure-Python scan, with tests in `tests/test_discover_composition_subdomains.py`.
