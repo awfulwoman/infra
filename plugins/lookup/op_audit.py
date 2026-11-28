@@ -15,6 +15,7 @@ GROUPS = {
     "external": ("External - ", "SECURE_NOTE"),
 }
 BUILTIN_LABELS = {"username", "password", "notesPlain"}
+LOGIN_LIKE = {"LOGIN", "SERVER"}
 
 _LOOKUP = re.compile(
     r"""lookup\(\s*(['"])onepassword_connect\1\s*,\s*(['"])(.+?)\2\s*,\s*(['"])(.+?)\4"""
@@ -91,6 +92,11 @@ def audit(items, refs, corpus):
             if label in referenced.get(it["title"], set()) or field["id"] in referenced.get(it["title"], set()):
                 continue
             if label not in BUILTIN_LABELS and _in_text(label, corpus):
+                continue
+            # A Login or Server item's username is there for autofill and as a record, so it
+            # needs no consumer, whether it is the built-in field or a custom one. The password
+            # still does.
+            if label == "username" and it["category"] in LOGIN_LIKE:
                 continue
             errors.append(f"{it['title']} / {label}: no consumer in the repo")
 

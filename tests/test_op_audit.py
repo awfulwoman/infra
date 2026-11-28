@@ -112,3 +112,26 @@ def test_label_inside_a_longer_name_is_not_a_consumer():
 def test_label_with_spaces_found_quoted():
     items = [item("External - Enable Banking", ["external", "ansible"], fields=[("App ID", True)])]
     assert errors(items, [], "selectattr('label', 'eq', 'App ID')") == []
+
+def test_builtin_username_on_login_and_server_items_needs_no_consumer():
+    # The username is there for autofill and as a record; nothing has to read it.
+    login = item("Infra - X", ["login", "ansible"], "LOGIN", fields=[("username", True), ("password", True)])
+    server = item("Host - Y", ["host", "ansible"], "SERVER", fields=[("username", True)])
+    assert errors([login, server], [("Infra - X", "password", "m.yaml")]) == []
+
+
+def test_username_field_on_a_secure_note_still_needs_a_consumer():
+    items = [item("External - Z", ["external", "ansible"], "SECURE_NOTE", fields=[("username", True)])]
+    assert errors(items) == ["External - Z / username: no consumer in the repo"]
+
+
+def test_login_password_still_needs_a_consumer():
+    items = [item("Infra - X", ["login", "ansible"], "LOGIN", fields=[("username", True), ("password", True)])]
+    assert errors(items) == ["Infra - X / password: no consumer in the repo"]
+
+
+def test_username_label_on_a_login_item_needs_no_consumer_even_when_it_is_a_custom_field():
+    # Some items carry the username as a custom field with a generated id, not the built-in one.
+    it = item("Host - Z", ["host", "ansible"], "SERVER")
+    it["fields"] = [{"id": "2bxa2d7435", "label": "username", "has_value": True}]
+    assert errors([it]) == []

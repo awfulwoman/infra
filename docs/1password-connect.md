@@ -130,7 +130,7 @@ ansible-playbook playbooks/utility/audit-secrets.yaml
 It prints names only, never values, and fails if it finds errors:
 
 - every title a `lookup('onepassword_connect', ...)` names exists exactly once, has that field, and is tagged `ansible`;
-- every field with a value on an `ansible`-tagged item has a consumer: a lookup that names it, or its label as a whole word somewhere in `roles/`, `playbooks/`, `inventory/` or `scripts/` (built-in `username` and `password` need an explicit lookup);
+- every field with a value on an `ansible`-tagged item has a consumer: a lookup that names it, or its label as a whole word somewhere in `roles/`, `playbooks/`, `inventory/` or `scripts/` (a built-in `password` needs an explicit lookup; the built-in `username` of a Login or Server item needs none, since it is there for autofill);
 - every item has exactly one group tag and the matching title prefix, and no duplicate titles.
 
 Category and stray-tag findings are warnings. The checks live in `plugins/lookup/op_audit.py`, with tests in `tests/test_op_audit.py`.

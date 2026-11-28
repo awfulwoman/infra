@@ -122,9 +122,9 @@ def test_promote_refuses_without_a_staged_value(vault_file):
 
 
 def test_vault_file_for_host_points_at_its_credentials_file():
-    path = rotate.vault_file_for("server-8gb-backups")
-    assert path.parts[-3:] == ("server-8gb-backups", "vault_credentials.yaml")[-2:] or path.name == "vault_credentials.yaml"
-    assert path.parent.name == "server-8gb-backups"
+    path = rotate.vault_file_for("raspberry-pi4-2gb-pikvm")
+    assert path.parts[-3:] == ("raspberry-pi4-2gb-pikvm", "vault_credentials.yaml")[-2:] or path.name == "vault_credentials.yaml"
+    assert path.parent.name == "raspberry-pi4-2gb-pikvm"
 
 
 def test_vault_file_for_host_rejects_path_tricks():
