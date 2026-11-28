@@ -10,7 +10,7 @@ A `zfs` host variable (defined in `host_vars`) drives the role. This variable de
 |---|---|---|
 | `zfs` | _(required)_ | Declarative ZFS structure defined in `host_vars`. Must include pool names, optional `vdevs`, and dataset definitions with optional `properties`. |
 | `zfs_pools_create` | `false` | Allow the role to create pools that do not exist. Disabled by default as a safety measure: pools must exist before the role provisions datasets. |
-| `vault_zfs_passphrase` | _(required if encryption used)_ | Passphrase for encrypted datasets, stored in Ansible Vault. The role writes it to `/root/zfs/passphrase`. A systemd service loads it at boot. |
+| `system_zfs_passphrase_item` | `Host - Backups` | 1Password item holding the field `zfs passphrase`, the passphrase for encrypted datasets (only needed if encryption is used). The role writes it to `/root/zfs/passphrase`. A systemd service loads it at boot. |
 
 ## Encryption
 

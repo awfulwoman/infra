@@ -1,1 +1,4 @@
 zfs_pools_create: false
+
+# 1Password item whose "zfs passphrase" field unlocks the encrypted datasets.
+system_zfs_passphrase_item: "Host - Backups"

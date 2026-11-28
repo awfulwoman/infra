@@ -1,0 +1,9 @@
+# Migration scaffolding (infra#338): copies the ZFS pool passphrase into 1Password.
+# Run with -e provision_host=server-8gb-backups (the value lives in that host's host_vars).
+# The vault variable is removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
+provision_items:
+  - title: "Host - Backups"
+    category: server
+    tags: [host, ansible]
+    fields:
+      - { label: zfs passphrase, type: concealed, value: "{{ vault_zfs_passphrase }}" }
