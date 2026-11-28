@@ -150,7 +150,7 @@ opencode's own `websearch` tool — the built-in one, not the SearXNG MCP server
 
 ## ha-mcp
 
-Registers Home Assistant's MCP server (`composition-ha-mcp` on homebrain, `https://ha-mcp.<domain>/<secret path>`) as a `remote` server named `homeassistant`. The endpoint has no auth beyond its secret path (`vault_composition_ha_mcp_secret_path`), so the full URL goes in `~/.config/opencode-secrets/ha-mcp.env` (mode 0600), sourced by the wrapper; the config holds `{env:HA_MCP_URL}`. Rotating the path means redeploying both roles.
+Registers Home Assistant's MCP server (`composition-ha-mcp` on homebrain, `https://ha-mcp.<domain>/<secret path>`) as a `remote` server named `homeassistant`. The endpoint has no auth beyond its secret path (1Password `App - HA MCP` › `secret path`), so the full URL goes in `~/.config/opencode-secrets/ha-mcp.env` (mode 0600), sourced by the wrapper; the config holds `{env:HA_MCP_URL}`. Rotating the path means redeploying both roles.
 
 Variables: `system_opencode_ha_mcp` (on/off), `_url`, `_env_file`.
 
@@ -221,7 +221,7 @@ agent makes inherits the sandbox. Without the flag, the wrapper still runs
 - Binds to `system_opencode_serve_host` (the Tailscale address) on
   `system_opencode_serve_port`. The web UI, `/doc` and `/openapi.json` answer
   without credentials; `/api/*` needs HTTP Basic, username `opencode`.
-- The password is `vault_opencode_serve_password` (encrypted in `vars/main.yaml`), written to
+- The password is 1Password `App - OpenCode` › `serve password`, written to
   `~/.config/opencode-secrets/serve.env` (0600) and passed to the server via
   `OPENCODE_SERVER_PASSWORD`. The sandbox cannot read the file, but the server
   process, and so its agent, can see the variable.
@@ -231,8 +231,4 @@ agent makes inherits the sandbox. Without the flag, the wrapper still runs
   pack. Terminals (persistent PTY) were not verified to stay inside the sandbox.
 
 To enable, set `system_opencode_serve: true` in the host's vars. To rotate the
-password, replace the value in `vars/main.yaml`:
-
-```bash
-openssl rand -hex 32 | tr -d '\n' | ansible-vault encrypt_string --stdin-name vault_opencode_serve_password
-```
+password, change the field in 1Password (make a value with `openssl rand -hex 32`) and deploy.

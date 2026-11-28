@@ -245,7 +245,7 @@ system_opencode_websearch: false
 # no auth of its own: the secret path is the credential, so the whole URL lives
 # in the 0600 env file and the config only holds {env:HA_MCP_URL}.
 system_opencode_ha_mcp: true
-system_opencode_ha_mcp_url: "https://ha-mcp.{{ domainname_infra }}{{ vault_composition_ha_mcp_secret_path }}"
+system_opencode_ha_mcp_url: "https://ha-mcp.{{ domainname_infra }}{{ lookup('onepassword_connect', 'App - HA MCP', 'secret path') }}"
 system_opencode_ha_mcp_env_file: "{{ system_opencode_secrets_dir }}/ha-mcp.env"
 
 # --- github ----------------------------------------------------------------
@@ -293,6 +293,6 @@ system_opencode_serve_port: 4096
 system_opencode_serve_workdir: "{{ ansible_facts.user_dir }}/Code"
 # HTTP Basic password for the API; the username is always `opencode`.
 # Without it opencode prints a random one at every start.
-system_opencode_serve_password: "{{ vault_opencode_serve_password }}"
+system_opencode_serve_password: "{{ lookup('onepassword_connect', 'App - OpenCode', 'serve password') }}"
 system_opencode_serve_env_file: "{{ system_opencode_secrets_dir }}/serve.env"
 system_opencode_serve_unit: opencode-serve

@@ -9,12 +9,10 @@
 
 | Variable | Purpose |
 |---|---|
-| `vault_composition_ha_mcp_secret_path` | `MCP_SECRET_PATH`, e.g. `/private_<random>` (leading slash) |
-| `vault_composition_ha_mcp_homeassistant_token` | HA long-lived access token (Profile > Security). Admin user recommended |
+| 1Password `App - HA MCP` › `secret path` | `MCP_SECRET_PATH`, e.g. `/private_<random>` (leading slash) |
+| 1Password `App - HA MCP` › `homeassistant token` | HA long-lived access token (Profile > Security). Admin user recommended |
 
-```bash
-ansible-vault encrypt_string "/private_$(openssl rand -hex 32)" --name 'vault_composition_ha_mcp_secret_path'
-```
+Make the secret path with `echo "/private_$(openssl rand -hex 32)"` and store it in the 1Password field above.
 
 ## Decisions
 
