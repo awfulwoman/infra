@@ -1,0 +1,11 @@
+# Migration scaffolding (infra#338/#341): copies the site deployer key pair into 1Password.
+# Run with: -e @inventory/group_vars/sitedeployment/vault.yaml  (the vault file, decrypted)
+# The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
+provision_items:
+  - title: "External - Site Deployer"
+    category: secure_note
+    tags: [external, ansible]
+    fields:
+      - { label: user, type: string, value: "{{ vault_sitedeployer_user }}" }
+      - { label: public key, type: string, value: "{{ vault_sitedeployer_publickey }}" }
+      - { label: private key, type: concealed, value: "{{ vault_sitedeployer_privatekey }}" }

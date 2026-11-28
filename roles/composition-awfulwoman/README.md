@@ -10,7 +10,7 @@ The container handles multiple hostnames: the primary personal domain, plus two 
 |----------|---------|
 | `awfulwoman_sites_base` | Base path for site content on the host (default: `/fastpool/sites`) |
 | `awfulwoman_path` | Full path to the site content directory |
-| `awfulwoman_deploy_user` | OS user that CI/CD deploys content as (`vault_sitedeployer_user`) |
+| `awfulwoman_deploy_user` | OS user that CI/CD deploys content as (1Password `External - Site Deployer` › `user`) |
 | `awfulwoman_deploy_group` | Shared group between the deploy user and the nginx container user (default: `nginx`) |
 
 ## Volumes
@@ -23,7 +23,7 @@ The container handles multiple hostnames: the primary personal domain, plus two 
 ## Integrations
 
 - **Traefik**: Routes `{{ domainname_personal }}`, `{{ vault_domainname_wc }}`, and `{{ vault_domainname_se }}` to the container, with Let's Encrypt TLS.
-- **Deploy user**: A separate system user (`vault_sitedeployer_user`), with an authorized SSH key, deploys content to `awfulwoman_path`. Both the deploy user and the Ansible user belong to the `nginx` group, for shared directory access.
+- **Deploy user**: A separate system user (1Password `External - Site Deployer` › `user`), with an authorized SSH key, deploys content to `awfulwoman_path`. Both the deploy user and the Ansible user belong to the `nginx` group, for shared directory access.
 
 ## Notes
 

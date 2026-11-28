@@ -1,0 +1,7 @@
+---
+# The deployment account and the public SSH key authorised for it. Both are
+# fields of the 1Password item "External - Site Deployer". The item's
+# "private key" field holds the matching private key, which only the
+# deploying pipeline needs.
+user_site_deployment_user: "{{ lookup('onepassword_connect', 'External - Site Deployer', 'user') }}"
+user_site_deployment_public_key: "{{ lookup('onepassword_connect', 'External - Site Deployer', 'public key') }}"
