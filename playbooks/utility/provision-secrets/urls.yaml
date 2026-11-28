@@ -1,0 +1,18 @@
+# Migration scaffolding (infra#340): login URLs so the browser can autofill the Infra - * items
+# that have no personal-vault counterpart. Delete with the other provision-secrets specs once infra#285 closes.
+provision_items:
+  - title: "Infra - OpenWebRX"
+    category: login
+    tags: [login, ansible]
+    urls: ["https://openwebrx.{{ domainname_infra }}"]
+    fields: []
+  - title: "Infra - Syncthing"
+    category: login
+    tags: [login, ansible]
+    urls: ["https://syncthing-camina.{{ domainname_infra }}"]
+    fields: []
+  - title: "Infra - Wiki Site"
+    category: login
+    tags: [login, ansible]
+    urls: ["https://wiki.{{ domainname_infra }}"]
+    fields: []
