@@ -13,7 +13,7 @@ The role installs `nut` and `nut-client`, then deploys two configuration files t
 
 | Variable | Description |
 |---|---|
-| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (`vault_nut_user_password`). |
+| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (1Password `App - NUT` › `user password`). |
 
 ## Design Notes
 

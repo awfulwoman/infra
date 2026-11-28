@@ -168,7 +168,7 @@ composition_hermes_nabu_disabled_toolsets:
 composition_hermes_nabu_matrix: true
 composition_hermes_nabu_matrix_homeserver: "https://matrix.{{ domainname_infra }}"
 composition_hermes_nabu_matrix_user_id: "@nabu:matrix.{{ domainname_infra }}"
-composition_hermes_nabu_matrix_access_token: "{{ vault_hermes_nabu_matrix_access_token }}"
+composition_hermes_nabu_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes nabu token') }}"
 composition_hermes_nabu_matrix_device_id: "9Qy6AoJuoL"
 composition_hermes_nabu_matrix_allowed_users:
   - "@awfulwoman:matrix.{{ domainname_infra }}"
@@ -272,7 +272,7 @@ composition_hermes_jarvis_conduit_speech_voice: "Old Mortlake"
 composition_hermes_jarvis_matrix: true
 composition_hermes_jarvis_matrix_homeserver: "https://matrix.{{ domainname_infra }}"
 composition_hermes_jarvis_matrix_user_id: "@jarvis:matrix.{{ domainname_infra }}"
-composition_hermes_jarvis_matrix_access_token: "{{ vault_hermes_jarvis_matrix_access_token }}"
+composition_hermes_jarvis_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes jarvis token') }}"
 composition_hermes_jarvis_matrix_device_id: "A6ZT7fkulU"
 composition_hermes_jarvis_matrix_allowed_users:
   - "@awfulwoman:matrix.{{ domainname_infra }}"
@@ -292,4 +292,4 @@ composition_hermes_jarvis_matrix_allowed_users:
 # -------------------------------------------------------------------
 composition_open_webui_openai_apis:
   - url: "http://hermes-jarvis:8642/v1"
-    key: "{{ vault_hermes_jarvis_api_server_key }}"
+    key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"

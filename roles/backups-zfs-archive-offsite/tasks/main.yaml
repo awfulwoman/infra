@@ -48,9 +48,8 @@
   ansible.posix.authorized_key:
     user: "{{ backups_zfs_archive_offsite_user }}"
     state: present
-    key: "{{ vault_zfsbackups_public_key }}"
+    key: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups public key') }}"
     key_options: 'restrict,command="/usr/local/bin/restrict_commands.sh"'
-  when: vault_zfsbackups_public_key is defined
 
 - name: Check if destination dataset exists
   become: true

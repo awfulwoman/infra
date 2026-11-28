@@ -83,7 +83,7 @@
     fail_msg: >-
       composition_hermes_jarvis_api_server is true but no key is set. Without
       API_SERVER_KEY anything on {{ default_docker_network }} could drive the
-      agent. Set vault_hermes_jarvis_api_server_key.
+      agent. Set the 1Password field `App - Hermes Jarvis` › `api server key`.
     quiet: true
   when: state | default('present') == 'present' and composition_hermes_jarvis_api_server
 
@@ -98,7 +98,7 @@
       and/or user id is unset. Hermes requires all three
       (hermes_cli/web_server_messaging.py required_env) - set
       composition_hermes_jarvis_matrix_homeserver and _user_id, and
-      vault_hermes_jarvis_matrix_access_token in the vault.
+      the 1Password field `App - Matrix` › `hermes jarvis token`.
     quiet: true
   when: state | default('present') == 'present' and composition_hermes_jarvis_matrix
 

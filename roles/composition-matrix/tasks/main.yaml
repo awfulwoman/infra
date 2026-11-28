@@ -48,7 +48,7 @@
     fail_msg: >-
       composition_matrix_allow_registration is true but no token is set.
       Without one, continuwuity mints a random token and only prints it to
-      the container's first-boot logs. Set vault_matrix_registration_token,
+      the container's first-boot logs. Set the 1Password field `App - Matrix` › `registration token`,
       or set composition_matrix_allow_registration to false.
     quiet: true
   when: state | default('present') == 'present' and composition_matrix_allow_registration

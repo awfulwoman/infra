@@ -11,7 +11,7 @@ The role connects Open WebUI to an Ollama instance through `OLLAMA_BASE_URL`. By
 ```yaml
 composition_open_webui_openai_apis:
   - url: "http://hermes-jarvis:8642/v1"
-    key: "{{ vault_hermes_jarvis_api_server_key }}"
+    key: "{{ 1Password `App - Hermes Jarvis` › `api server key` }}"
 ```
 
 Open WebUI consumes these as two semicolon-separated env lists (`OPENAI_API_BASE_URLS`, `OPENAI_API_KEYS`) **paired up by position**, so an entry missing its key would silently shift every later endpoint onto the wrong credential. `tasks/main.yaml` asserts both fields are present on every entry rather than letting that happen. An empty list sets `ENABLE_OPENAI_API=False` and leaves Ollama as the only backend.
@@ -28,7 +28,7 @@ The endpoint does not have to be a plain inference server. [`composition-hermes-
 
 Open WebUI's environment variables are a **first-boot seed only**. On start it copies them into the `config` table in `webui.db`, and from then on the database wins - `models/config.py`'s `seed_defaults` says so outright ("Existing DB values take precedence over defaults") and inserts only `if key not in existing_keys`.
 
-This silently breaks key rotation. Change `vault_hermes_jarvis_api_server_key`, redeploy, and Hermes starts accepting only the new key while Open WebUI keeps presenting the old one from its database - every place you would check (the vault, both `.environment_vars` files, `docker exec … printenv`) shows the new value, and the endpoint still 401s.
+This silently breaks key rotation. Change 1Password `App - Hermes Jarvis` › `api server key`, redeploy, and Hermes starts accepting only the new key while Open WebUI keeps presenting the old one from its database - every place you would check (the vault, both `.environment_vars` files, `docker exec … printenv`) shows the new value, and the endpoint still 401s.
 
 `composition_open_webui_persistent_config: false` (the default here) sets `ENABLE_PERSISTENT_CONFIG=False`, which makes `persistent_enabled_for()` return False for every key, so `Config.get()` returns the env-derived default on each boot and this role stays authoritative.
 

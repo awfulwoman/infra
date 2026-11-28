@@ -24,10 +24,10 @@ Do these steps in order.
    ```bash
    ansible-vault encrypt_string "$(openssl rand -hex 32)Aa1!" --name 'vault_offsite_storagebox_password'
    ansible-vault encrypt_string "$(openssl rand -hex 32)Aa1!" --name 'vault_offsite_storagebox_subaccount_password'
-   ansible-vault encrypt_string "$(openssl rand -hex 32)" --name 'vault_offsite_restic_repo_password'
+   ansible-vault encrypt_string "$(openssl rand -hex 32)" --name '1Password `Host - Backups` › `offsite restic repo password`'
    ```
 
-2. Copy `vault_offsite_restic_repo_password` to a place that does not depend on this infrastructure. Without it the Offsite copy cannot be read.
+2. Copy 1Password `Host - Backups` › `offsite restic repo password` to a place that does not depend on this infrastructure. Without it the Offsite copy cannot be read.
 3. Run the playbook that has `infra-public-resources`. Terraform creates the Storage Box and its `restic` sub-account, and the play prints the sub-account's host and user.
 4. Put those two values in the backup server's `host_vars`, and set `backups_restic_offsite_enabled: true`.
 5. Run the backup server's playbook. The role installs an SSH key on the sub-account, initialises the repository, and installs the cron jobs.

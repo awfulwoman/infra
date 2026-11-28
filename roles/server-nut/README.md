@@ -19,7 +19,7 @@ The role also deploys a UFW application profile (`nut.ufw.profile`) to `/etc/ufw
 
 | Variable | Description |
 |---|---|
-| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (`vault_nut_user_password`). |
+| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (1Password `App - NUT` › `user password`). |
 
 ## Design Notes
 

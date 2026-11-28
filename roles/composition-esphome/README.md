@@ -55,8 +55,8 @@ Packages cannot see Ansible substitutions directly. They can see only `!secret`,
 
 | Secret | Vault variable |
 |---|---|
-| `wifi_ssid` | `vault_homenetwork_ssid_24ghz` (`group_vars/infra/vault_home_wifi.yaml`) — the 2.4GHz-only SSID, since these are all ESP32/ESP8266 boards |
-| `wifi_password` | `vault_homenetwork_password` (same file, shared with the main home network) |
+| `wifi_ssid` | 1Password `Hardware - Home WiFi` › `ssid 2.4ghz` (`group_vars/infra/vault_home_wifi.yaml`) — the 2.4GHz-only SSID, since these are all ESP32/ESP8266 boards |
+| `wifi_password` | 1Password `Hardware - Home WiFi` › `password` (same file, shared with the main home network) |
 | `api_key` | 1Password `App - ESPHome` › `api key` |
 | `ota_password` | 1Password `App - ESPHome` › `ota password` |
 | `ap_password` | 1Password `App - ESPHome` › `ap password` |

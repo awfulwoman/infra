@@ -206,8 +206,8 @@ zfs:
           - /dev/disk/by-id/scsi-SATA_ST4000VN008-2DR1_ZDHB880S
       - type: mirror
         disks:
-          - "/dev/disk/by-id/{{ vault_ironwolfpro_16tb_alpha }}"
-          - "/dev/disk/by-id/{{ vault_ironwolfpro_16tb_beta }}"
+          - "/dev/disk/by-id/{{ lookup('onepassword_connect', 'Host - Storage', 'drive serial 01') }}"
+          - "/dev/disk/by-id/{{ lookup('onepassword_connect', 'Host - Storage', 'drive serial 02') }}"
     datasets:
       shared:
         datasets:

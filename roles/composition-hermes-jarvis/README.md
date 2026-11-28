@@ -147,7 +147,7 @@ curl -s -X POST https://<homeserver>/_matrix/client/v3/login \
   -d '{"type":"m.login.password","identifier":{"type":"m.id.user","user":"jarvis"},"password":"<account password>"}'
 ```
 
-The response's `access_token` is `vault_hermes_jarvis_matrix_access_token`.
+The response's `access_token` is 1Password `App - Matrix` › `hermes jarvis token`.
 
 ## GitHub
 
@@ -251,10 +251,10 @@ choices:
 | Variable | Required | Description |
 |----------|----------|--------------|
 | `vault_hermes_jarvis_dashboard_username` | when dashboard is on | Dashboard login (defaults to `vault_server_username`) |
-| `vault_hermes_jarvis_dashboard_password` | when dashboard is on | Dashboard password |
-| `vault_hermes_jarvis_dashboard_secret` | when dashboard is on | Signs session cookies; without it sessions die on restart |
-| `vault_hermes_jarvis_api_server_key` | when API server is on | Bearer key for the API endpoint |
-| `vault_hermes_jarvis_matrix_access_token` | when Matrix is on | Full account access - see Matrix section above |
+| 1Password `Infra - Hermes Jarvis` › `password` | when dashboard is on | Dashboard password |
+| 1Password `App - Hermes Jarvis` › `dashboard secret` | when dashboard is on | Signs session cookies; without it sessions die on restart |
+| 1Password `App - Hermes Jarvis` › `api server key` | when API server is on | Bearer key for the API endpoint |
+| 1Password `App - Matrix` › `hermes jarvis token` | when Matrix is on | Full account access - see Matrix section above |
 
 Generate secrets with `openssl rand -hex 32`.
 

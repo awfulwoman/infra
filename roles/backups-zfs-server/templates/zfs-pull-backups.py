@@ -10,7 +10,7 @@ import atexit
 import signal
 
 DEFAULT_destination = "{{ backups_zfs_server_local_dataset }}"
-DEFAULT_user="{{ vault_zfsbackups_user }}"
+DEFAULT_user="{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }}"
 DEFAULT_debug = False
 DEFAULT_quiet = False
 STALE_LOCK_HOURS = {{ backups_zfs_server_stale_lock_hours }}

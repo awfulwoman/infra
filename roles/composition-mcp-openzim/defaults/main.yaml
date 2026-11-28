@@ -9,7 +9,7 @@ composition_dns_subdomains:
   - zim
   - wiki
 
-composition_openzim_mcp_auth_token: "{{ vault_openzim_mcp_auth_token }}"
+composition_openzim_mcp_auth_token: "{{ lookup('onepassword_connect', 'App - MCP OpenZIM', 'auth token') }}"
 
 composition_openzim_mcp_zim_files:
   - url: https://lb.download.kiwix.org/zim/wikipedia/wikipedia_en_all_maxi_2026-02.zim

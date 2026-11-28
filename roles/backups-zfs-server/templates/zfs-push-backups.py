@@ -8,7 +8,7 @@ import os
 import atexit
 import signal
 
-DEFAULT_user="{{ vault_zfsbackups_user }}"
+DEFAULT_user="{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }}"
 DEFAULT_strip_prefix = "{{ backups_zfs_server_local_dataset }}"
 DEFAULT_debug = False
 DEFAULT_quiet = False

@@ -1,0 +1,24 @@
+# Migration scaffolding (infra#338): copies vault values into 1Password.
+# Run with the default host (camina)
+# The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
+provision_items:
+  - title: "App - NUT"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: user password, type: concealed, value: "{{ vault_nut_user_password }}" }
+  - title: "Hardware - Home WiFi"
+    category: secure_note
+    tags: [hardware, ansible]
+    fields:
+      - { label: password, type: concealed, value: "{{ vault_homenetwork_password }}" }
+      - { label: ssid, type: string, value: "{{ vault_homenetwork_ssid }}" }
+      - { label: ssid 2.4ghz, type: string, value: "{{ vault_homenetwork_ssid_24ghz }}" }
+  - title: "Host - Backups"
+    category: server
+    tags: [host, ansible]
+    fields:
+      - { label: offsite restic repo password, type: concealed, value: "{{ vault_offsite_restic_repo_password }}" }
+      - { label: zfs backups private key, type: concealed, value: "{{ vault_zfsbackups_privatekey_b64 }}" }
+      - { label: zfs backups public key, type: string, value: "{{ vault_zfsbackups_public_key }}" }
+      - { label: zfs backups user, type: string, value: "{{ vault_zfsbackups_user }}" }

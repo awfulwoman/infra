@@ -11,7 +11,7 @@ backups_restic_offsite_sftp_password: "{{ vault_offsite_storagebox_subaccount_pa
 
 # Path of the repository inside the sub-account's home directory.
 backups_restic_offsite_repo_path: restic
-backups_restic_offsite_repo_password: "{{ vault_offsite_restic_repo_password }}"
+backups_restic_offsite_repo_password: "{{ lookup('onepassword_connect', 'Host - Backups', 'offsite restic repo password') }}"
 
 # Where the replicas live, and which clients' datasets are in scope. Both
 # default to what backups-zfs-server already uses.

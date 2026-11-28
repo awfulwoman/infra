@@ -1,4 +1,4 @@
 network={
-       ssid="{{ vault_homenetwork_ssid }}"
-       psk="{{ vault_homenetwork_password }}"
+       ssid="{{ lookup('onepassword_connect', 'Hardware - Home WiFi', 'ssid') }}"
+       psk="{{ lookup('onepassword_connect', 'Hardware - Home WiFi', 'password') }}"
 }

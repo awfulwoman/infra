@@ -4,8 +4,8 @@ This role writes a minimal `wpa_supplicant.conf` to `/etc/wpa_supplicant/wpa_sup
 
 Credentials are pulled from Ansible Vault variables:
 
-- `vault_homenetwork_ssid` — the WiFi network name
-- `vault_homenetwork_password` — the WPA2 pre-shared key
+- 1Password `Hardware - Home WiFi` › `ssid` — the WiFi network name
+- 1Password `Hardware - Home WiFi` › `password` — the WPA2 pre-shared key
 
 ## Notes
 

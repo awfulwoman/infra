@@ -49,7 +49,7 @@
 # TODO: is this still needed?
 - name: Publish backup server public key as fact
   ansible.builtin.set_fact:
-    public_key: "{{ vault_zfsbackups_public_key }}"
+    public_key: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups public key') }}"
 
 - name: Ensure script working dir exists
   become: true
@@ -168,7 +168,7 @@
 
 - name: Ensure SSH backup user key exists
   ansible.builtin.copy:
-    content: "{{ vault_zfsbackups_privatekey_b64 | b64decode }}"
+    content: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups private key') | b64decode }}"
     dest: "/home/{{ ansible_user }}/.ssh/id_rsa"
     mode: "0600"
     owner: "{{ ansible_user }}"
@@ -186,7 +186,7 @@
 - name: Ensure SSH backup user key exists for root
   become: true
   ansible.builtin.copy:
-    content: "{{ vault_zfsbackups_privatekey_b64 | b64decode }}"
+    content: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups private key') | b64decode }}"
     dest: "/root/.ssh/id_rsa"
     mode: "0600"
     owner: root
@@ -233,7 +233,7 @@
       {{ backups_zfs_server_script_path }}/zfs-pull-backups \
         --host {{ hostvars[item].ansible_host }} \
         --name {{ item }} \
-        --user {{ vault_zfsbackups_user }} \
+        --user {{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }} \
         --datasets {{ _datasets | map(attribute='dataset') | join(' ') }}{% if backups_zfs_server_mqtt_enabled %} \
         --mqtt-host {{ backups_zfs_server_mqtt_host }} \
         --mqtt-topic-prefix {{ backups_zfs_server_mqtt_topic_prefix }} \
@@ -342,7 +342,7 @@
       nice -n 19 ionice -c 3
       {{ backups_zfs_server_script_path }}/zfs-push-backups
       --host {{ item }}
-      --user {{ vault_zfsbackups_user }}
+      --user {{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }}
       --destination {{ _offsite_destination }}
       --datasets {{ offsite_datasets | default([]) | join(' ') }}
       {{ _bwlimit_arg }}

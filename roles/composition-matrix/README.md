@@ -66,7 +66,7 @@ prints it to `docker logs matrix`, regardless of whether
 `registration_token` is set - the log message says so explicitly
 ("The registration token you set in your configuration will not function
 until you create an account using the token above"). Register the first
-(admin) account with that logged token; `vault_matrix_registration_token`
+(admin) account with that logged token; 1Password `App - Matrix` › `registration token`
 only takes effect for accounts created after that.
 
 The first account registered becomes the instance admin automatically
@@ -85,13 +85,13 @@ role.
 | `composition_matrix_log` | `info` | `CONTINUWUITY_LOG` level |
 | `composition_matrix_allow_federation` | `false` | Hardcoded off - see above |
 | `composition_matrix_allow_registration` | `true` | Gated by the token below |
-| `composition_matrix_registration_token` | `{{ vault_matrix_registration_token }}` | Required whenever registration is open |
+| `composition_matrix_registration_token` | `{{ 1Password `App - Matrix` › `registration token` }}` | Required whenever registration is open |
 
 ## Vault variables
 
 | Variable | Required | Description |
 |----------|----------|--------------|
-| `vault_matrix_registration_token` | when registration is open | Static token needed to register any account |
+| 1Password `App - Matrix` › `registration token` | when registration is open | Static token needed to register any account |
 
 Generate it with `openssl rand -hex 32`, per `.opencode/rules/ansible-vault.md`.
 
@@ -109,11 +109,11 @@ Registers subdomain: `matrix`
 
 The host needs a Traefik (`composition-reverseproxy`) for clients to reach
 it by name. Add `matrix` to that host's `compositions:` list and give it
-`vault_matrix_registration_token` in
+1Password `App - Matrix` › `registration token` in
 `inventory/host_vars/<host>/vault_matrix.yaml`:
 
 ```bash
-ansible-vault encrypt_string "$(openssl rand -hex 32)" --name 'vault_matrix_registration_token'
+ansible-vault encrypt_string "$(openssl rand -hex 32)" --name '1Password `App - Matrix` › `registration token`'
 ```
 
 After the first deploy, run `infra-named` on bertha to publish the `matrix`
@@ -121,7 +121,7 @@ CNAME. Then check `docker logs matrix` for the one-time bootstrap token
 (see "Registration" above) and use it to register the owner's account
 against `https://matrix.<domain>` with any standard Matrix client - that
 account becomes the instance admin. Register the Hermes agent's account
-afterwards, using `vault_matrix_registration_token` instead.
+afterwards, using 1Password `App - Matrix` › `registration token` instead.
 
 ## Removing it
 

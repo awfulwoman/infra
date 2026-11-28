@@ -33,4 +33,4 @@ composition_matrix_allow_federation: false
 # so this is mandatory rather than left blank. See tasks/main.yaml assert.
 # -------------------------------------------------------------------
 composition_matrix_allow_registration: true
-composition_matrix_registration_token: "{{ vault_matrix_registration_token | default('') }}"
+composition_matrix_registration_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'registration token') }}"

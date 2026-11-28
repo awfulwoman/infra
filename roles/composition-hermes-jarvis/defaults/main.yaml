@@ -130,10 +130,10 @@ composition_hermes_jarvis_dashboard_font: ""
 composition_hermes_jarvis_dashboard: true
 composition_hermes_jarvis_dashboard_port: 9119
 composition_hermes_jarvis_dashboard_username: "{{ vault_hermes_jarvis_dashboard_username | default(vault_server_username) }}"
-composition_hermes_jarvis_dashboard_password: "{{ vault_hermes_jarvis_dashboard_password | default('') }}"
+composition_hermes_jarvis_dashboard_password: "{{ lookup('onepassword_connect', 'Infra - Hermes Jarvis', 'password') }}"
 # Signs dashboard session cookies. Without it every container restart
 # invalidates open sessions.
-composition_hermes_jarvis_dashboard_secret: "{{ vault_hermes_jarvis_dashboard_secret | default('') }}"
+composition_hermes_jarvis_dashboard_secret: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'dashboard secret') }}"
 
 # -------------------------------------------------------------------
 # API SERVER
@@ -143,7 +143,7 @@ composition_hermes_jarvis_dashboard_secret: "{{ vault_hermes_jarvis_dashboard_se
 # -------------------------------------------------------------------
 composition_hermes_jarvis_api_server: false
 composition_hermes_jarvis_api_server_port: 8642
-composition_hermes_jarvis_api_server_key: "{{ vault_hermes_jarvis_api_server_key | default('') }}"
+composition_hermes_jarvis_api_server_key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"
 
 # Ansible owns config.yaml. Set false to template it once and then leave a
 # hand-edited or `hermes setup`-written file alone on later runs.
@@ -165,7 +165,7 @@ composition_hermes_jarvis_matrix: false
 composition_hermes_jarvis_matrix_homeserver: ""
 composition_hermes_jarvis_matrix_user_id: ""
 # Full account access - see README.
-composition_hermes_jarvis_matrix_access_token: "{{ vault_hermes_jarvis_matrix_access_token | default('') }}"
+composition_hermes_jarvis_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes jarvis token') }}"
 composition_hermes_jarvis_matrix_allowed_users: []
 # Pins a stable device ID for E2EE. Without one, Hermes gets a fresh device
 # (and therefore fresh keys) on every restart, and history stops decrypting.
