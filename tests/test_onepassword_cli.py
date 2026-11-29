@@ -195,6 +195,97 @@ def test_tags_are_unioned_never_removed():
     assert {"label": "(tags)", "change": "updated"} in changes
 
 
+def absent(label="old", **over):
+    return {"label": label, "state": "absent", **over}
+
+
+def test_absent_removes_the_field_and_keeps_the_others():
+    item = existing([{"id": "f1", "label": "token", "type": "CONCEALED", "value": "v"},
+                     {"id": "f2", "label": "Old", "type": "CONCEALED", "value": "w"}])
+    action, body, changes = op.build_plan(item, spec(fields=[absent()]))
+    assert action == "updated"
+    assert [f["label"] for f in body["fields"]] == ["token"]
+    assert changes == [{"label": "old", "change": "removed"}]
+    assert len(item["fields"]) == 2  # the input is not modified
+
+
+def test_absent_field_that_is_not_there_is_ok():
+    item = existing([{"id": "f1", "label": "token", "type": "CONCEALED", "value": "v"}])
+    assert op.build_plan(item, spec(fields=[absent()])) == ("ok", None, [])
+
+
+def test_absent_removes_every_field_with_that_label():
+    item = existing([{"id": "f1", "label": "old", "type": "STRING", "value": "a"},
+                     {"id": "f2", "label": "old", "type": "STRING"}])
+    _, body, changes = op.build_plan(item, spec(fields=[absent()]))
+    assert body["fields"] == []
+    assert changes == [{"label": "old", "change": "removed"}]
+
+
+def test_absent_only_removes_from_the_named_section():
+    item = existing([{"id": "f1", "label": "old", "type": "STRING", "value": "top"},
+                     {"id": "f2", "label": "old", "type": "STRING", "value": "in", "section": {"id": "s1"}}],
+                    sections=[{"id": "s1", "label": "Extra"}])
+    _, body, _ = op.build_plan(item, spec(fields=[absent(section="Extra")]))
+    assert [f["id"] for f in body["fields"]] == ["f1"]
+    _, body, _ = op.build_plan(item, spec(fields=[absent()]))
+    assert [f["id"] for f in body["fields"]] == ["f2"]
+
+
+def test_absent_in_a_missing_section_removes_nothing():
+    item = existing([{"id": "f1", "label": "old", "type": "STRING", "value": "top"}])
+    assert op.build_plan(item, spec(fields=[absent(section="Nope")])) == ("ok", None, [])
+
+
+def test_present_in_a_missing_section_does_not_overwrite_a_top_level_field():
+    item = existing([{"id": "f1", "label": "token", "type": "STRING", "value": "top"}])
+    _, body, _ = op.build_plan(item, spec(fields=[{"label": "token", "value": "new", "section": "Extra"}]))
+    assert sorted(f["value"] for f in body["fields"]) == ["new", "top"]
+
+
+def test_absent_refuses_a_built_in_field():
+    item = existing([{"id": "password", "label": "password", "type": "CONCEALED",
+                      "purpose": "PASSWORD", "value": "v"}], category="LOGIN")
+    with pytest.raises(op.SpecError, match="built-in"):
+        op.build_plan(item, spec(category="login", fields=[absent("password")]))
+    server = existing([{"id": "username", "label": "username", "type": "STRING", "value": "v"}],
+                      category="SERVER")
+    with pytest.raises(op.SpecError, match="built-in"):
+        op.build_plan(server, spec(category="server", fields=[absent("username")]))
+
+
+def test_absent_removes_a_custom_field_that_shares_a_built_in_name():
+    item = existing([{"id": "abc123", "label": "username", "type": "STRING", "value": "v"}],
+                    category="SERVER")
+    _, body, _ = op.build_plan(item, spec(category="server", fields=[absent("username")]))
+    assert body["fields"] == []
+
+
+def test_absent_never_creates_an_item():
+    assert op.build_plan(None, spec(fields=[absent()])) == ("ok", None, [])
+
+
+def test_a_new_item_leaves_out_absent_fields():
+    action, body, _ = op.build_plan(None, spec(fields=[absent(), {"label": "token", "value": "v"}]))
+    assert action == "created"
+    assert [f["label"] for f in body["fields"]] == ["token"]
+
+
+def test_state_present_is_the_default_behaviour():
+    _, body, _ = op.build_plan(None, spec(fields=[{"label": "token", "value": "v", "state": "present"}]))
+    assert body["fields"][0]["value"] == "v"
+
+
+def test_apply_removes_once_then_is_ok():
+    client = FakeClient([existing([{"id": "f1", "label": "old", "type": "STRING", "value": "secret-value"}])])
+    wanted = {"items": [spec(fields=[absent()])]}
+    first = op.apply_spec(client, wanted)
+    second = op.apply_spec(client, wanted)
+    assert first["changed"] and not second["changed"]
+    assert client.writes == [("replace", "External - Test")]
+    assert "secret-value" not in json.dumps(first)
+
+
 def test_category_mismatch_is_an_error():
     with pytest.raises(op.SpecError, match="category"):
         op.build_plan(existing(category="LOGIN"), spec())
@@ -228,6 +319,10 @@ def test_sections_group_fields_and_match_by_section():
         {"label": "a", "type": "concealed", "generate": "on_create"},
         {"label": "A", "type": "concealed", "generate": "on_create"},
     ]),
+    spec(fields=[{"label": "old", "state": "gone"}]),
+    spec(fields=[{"label": "old", "state": "absent", "value": "x"}]),
+    spec(fields=[{"label": "old", "state": "absent", "generate": "always"}]),
+    spec(fields=[{"label": "old", "state": "absent"}, {"label": "old", "value": "x"}]),
 ])
 def test_bad_specs_are_rejected(bad):
     with pytest.raises(op.SpecError):

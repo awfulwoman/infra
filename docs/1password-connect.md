@@ -105,7 +105,7 @@ ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<name> --ch
 ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<name>
 ```
 
-`<name>` picks `playbooks/utility/provision-secrets/<name>.yaml`; see `example.yaml` there and the docstring of `scripts/onepassword.py` for the format. Fields not in the spec (including Notes) are kept, tags and URLs are added to, and a category mismatch is an error, because a category cannot be changed after creation.
+`<name>` picks `playbooks/utility/provision-secrets/<name>.yaml`; see `example.yaml` there and the docstring of `scripts/onepassword.py` for the format. Fields not in the spec (including Notes) are kept (`state: absent` on a field removes it), tags and URLs are added to, and a category mismatch is an error, because a category cannot be changed after creation.
 
 ## Groups, titles, tags and categories
 

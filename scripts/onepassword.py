@@ -19,6 +19,9 @@ the way the onepassword.connect collection's generic_item does:
   "always" regenerates every run (for rotation). Default recipe: 32 characters,
   letters and digits (symbols: true to add them).
 - value: sets the field; unchanged values are `ok`.
+- state: "absent" removes every field with that label (in that section, or
+  outside any section). It takes no value or generate, never creates an item,
+  and cannot remove a built-in field.
 - Fields not in the spec (including Notes) are kept; tags and urls are unioned.
 - A category cannot be changed after creation: a mismatch is an error.
 Output names items and fields only, never a value.
@@ -53,6 +56,7 @@ CATEGORIES = {
 }
 TYPES = {"string", "concealed", "email", "url", "otp", "date", "month_year"}
 GENERATE = {None, "never", "on_create", "always"}
+STATES = {"present", "absent"}
 # Each category's built-in fields, found by probing Connect: Login and Password
 # items need `purpose` (without it Connect adds duplicate, empty built-ins);
 # Server items reject `purpose` and take the field id instead.
@@ -94,15 +98,21 @@ def validate_item(raw):
             raise SpecError(f"'{title}' / '{label}': generate must be on_create, always or never")
         gen = None if gen == "never" else gen
         value = f.get("value")
-        if gen and value is not None:
+        state = f.get("state", "present")
+        if state not in STATES:
+            raise SpecError(f"'{title}' / '{label}': state must be present or absent")
+        if state == "absent":
+            if gen or value is not None:
+                raise SpecError(f"'{title}' / '{label}': an absent field takes no value or generate")
+        elif gen and value is not None:
             raise SpecError(f"'{title}' / '{label}': generate and value are mutually exclusive")
-        if not gen and (not isinstance(value, str) or value == ""):
+        if state == "present" and not gen and (not isinstance(value, str) or value == ""):
             raise SpecError(f"'{title}' / '{label}': needs a non-empty value or generate")
         key = (label.lower(), f.get("section"))
         if key in seen:
             raise SpecError(f"'{title}': field '{label}' listed twice")
         seen.add(key)
-        fields.append({"label": label, "type": ftype.upper(), "generate": gen, "value": value,
+        fields.append({"label": label, "type": ftype.upper(), "generate": gen, "value": value, "state": state,
                        "section": f.get("section"), "recipe": _recipe(f.get("recipe"))})
     return {"title": title, "category": category.upper(),
             "purposes": BUILTIN_PURPOSE.get(category, {}), "ids": BUILTIN_ID.get(category, set()),
@@ -141,16 +151,33 @@ def _new_field(spec_field, item, spec):
     return field
 
 
+def _matching_fields(item, spec_field):
+    """Fields with the spec field's label, in its section (or in none)."""
+    sid = None
+    if spec_field["section"]:
+        sid = _section_id(item, spec_field["section"], create=False)
+        if sid is None:
+            return []
+    return [
+        f for f in item["fields"]
+        if f.get("label", "").lower() == spec_field["label"].lower()
+        and (f.get("section") or {}).get("id") == sid
+    ]
+
+
 def build_plan(existing, raw_spec):
     """(action, body, changes). action: created | updated | ok. body is what to
     send (None when ok). changes name fields only, never values."""
     spec = validate_item(raw_spec)
     changes = []
     if existing is None:
+        wanted = [sf for sf in spec["fields"] if sf["state"] == "present"]
+        if spec["fields"] and not wanted:
+            return "ok", None, []
         item = {"title": spec["title"], "category": spec["category"], "tags": spec["tags"], "fields": []}
         if spec["urls"]:
             item["urls"] = [{"href": u, "primary": i == 0} for i, u in enumerate(spec["urls"])]
-        for sf in spec["fields"]:
+        for sf in wanted:
             item["fields"].append(_new_field(sf, item, spec))
             changes.append({"label": sf["label"], "change": "generated" if sf["generate"] else "added"})
         return "created", item, changes
@@ -163,16 +190,15 @@ def build_plan(existing, raw_spec):
     item = copy.deepcopy(existing)
     item.setdefault("fields", [])
     for sf in spec["fields"]:
-        sid = _section_id(item, sf["section"], create=False) if sf["section"] else None
-        match = next(
-            (
-                f for f in item["fields"]
-                if f.get("label", "").lower() == sf["label"].lower()
-                and ((f.get("section") or {}).get("id") == sid if sf["section"] else not f.get("section"))
-            ),
-            None,
-        )
-        if match is None:
+        matches = _matching_fields(item, sf)
+        match = matches[0] if matches else None
+        if sf["state"] == "absent":
+            if any(f.get("purpose") or f.get("id") in spec["ids"] for f in matches):
+                raise SpecError(f"'{spec['title']}' / '{sf['label']}': a built-in field cannot be removed")
+            if matches:
+                item["fields"] = [f for f in item["fields"] if f not in matches]
+                changes.append({"label": sf["label"], "change": "removed"})
+        elif match is None:
             item["fields"].append(_new_field(sf, item, spec))
             changes.append({"label": sf["label"], "change": "generated" if sf["generate"] else "added"})
         elif sf["generate"] == "always":
