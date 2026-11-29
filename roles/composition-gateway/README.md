@@ -38,8 +38,8 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 | `composition_gateway_calendar_server_base_url` | Malcolm's infra-zone FQDN, port 4101 | apple-calendar-server backend for Calendar (see `system-apple-calendar-server`) |
 | `composition_gateway_calendar_server_bearer_token` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret with `system-apple-calendar-server` |
 | `composition_gateway_github_repo` | `awfulwoman/meta` | Repo backing the issues tools (`GATEWAY_GITHUB__REPO`) |
-| `composition_gateway_github_item` | `External - GitHub (old)` | Title of the 1Password item holding the GitHub PAT |
-| `composition_gateway_github_token_field` | `gateway_issues_token` | Field on that item read into `GATEWAY_GITHUB__TOKEN` |
+| `composition_gateway_github_item` | `External - GitHub` | Title of the 1Password item holding the GitHub PAT |
+| `composition_gateway_github_token_field` | `gateway issues token` | Field on that item read into `GATEWAY_GITHUB__TOKEN` |
 | `composition_gateway_karakeep_base_url/api_key` | karakeep subdomain + vault key | Karakeep bookmarking service |
 | `composition_gateway_owntracks_*` | owntracks-recorder subdomain | Location tool |
 | `composition_gateway_reminders_api_tokens` | 1Password `App - Gateway` › `reminders api token iphone` | Bearer tokens for `/v1/*` (device clients) |
@@ -56,7 +56,7 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 
 Most credentials come from Ansible Vault. The GitHub PAT for the Issues tool is the
 exception: the role fetches it from 1Password Connect at playbook run time
-(`op://Infra/Github/gateway_issues_token`) and never stores it in the repo, the same
+(`op://Infra/External - GitHub/gateway issues token`) and never stores it in the repo, the same
 approach as [`composition-finances`](../composition-finances). To rotate it, change it
 in 1Password and run the role again.
 

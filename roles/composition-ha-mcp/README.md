@@ -10,7 +10,7 @@
 | Variable | Purpose |
 |---|---|
 | 1Password `App - HA MCP` › `secret path` | `MCP_SECRET_PATH`, e.g. `/private_<random>` (leading slash) |
-| 1Password `App - HA MCP` › `homeassistant token` | HA long-lived access token (Profile > Security). Admin user recommended |
+| 1Password `App - Home Assistant` › `ha-mcp token` | HA long-lived access token (Profile > Security). Admin user recommended |
 
 Make the secret path with `echo "/private_$(openssl rand -hex 32)"` and store it in the 1Password field above.
 

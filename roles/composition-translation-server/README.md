@@ -50,7 +50,7 @@ ssh storage 'docker exec translation-connector translation-server connector back
 | `composition_translation_server_add_note` | `false` | Also add the English text as a note on the original |
 | `composition_translation_server_connector_enabled` | `true` | |
 
-Vault: 1Password `App - Paperless-ngx` › `translation-server key` (the connector's API
+Vault: 1Password `App - Translation Server` › `paperless-ngx key` (the connector's API
 key), 1Password `App - Translation Server` › `webhook secret` (Paperless → connector).
 
 ## Data

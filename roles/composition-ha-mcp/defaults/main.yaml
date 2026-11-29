@@ -12,4 +12,4 @@ composition_ha_mcp_secret_path: "{{ lookup('onepassword_connect', 'App - HA MCP'
 
 # Home Assistant long-lived access token (admin user recommended).
 composition_ha_mcp_homeassistant_url: "https://homeassistant.{{ domainname_infra }}"
-composition_ha_mcp_homeassistant_token: "{{ lookup('onepassword_connect', 'App - HA MCP', 'homeassistant token') }}"
+composition_ha_mcp_homeassistant_token: "{{ lookup('onepassword_connect', 'App - Home Assistant', 'ha-mcp token') }}"

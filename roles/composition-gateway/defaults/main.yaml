@@ -45,7 +45,7 @@ composition_gateway_karakeep_api_key: "{{ lookup('onepassword_connect', 'App - K
 # scopes and not `delete`, so the gateway can only create and edit drafts.
 # Empty until the token is made and vaulted; the tools then report "not configured".
 composition_gateway_micropub_base_url: "https://indie.{{ domainname_personal }}"
-composition_gateway_micropub_token: "{{ lookup('onepassword_connect', 'External - GitHub', 'micropub-server gateway token') }}"
+composition_gateway_micropub_token: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'gateway token') }}"
 
 # webmention-server: the tools to review Webmentions and send them by hand. The token is its
 # admin API token; the tools only list, approve, reject and send, never trust, block or delete.
@@ -117,9 +117,9 @@ composition_gateway_usage_log_container_path: /var/log/gateway/usage.jsonl
 # GitHub token for the Issues tool. Fetched from 1Password Connect at playbook
 # runtime rather than vaulted in the repo — it is a live GitHub PAT, and the
 # same approach as composition-finances keeps it out of git entirely.
-# Reference: op://Infra/External - GitHub (old)/gateway_issues_token
-composition_gateway_github_item: External - GitHub (old)
-composition_gateway_github_token_field: gateway_issues_token
+# Reference: op://Infra/External - GitHub/gateway issues token
+composition_gateway_github_item: External - GitHub
+composition_gateway_github_token_field: gateway issues token
 
 # Repo the issues tools read and write. The app defaults to this same value, but
 # pin it here so the target is visible in the role rather than buried in the

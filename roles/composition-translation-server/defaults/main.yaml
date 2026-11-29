@@ -29,7 +29,7 @@ composition_translation_server_backends:
 
 # API keys, name → key. The connector uses `paperless`.
 composition_translation_server_api_keys:
-  paperless: "{{ lookup('onepassword_connect', 'App - Paperless-ngx', 'translation-server key') }}"
+  paperless: "{{ lookup('onepassword_connect', 'App - Translation Server', 'paperless-ngx key') }}"
 
 # ----------------------------
 # Paperless connector

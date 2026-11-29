@@ -8,7 +8,7 @@ Runs [github2karakeep](https://github.com/hasansino/github2karakeep), a backgrou
 |----------|---------|
 | `github2karakeep_gh_token` | GitHub personal access token with read:user scope (1Password `External - GitHub` › `stars token`) |
 | `github2karakeep_kk_url` | KaraKeep instance URL (default: `https://karakeep.{{ domainname_infra }}`) |
-| `github2karakeep_kk_token` | KaraKeep API token (`vault_github2karakeep_token`) |
+| `github2karakeep_kk_token` | KaraKeep API token (1Password `App - Karakeep` › `github2karakeep api token`) |
 | `github2karakeep_schedule` | Sync schedule (default: `@daily`) |
 
 ## Behaviour

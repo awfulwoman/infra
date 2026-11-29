@@ -109,6 +109,8 @@ ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<name>
 
 ## Groups, titles, tags and categories
 
+A token or API key lives on the item of the service that **issues** it (or checks it), not the service that uses it. For example, a Karakeep key used by github2karakeep is on `App - Karakeep`.
+
 Every item in the Infra vault belongs to one group. The group sets the title prefix, the tag and the 1Password category. A category cannot be changed after an item is created.
 
 | Group | Title prefix | Tag | Category |

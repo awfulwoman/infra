@@ -18,7 +18,7 @@ composition_micropub_server_secret: "{{ lookup('onepassword_connect', 'App - Mic
 composition_micropub_server_password_secret: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'login password hash') }}"
 composition_micropub_server_github_token: "{{ lookup('onepassword_connect', 'External - GitHub', 'micropub-server token') }}"
 # Shared with the GitHub webhook on the site repo. Empty: the webhook endpoint is off.
-composition_micropub_server_webhook_secret: "{{ lookup('onepassword_connect', 'External - GitHub', 'micropub-server webhook secret') }}"
+composition_micropub_server_webhook_secret: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'github webhook secret') }}"
 # Empty until a Mastodon token exists; syndication to Mastodon is skipped without it.
 # The Mastodon-API server to share to (GoToSocial works).
 composition_micropub_server_mastodon_url: https://gts.awfulwoman.com
