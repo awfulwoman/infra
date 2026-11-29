@@ -15,7 +15,6 @@ actions:
 | `shutdown` | Immediate shutdown |
 | `suspend` | System suspend |
 | `reboot` | Reboot |
-| `ansiblepull` | Runs the ansible-pull script as the Ansible user |
 | `restart zigbee2mqtt` | Restarts the zigbee2mqtt Docker container |
 | `restart torrents` | Restarts the qbittorrent Docker container |
 | `restart downloads` | Restarts the downloads Docker Compose stack |
@@ -35,11 +34,10 @@ The script runs `mosquitto_sub` in an infinite outer loop, so it reconnects
 automatically after a broker disconnection or network drop, with a
 10-second delay between attempts.
 
-Shutdown, suspend, reboot, and ansible-pull commands need privilege
+Shutdown, suspend and reboot commands need privilege
 escalation. Rather than a broad sudoers grant, the role creates targeted
 passwordless sudo rules for only the specific binaries it needs
 (`/usr/sbin/shutdown`, `/usr/bin/systemctl hibernate`, `/usr/sbin/reboot`).
-The ansible-pull command uses `runuser`, which needs no sudo.
 
 The service sets `TERM=dumb` to avoid terminal control issues in a
 non-interactive systemd context.

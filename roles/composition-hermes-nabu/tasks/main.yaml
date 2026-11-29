@@ -50,8 +50,8 @@
     fail_msg: >-
       The Hermes dashboard binds beyond loopback so Traefik can reach it, and
       Hermes fails closed unless an auth provider is configured. Set
-      vault_hermes_nabu_dashboard_username, _password and _secret in the
-      vault, or set composition_hermes_nabu_dashboard to false.
+      `password` on 1Password `Infra - Hermes Nabu` and `dashboard secret`
+      on `App - Hermes Nabu`, or set composition_hermes_nabu_dashboard to false.
     quiet: true
   when: state | default('present') == 'present' and composition_hermes_nabu_dashboard
 

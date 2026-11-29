@@ -23,11 +23,6 @@ do
             reboot
         fi
 
-        if [ "$payload" == "ansiblepull" ]; then
-            wall "System is being updated via mqtt2cmd"
-            runuser -l "{{ ansible_user }}" -c "/opt/ansible/ansible-pull-full.sh"
-        fi
-
         if [ "$payload" == "restart zigbee2mqtt" ]; then
             wall "zigbee2mqtt is being restarted via mqtt2cmd"
             docker restart zigbee2mqtt

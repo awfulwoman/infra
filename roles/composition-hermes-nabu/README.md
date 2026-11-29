@@ -172,11 +172,11 @@ The response's `access_token` is 1Password `App - Matrix` › `hermes nabu token
 | `composition_hermes_nabu_matrix_allowed_rooms` / `_free_response_rooms` | `[]` | Room IDs; joined into comma-separated `config.yaml` strings |
 | `composition_hermes_nabu_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 
-## Vault variables
+## Secrets
 
 | Variable | Required | Description |
 |----------|----------|--------------|
-| `vault_hermes_nabu_dashboard_username` | when dashboard is on | Dashboard login (defaults to `vault_server_username`) |
+| `composition_hermes_nabu_dashboard_username` | when dashboard is on | Dashboard login (defaults to `vault_server_username`) |
 | 1Password `Infra - Hermes Nabu` › `password` | when dashboard is on | Dashboard password |
 | 1Password `App - Hermes Nabu` › `dashboard secret` | when dashboard is on | Signs session cookies; without it sessions die on restart |
 | 1Password `App - Hermes Nabu` › `api server key` | when API server is on | Bearer key for the API endpoint |

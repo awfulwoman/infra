@@ -29,10 +29,6 @@ composition_zfs_api_zfs_log_path: "/var/log/zfs-policy"
 # Reverse proxy settings (Traefik)
 composition_zfs_api_traefik_enabled: true
 
-# Authentication settings (future enhancement)
-composition_zfs_api_auth_enabled: false
-composition_zfs_api_api_key: "{{ vault_zfs_api_key | default('') }}"
-
 # CORS settings
 composition_zfs_api_cors_origins: "*"
 

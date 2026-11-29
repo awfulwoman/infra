@@ -11,9 +11,8 @@ This directory holds scripts for infrastructure tasks.
 
 ## Prepare a machine for Ansible
 
-These two scripts prepare a machine for Ansible control, especially for ansible-pull.
+This script prepares a machine for Ansible control.
 
-* [Ubuntu](ansible-pull/bootstrap-ansible-ubuntu-server.sh)
 * [Mac](ansible-pull/bootstrap-ansible-mac.sh)
 
 ## DNS

@@ -129,7 +129,7 @@ composition_hermes_jarvis_dashboard_font: ""
 # -------------------------------------------------------------------
 composition_hermes_jarvis_dashboard: true
 composition_hermes_jarvis_dashboard_port: 9119
-composition_hermes_jarvis_dashboard_username: "{{ vault_hermes_jarvis_dashboard_username | default(vault_server_username) }}"
+composition_hermes_jarvis_dashboard_username: "{{ vault_server_username }}"
 composition_hermes_jarvis_dashboard_password: "{{ lookup('onepassword_connect', 'Infra - Hermes Jarvis', 'password') }}"
 # Signs dashboard session cookies. Without it every container restart
 # invalidates open sessions.
