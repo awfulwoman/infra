@@ -30,7 +30,7 @@ services:
 
   wikijs-db:
     container_name: wikijs_db
-    image: postgres:17
+    image: postgres:19
     restart: unless-stopped
     env_file: .environment_vars
     volumes:
