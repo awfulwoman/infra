@@ -1,0 +1,31 @@
+# Puts each token on the 1Password item of the service that issues it
+# (infra#285, #405). Copies only: the old fields are removed by a later spec,
+# once the roles read the new ones. Delete with the other migration specs.
+provision_items:
+  - title: "App - Home Assistant"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: ha-mcp token, type: concealed, value: "{{ lookup('onepassword_connect', 'App - HA MCP', 'homeassistant token') }}" }
+  - title: "App - Translation Server"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: paperless-ngx key, type: concealed, value: "{{ lookup('onepassword_connect', 'App - Paperless-ngx', 'translation-server key') }}" }
+  - title: "App - Micropub Server"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: gateway token, type: concealed, value: "{{ lookup('onepassword_connect', 'External - GitHub', 'micropub-server gateway token') }}" }
+      - { label: github webhook secret, type: concealed, value: "{{ lookup('onepassword_connect', 'External - GitHub', 'micropub-server webhook secret') }}" }
+  - title: "App - Karakeep"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      # Replaces a stale value: Ansible Vault holds the working token.
+      - { label: github2karakeep api token, type: concealed, value: "{{ vault_github2karakeep_token }}" }
+  - title: "External - GitHub"
+    category: secure_note
+    tags: [external, ansible]
+    fields:
+      - { label: gateway issues token, type: concealed, value: "{{ lookup('onepassword_connect', 'External - GitHub (old)', 'gateway_issues_token') }}" }
