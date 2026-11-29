@@ -34,12 +34,37 @@ system_opencode_clef_classifier_config:
   # directly uses "clef".
   model: "clef:cloud"
   timeoutMs: 3000
+  # The plugin escalates to `ask` by default. Nothing can answer a prompt under
+  # --auto, so an escalation has to become a refusal to mean anything. The ask*
+  # and deny* pairs are set equal, giving one bar per dimension.
+  escalateTo: deny
   denyRisk: 0.90
+  askRisk: 0.90
   denyDestructive: 0.97
+  askDestructive: 0.97
   denySecret: 0.90
-  actions: ["shell"]
+  askSecret: 0.90
+  # Risk already covers privileged actions, and a mistaken category should not
+  # refuse a command on its own.
+  privilegedAsk: false
+  # No LLM fallback: it would call a provider we do not use. Fail open instead,
+  # since the container is already the boundary.
+  fallback: false
+  failMode: open
   cacheTtlMs: 300000
   debug: false
+
+# The plugin itself, vendored from our fork at a pinned commit. Cloned into the
+# config directory, which the container mounts read-only: loading only needs
+# read access, and the server half has no runtime dependencies.
+system_opencode_clef_plugin_repo: "https://github.com/awfulwoman/opencode-plugin-auto-classifier.git"
+system_opencode_clef_plugin_version: "76a0ee65a40ed20a385c0e7a54f1d70c36990da2"
+system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/plugins/auto-classifier"
+# What goes in opencode.jsonc. Absolute, because the container mounts the config
+# directory at its host path, so the same value resolves on both sides.
+system_opencode_clef_plugin:
+  package: "{{ system_opencode_clef_plugin_dir }}"
+  options: "{{ system_opencode_clef_classifier_config }}"
 
 # --- ollama pricing -------------------------------------------------------
 # composition-ollama-pricing serves the Ollama Cloud catalogue in opencode's

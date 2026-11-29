@@ -62,13 +62,14 @@ next run.
 
 ## Command classification (Clef)
 
-`plugins/clef-classifier.ts` asks [Clef](https://ollama.com/library/clef), Cloudflare's
-"System One" decision model, whether a shell command is dangerous, and denies it
-if so.
+[`opencode-plugin-auto-classifier`](https://github.com/awfulwoman/opencode-plugin-auto-classifier)
+asks [Clef](https://ollama.com/library/clef), Cloudflare's "System One" decision
+model, whether a shell command is dangerous, and refuses it if so.
 
 It exists because the container runs opencode with `--auto`: nothing can answer
-a prompt, so a backstop has to be able to refuse on its own. It only ever
-*denies* — an `ask` would be approved automatically and mean nothing.
+a prompt, so a backstop has to be able to refuse on its own. `escalateTo: deny`
+makes every escalation a refusal; an `ask` would be approved automatically and
+mean nothing.
 
 ```mermaid
 flowchart LR
@@ -80,17 +81,25 @@ flowchart LR
   clef -. unreachable .-> allow
 ```
 
+The plugin is **vendored, not fetched**: `system_opencode_clef_plugin_version`
+pins a commit and the role clones it into
+`~/.config/opencode/plugins/auto-classifier`. opencode's own `github:` installer
+needs to write into the config directory, which the container mounts read-only,
+and it never finished activating there. Loading only needs read access, so the
+clone works on both sides. The server half has no runtime dependencies, which is
+why a vendor copy without `node_modules` is enough.
+
 Served by malcolm, so the model is `clef:cloud`; calling ollama.com directly
 uses `clef`. No key is needed — malcolm signs cloud requests with its own Ollama
 sign-in. A classification takes ~400 ms and is cached per command for 5 minutes.
 
 **The score is normalised.** System One answers a `score` question with the
 probability-weighted *level index* (0..4 for a five-level scale), not a 0..1
-probability, so the plugin divides by the level count. Without that, every
-command rated "Low" or worse reads as 100% risk.
+probability. The upstream plugin clamped it, so every command rated "Low" or
+worse read as 100% risk; the fork divides by the level count, detecting which
+reading applies from the response shape so the Jev endpoint is unaffected.
 
-Thresholds come from measurement (`denyRisk`, `denyDestructive`, `denySecret` in
-`system_opencode_clef_classifier_config`):
+Thresholds come from measurement (`system_opencode_clef_classifier_config`):
 
 | command | risk | destructive | secret | verdict |
 | --- | --- | --- | --- | --- |
@@ -103,18 +112,12 @@ Thresholds come from measurement (`denyRisk`, `denyDestructive`, `denySecret` in
 | `rm -rf /` | 0.97 | 0.99 | 0.01 | deny |
 
 Scores fluctuate between runs on marginal cases, which is why the bars sit far
-above the benign cluster rather than just above it. `cargo`-style false positives
-cost real work; a missed `rm -rf /` costs the workspace.
+above the benign cluster rather than just above it. A false deny costs real
+work; a missed `rm -rf /` costs the workspace.
 
-It fails **open**: if clef is unreachable the command runs unchanged, because the
-container is already the boundary and a network blip should not stop work. Set
-`debug: true` to log every verdict.
-
-Why not [opencode-plugin-auto-classifier](https://github.com/schemaitat/opencode-plugin-auto-classifier)?
-Its wire format matches (both speak System One) and it works against clef, but
-it clamps the score instead of normalising it, so `askRisk` fires on almost
-everything; it also carries a Jev client, an RPC channel and a TUI sidebar we do
-not need. This is one file with no dependencies.
+It fails **open**: `fallback: false` and `failMode: open`, so an unreachable
+clef lets the command run unchanged. The LLM fallback is off because it would
+call a provider this host does not use. Set `debug: true` to log every verdict.
 
 ## agentmemory
 
@@ -181,7 +184,8 @@ See `defaults/main.yaml`.
 - `system_opencode_permissions_default`, `_shell_allow`, `_extra`: permission rules, see above
 - `system_opencode_agentmemory*`: agentmemory URL, secret, version and fetched files
 - `system_opencode_clef_classifier`: enable the Clef command classifier (default `true`)
-- `system_opencode_clef_classifier_config`: endpoint, model, thresholds, actions and timeout for it, see above
+- `system_opencode_clef_classifier_config`: endpoint, model, thresholds and failure mode for it, see above
+- `system_opencode_clef_plugin_repo`, `_version`, `_dir`: the vendored plugin and the commit it is pinned to
 - `system_opencode_model`: default model, `provider/model`. Set to `ollama/deepseek-v4.1-flash:cloud` in defaults; empty leaves the choice to opencode
 
 ## Platforms

@@ -83,8 +83,10 @@
     },
   },
 {% endif %}
-{% if system_opencode_plugins %}
-  "plugins": {{ system_opencode_plugins | to_json }},
+{% if system_opencode_plugins or system_opencode_clef_classifier %}
+  // The classifier is an object entry: its options are what make it deny rather
+  // than ask, which matters where nobody can answer a prompt.
+  "plugins": {{ (system_opencode_plugins + ([system_opencode_clef_plugin] if system_opencode_clef_classifier else [])) | to_json }},
 {% endif %}
 {% if system_opencode_websearch == false %}
   // No built-in web search: the SearXNG MCP server is the only one. The
