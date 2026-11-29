@@ -11,8 +11,3 @@ provision_items:
     tags: [login, ansible]
     urls: ["https://syncthing-camina.{{ domainname_infra }}"]
     fields: []
-  - title: "Infra - Wiki Site"
-    category: login
-    tags: [login, ansible]
-    urls: ["https://wiki.{{ domainname_infra }}"]
-    fields: []

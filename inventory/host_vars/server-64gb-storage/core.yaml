@@ -110,11 +110,6 @@ zfs:
             policy: critical
           github2karakeep:
             policy: high
-          # Rebuildable from the sources (notes + gateway data), but not
-          # free to redo -- the ingest dedup state and usage history.
-          wiki-compiler:
-            policy: high
-
           # A monitoring history database is rewritten constantly, so every
           # snapshot pins a fresh copy of the whole file. Peekaping's 326M
           # of data had accumulated 10.2G across 45 critical-policy
@@ -130,11 +125,6 @@ zfs:
             policy: low
           scrutiny:
             policy: low
-          # Pure Quartz build output of the PersonalWiki Syncthing folder --
-          # the real content is that folder, already covered by the
-          # syncthing dataset below.
-          wiki-site:
-            policy: none
           # Metadata and cache. A rebuild re-scans the library.
           jellyfin:
             policy: low
@@ -361,15 +351,6 @@ composition_syncthing_data_path: /slowpool/charlie/syncthing
 composition_gateway_obsidian_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
 
 # -------------------------------------------------------------------
-# WIKI-COMPILER / WIKI-SITE
-# The Obsidian: PersonalWiki Syncthing folder is both the compiler's write
-# target and the site's read-only build source (see syncthing_folders).
-# -------------------------------------------------------------------
-composition_wiki_compiler_notes_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
-composition_wiki_compiler_output_path: "{{ composition_syncthing_data_path }}/Obsidian/PersonalWiki"
-composition_wiki_site_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/PersonalWiki"
-
-# -------------------------------------------------------------------
 # MISC
 # -------------------------------------------------------------------
 # Media storage
@@ -460,7 +441,5 @@ compositions:
   - mcp-searxng
   - mcp-weather
   - kiwix
-  - wiki-compiler
-  - wiki-site
   - guinea-pig-weights
   - voicepacks

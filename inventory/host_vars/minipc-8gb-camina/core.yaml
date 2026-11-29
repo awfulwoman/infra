@@ -163,7 +163,7 @@ compositions:
   - 1password-connect
   - semaphore
   - syncthing
-  # Wiki.js at wikijs.{{ domainname_infra }} ("wiki" is wiki-site's label).
+  # Wiki.js at wikijs.{{ domainname_infra }}.
   - wikijs
   # Persistent memory for coding agents; REST + viewer behind Traefik.
   - agentmemory

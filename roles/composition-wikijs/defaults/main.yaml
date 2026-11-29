@@ -2,7 +2,6 @@
 # Composition name (used by composition-common dependency)
 composition_name: wikijs
 
-# "wiki" is already taken by composition-wiki-site.
 composition_dns_subdomains:
   - wikijs
 

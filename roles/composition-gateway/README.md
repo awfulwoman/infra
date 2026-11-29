@@ -64,7 +64,7 @@ in 1Password and run the role again.
 `jarvis` reuses the existing 1Password `App - Gateway` › `mcp token` (so
 [`composition-jarvis`](../composition-jarvis) is unchanged); the others get their
 own fields on the `App - Gateway` item in 1Password: `mcp token laptop`, `mcp token gw-cli`,
-`mcp token hermes` and `mcp token wiki`. Make each with `openssl rand -hex 32`.
+and `mcp token hermes`. Make each with `openssl rand -hex 32`.
 
 Each new secret must also be set on the client: `Authorization: Bearer <laptop secret>`
 in the laptop's `mcpServers.gateway` config, `GATEWAY_TOKEN=<gw-cli secret>` where the

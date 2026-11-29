@@ -55,7 +55,6 @@ provision_items:
       - { label: mcp token hermes, type: concealed, value: "{{ vault_gateway_mcp_token_hermes }}" }
       - { label: mcp token laptop, type: concealed, value: "{{ vault_gateway_mcp_token_laptop }}" }
       - { label: mcp token opencode, type: concealed, value: "{{ vault_gateway_mcp_token_opencode }}" }
-      - { label: mcp token wiki, type: concealed, value: "{{ vault_gateway_mcp_token_wiki }}" }
       - { label: reminders api token iphone, type: concealed, value: "{{ vault_gateway_reminders_api_token_iphone }}" }
   - title: "App - Gitea"
     category: secure_note
@@ -180,11 +179,6 @@ provision_items:
       - { label: github webhook secret, type: concealed, value: "{{ vault_composition_webmention_server_github_webhook_secret }}" }
       - { label: ip hash salt, type: concealed, value: "{{ vault_composition_webmention_server_ip_hash_salt }}" }
       - { label: session secret, type: concealed, value: "{{ vault_composition_webmention_server_session_secret }}" }
-  - title: "App - Wiki Compiler"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: api token, type: concealed, value: "{{ vault_wiki_compiler_api_token }}" }
   - title: "App - Wiki.js"
     category: secure_note
     tags: [app, ansible]
@@ -221,9 +215,3 @@ provision_items:
     tags: [login, ansible]
     fields:
       - { label: password, type: concealed, value: "{{ vault_syncthing_gui_password }}" }
-  - title: "Infra - Wiki Site"
-    category: login
-    tags: [login, ansible]
-    fields:
-      - { label: htpasswd, type: concealed, value: "{{ vault_wiki_htpasswd }}" }
-      - { label: password, type: concealed, value: "{{ vault_wiki_password }}" }

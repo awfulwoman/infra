@@ -106,7 +106,6 @@ composition_gateway_server_auth_clients:
   gw-cli: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token gw-cli') }}"
   hermes: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token hermes') }}"
   claude: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token claude') }}"
-  wiki: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token wiki') }}"
   opencode: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token opencode') }}"
 
 # Where gateway writes its per-request /mcp usage log inside the container. The
