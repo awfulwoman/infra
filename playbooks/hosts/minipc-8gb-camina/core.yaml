@@ -13,8 +13,8 @@
     tags: [system, zfs, system-zfs-policy]
   - role: infothrill.nullmailer
     become: true
-  - role: system-homebrew
-    tags: [system, system-homebrew]
+  - role: system-mise
+    tags: [system, system-mise]
   # nvm first: system-claude installs the agentmemory MCP shim with its npm.
   - role: system-nvm
     tags: [system, system-nvm]

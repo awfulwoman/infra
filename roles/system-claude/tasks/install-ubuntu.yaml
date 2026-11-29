@@ -11,9 +11,9 @@
       - libonig-dev
     state: present
 
-# gh is now a Homebrew formula (system_homebrew_formulae), not an apt package
+# gh is now a mise tool (system_mise_tools), not an apt package
 # here. Remove the apt package, source and key this role used to manage, leaving
-# brew's gh as the only one. The source goes before the key so apt never sees a
+# mise's gh as the only one. The source goes before the key so apt never sees a
 # source whose signed-by keyring has already been deleted (that would break
 # every later `apt update`).
 - name: Remove the apt gh package

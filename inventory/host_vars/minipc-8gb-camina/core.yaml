@@ -194,14 +194,28 @@ system_opencode_github: true
 # Sandboxed `opencode serve` on the tailnet address, for OpenCode Mobile. The
 # password is in 1Password (App - OpenCode, serve password).
 system_opencode_serve: true
+# The wrapper execs mise shims for opencode and nono. The nono profile does not
+# grant mise's directories by default, so the sandbox must be allowed to read
+# them (it only reads; mise's state and cache are not needed in the sandbox).
+system_opencode_sandbox_read:
+  - "{{ ansible_facts.user_dir }}/.config/mise"
+  - "{{ ansible_facts.user_dir }}/.local/share/mise"
 
 # -------------------------------------------------------------------
-# HOMEBREW
+# MISE
 # -------------------------------------------------------------------
-system_homebrew_formulae:
-  - opencode
-  - nono
-  - pre-commit
-  # Used by awfulwoman.com's pre-commit hook to strip location data from photos.
-  - exiftool
-  - gh
+# Per-user tools, installed by system-mise. Pin exact versions so a host run is
+# reproducible; aqua's opencode asset is the prebuilt binary, not the npm one.
+system_mise_tools:
+  "aqua:anomalyco/opencode": "2.3.2"
+  nono: "0.82.0"
+  pre-commit: "4.7.0"
+  gh: "2.105.0"
+  # Installed on request outside the declared list; keep it declared.
+  herdr: "0.9.5"
+  # Was a dependency of the Homebrew opencode formula, so it leaves with
+  # Linuxbrew unless it is declared here. Used directly by agents too.
+  ripgrep: "15.2.0"
+# Used by awfulwoman.com's pre-commit hook to strip location data from photos.
+system_mise_apt_packages:
+  - libimage-exiftool-perl

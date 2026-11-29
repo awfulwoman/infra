@@ -1,0 +1,15 @@
+# Managed by Ansible (system-mise). Local edits are overwritten.
+#
+# Global config: every user service and shim resolves tools from here unless a
+# project's mise.toml overrides them.
+
+[settings]
+disable_update_warning = true
+minimum_release_age = "{{ system_mise_minimum_release_age }}"
+
+{% if system_mise_tools %}
+[tools]
+{% for name, version in system_mise_tools.items() %}
+"{{ name }}" = "{{ version }}"
+{% endfor %}
+{% endif %}

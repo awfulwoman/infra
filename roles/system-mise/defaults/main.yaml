@@ -1,0 +1,39 @@
+---
+# mise release to install. The binary is downloaded from GitHub Releases and
+# checked against the release's SHASUMS256.txt.
+system_mise_version: "2026.11.14"
+
+system_mise_install_dir: "{{ ansible_facts.user_dir }}/.local/bin"
+system_mise_bin: "{{ system_mise_install_dir }}/mise"
+system_mise_config_dir: "{{ ansible_facts.user_dir }}/.config/mise"
+system_mise_data_dir: "{{ ansible_facts.user_dir }}/.local/share/mise"
+system_mise_state_dir: "{{ ansible_facts.user_dir }}/.local/state/mise"
+system_mise_cache_dir: "{{ ansible_facts.user_dir }}/.cache/mise"
+system_mise_shims_dir: "{{ system_mise_data_dir }}/shims"
+system_mise_shell_rc: "{{ ansible_facts.user_dir }}/.bashrc"
+
+# Tools from mise's registry, as a name: version mapping. Use a
+# backend-qualified name such as "aqua:anomalyco/opencode" when the registry
+# default is not the backend you want.
+system_mise_tools: {}
+
+# OS packages that belong to the distribution, not to a per-user tool manager.
+system_mise_apt_packages: []
+
+# Skip releases newer than this when mise resolves a non-exact request.
+system_mise_minimum_release_age: "24h"
+
+# The role that installed Linuxbrew/Homebrew wrote a shellenv line into
+# ~/.bashrc. Remove it when this host no longer uses Homebrew, so an interactive
+# shell does not run a missing binary on every start.
+system_mise_remove_brew_shellenv: true
+
+# mise asset names by "<system>-<architecture>".
+system_mise_platforms:
+  Linux-x86_64: linux-x64
+  Linux-aarch64: linux-arm64
+  Linux-arm64: linux-arm64
+  Darwin-arm64: macos-arm64
+  Darwin-x86_64: macos-x64
+system_mise_platform: >-
+  {{ system_mise_platforms[ansible_facts['system'] ~ '-' ~ ansible_facts['architecture']] | default('') }}

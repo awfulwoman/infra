@@ -1,0 +1,156 @@
+---
+# Installs mise from its signed release artifacts and declares the host's
+# per-user tools in mise's global config. See README.md.
+
+- name: Assert a supported platform
+  ansible.builtin.assert:
+    that:
+      - system_mise_platform | length > 0
+    fail_msg: "system-mise has no release asset for {{ ansible_facts['system'] }}-{{ ansible_facts['architecture'] }}"
+
+- name: Ensure the install directory exists
+  ansible.builtin.file:
+    path: "{{ system_mise_install_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Ensure the release checksum cache directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.cache/mise-install"
+    state: directory
+    mode: "0755"
+
+# Fetched even in check mode: the binary task needs the checksum to describe
+# what it would do.
+- name: Fetch the release checksums
+  ansible.builtin.get_url:
+    url: "https://github.com/jdx/mise/releases/download/v{{ system_mise_version }}/SHASUMS256.txt"
+    dest: "{{ ansible_facts.user_dir }}/.cache/mise-install/SHASUMS256.txt"
+    mode: "0644"
+    force: true
+  changed_when: false
+  check_mode: false
+
+- name: Read the release checksums
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.user_dir }}/.cache/mise-install/SHASUMS256.txt"
+  register: _mise_shasums
+
+- name: Resolve the expected checksum
+  ansible.builtin.set_fact:
+    _mise_sha256: >-
+      {{ (_mise_shasums.content | b64decode)
+         | regex_findall('(?m)^([0-9a-f]{64})\s+\./mise-v' ~ system_mise_version ~ '-' ~ system_mise_platform ~ '$')
+         | first | default('') }}
+
+- name: Assert the release asset is listed
+  ansible.builtin.assert:
+    that:
+      - _mise_sha256 | length == 64
+    fail_msg: >-
+      SHASUMS256.txt for mise {{ system_mise_version }} has no entry for
+      mise-v{{ system_mise_version }}-{{ system_mise_platform }}
+
+# get_url with a checksum is idempotent: an existing binary that already
+# matches is left alone, and a new version pin replaces it.
+- name: Install the mise binary
+  ansible.builtin.get_url:
+    url: "https://github.com/jdx/mise/releases/download/v{{ system_mise_version }}/mise-v{{ system_mise_version }}-{{ system_mise_platform }}"
+    dest: "{{ system_mise_bin }}"
+    checksum: "sha256:{{ _mise_sha256 }}"
+    mode: "0755"
+
+- name: Ensure the mise config directory exists
+  ansible.builtin.file:
+    path: "{{ system_mise_config_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Declare the host's mise tools
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: "{{ system_mise_config_dir }}/config.toml"
+    mode: "0644"
+  register: _mise_config
+
+# Resolves the tools and records download URLs and checksums beside the global
+# config. The command is idempotent: it rewrites the lockfile only when the
+# resolution changes.
+- name: Lock the declared tools
+  ansible.builtin.command:
+    cmd: "{{ system_mise_bin }} lock --global"
+  environment:
+    HOME: "{{ ansible_facts.user_dir }}"
+    PATH: "{{ system_mise_install_dir }}:/usr/local/bin:/usr/bin:/bin"
+    MISE_CONFIG_DIR: "{{ system_mise_config_dir }}"
+    MISE_DATA_DIR: "{{ system_mise_data_dir }}"
+    MISE_STATE_DIR: "{{ system_mise_state_dir }}"
+    MISE_CACHE_DIR: "{{ system_mise_cache_dir }}"
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - system_mise_tools | length > 0
+
+# --dry-run-code exits 1 when something would be installed, so the install task
+# only runs (and only reports a change) when there is work to do.
+- name: Check whether the declared tools are installed
+  ansible.builtin.command:
+    cmd: "{{ system_mise_bin }} install --dry-run-code"
+  environment:
+    HOME: "{{ ansible_facts.user_dir }}"
+    PATH: "{{ system_mise_install_dir }}:/usr/local/bin:/usr/bin:/bin"
+    MISE_CONFIG_DIR: "{{ system_mise_config_dir }}"
+    MISE_DATA_DIR: "{{ system_mise_data_dir }}"
+    MISE_STATE_DIR: "{{ system_mise_state_dir }}"
+    MISE_CACHE_DIR: "{{ system_mise_cache_dir }}"
+  register: _mise_install_check
+  changed_when: false
+  failed_when: _mise_install_check.rc not in [0, 1]
+  check_mode: false
+  when: system_mise_tools | length > 0
+
+- name: Install the declared tools
+  ansible.builtin.command:
+    cmd: "{{ system_mise_bin }} install --locked --yes"
+  environment:
+    HOME: "{{ ansible_facts.user_dir }}"
+    PATH: "{{ system_mise_install_dir }}:/usr/local/bin:/usr/bin:/bin"
+    MISE_CONFIG_DIR: "{{ system_mise_config_dir }}"
+    MISE_DATA_DIR: "{{ system_mise_data_dir }}"
+    MISE_STATE_DIR: "{{ system_mise_state_dir }}"
+    MISE_CACHE_DIR: "{{ system_mise_cache_dir }}"
+    MISE_YES: "1"
+  when:
+    - not ansible_check_mode
+    - system_mise_tools | length > 0
+    - _mise_install_check.rc == 1
+
+- name: Install distribution packages mise does not manage
+  ansible.builtin.apt:
+    name: "{{ system_mise_apt_packages }}"
+    state: present
+  become: true
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - system_mise_apt_packages | length > 0
+
+# Shims resolve the version from the global config, so they work in a service
+# that never loads a shell. They go after the existing PATH so
+# ~/.local/bin/opencode (the sandboxing wrapper) still wins over the shim.
+- name: Put the mise shims on PATH for interactive shells
+  ansible.builtin.blockinfile:
+    path: "{{ system_mise_shell_rc }}"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK: mise shims"
+    block: |
+      export PATH="$PATH:{{ system_mise_shims_dir }}"
+    create: true
+    mode: "0644"
+
+- name: Remove the Homebrew shellenv line
+  ansible.builtin.lineinfile:
+    path: "{{ system_mise_shell_rc }}"
+    regexp: 'brew shellenv'
+    state: absent
+  when:
+    - system_mise_remove_brew_shellenv
+    - ansible_facts['system'] == 'Linux'

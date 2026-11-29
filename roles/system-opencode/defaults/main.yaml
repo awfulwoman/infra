@@ -40,11 +40,12 @@ system_opencode_group: "{{ ansible_user }}"
 # system_opencode_wrapper_path. See README.
 system_opencode_sandbox: true
 
-# Real opencode binary the wrapper executes. Homebrew-installed.
-system_opencode_binary: "{{ '/home/linuxbrew/.linuxbrew/bin/opencode' if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/opencode' }}"
-system_opencode_nono_binary: "{{ '/home/linuxbrew/.linuxbrew/bin/nono' if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/nono' }}"
+# Real opencode binary the wrapper executes. mise shim on Debian (system-mise),
+# Homebrew on macOS.
+system_opencode_binary: "{{ (ansible_facts.user_dir ~ '/.local/share/mise/shims/opencode') if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/opencode' }}"
+system_opencode_nono_binary: "{{ (ansible_facts.user_dir ~ '/.local/share/mise/shims/nono') if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/nono' }}"
 
-# Must sit earlier on PATH than the Homebrew binary (~/.local/bin does).
+# Must sit earlier on PATH than the sandboxed binary (~/.local/bin does).
 system_opencode_wrapper_path: "{{ ansible_facts.user_dir }}/.local/bin/opencode"
 
 # nono pack providing the base profile, and the local profile extending it.
@@ -273,7 +274,7 @@ system_opencode_github_token_refresh_seconds: 2700
 # A gh shim in this directory is prepended to PATH for the session only, so a
 # refresh takes effect without touching the user's shell or their own gh login.
 system_opencode_github_shim_dir: "{{ system_opencode_config_dir }}/bin"
-system_opencode_github_gh_binary: "{{ '/home/linuxbrew/.linuxbrew/bin/gh' if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/gh' }}"
+system_opencode_github_gh_binary: "{{ (ansible_facts.user_dir ~ '/.local/share/mise/shims/gh') if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/gh' }}"
 # gh's own config dir, kept inside the sandbox (under ~/.config/opencode, which
 # is r+w there) rather than the user's ~/.config/gh. That keeps the long-lived
 # OAuth token in ~/.config/gh/hosts.yml out of the sandbox: gh creates a minimal

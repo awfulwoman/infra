@@ -2,8 +2,9 @@
 
 Configures the [opencode](https://opencode.ai) CLI to use Ollama on malcolm.
 
-opencode itself is installed by `system-homebrew` (`system_homebrew_formulae`).
-This role only writes its user config, `~/.config/opencode/opencode.json`.
+opencode itself is installed by `system-mise` (`system_mise_tools`) on Linux and
+by `system-homebrew` (`system_homebrew_formulae`) on macOS. This role only
+writes its user config, `~/.config/opencode/opencode.json`.
 
 ## What it does
 
@@ -73,14 +74,15 @@ Connects [composition-agentmemory](../composition-agentmemory/README.md)
 
 The URL and bearer secret (1Password `App - AgentMemory` › `secret`) go in
 `~/.config/opencode-secrets/agentmemory.env` (mode 0600), which the wrapper exports. A
-bare run of the Homebrew binary therefore has no memory. The plugin sends what
+bare run of the unsandboxed binary therefore has no memory. The plugin sends what
 the agent sees and does to that server. Keep `system_opencode_agentmemory_version`
 in step with the composition's image tag, and update the checksums with it.
 
 ## Sandbox (nono)
 
 opencode runs inside a [nono](https://github.com/nolabs-ai/nono) Landlock
-sandbox, installed by `system-homebrew` (`nono` in `system_homebrew_formulae`).
+sandbox, installed by `system-mise` (`nono` in `system_mise_tools`) on Linux,
+or `system-homebrew` on macOS.
 
 - `nono pull nolabs-ai/opencode` installs the base pack
 - `~/.config/nono/profiles/opencode-local.jsonc` extends it with
@@ -89,8 +91,8 @@ sandbox, installed by `system-homebrew` (`nono` in `system_homebrew_formulae`).
   unrestricted.
 - `~/.local/bin/opencode` is a wrapper that runs
   `nono run --profile opencode-local -- opencode --standalone`, and an alias in
-  `.bashrc` points `opencode` at it (Homebrew's `shellenv` would otherwise
-  shadow it on PATH)
+  `.bashrc` points `opencode` at it (the alias wins over PATH order, so a tool
+  manager's shims cannot shadow the wrapper)
 - The wrapper also sets `OPENCODE_CLI_CONFIG_CONTENT` from `system_opencode_cli_config`
   (default: `app.exit` without `ctrl+c`). opencode merges it over `cli.json`, which
   the TUI rewrites, so Ansible owns only these keys
@@ -99,7 +101,7 @@ sandbox, installed by `system-homebrew` (`nono` in `system_homebrew_formulae`).
 
 `--standalone` matters: opencode v2 normally hands work to a background server
 that nono cannot contain. The wrapper is a convenience, not enforcement: the
-Homebrew binary can still be run directly.
+unsandboxed binary can still be run directly.
 
 The pack disables project-level `opencode.json`, `AGENTS.md` and plugins
 (`OPENCODE_DISABLE_PROJECT_CONFIG=1`). Only global config applies.
@@ -130,7 +132,7 @@ Registers the gateway MCP server (`https://gateway.<domain>/mcp`: email, calenda
 - opencode has its own client token, 1Password `App - Gateway` › `mcp token opencode`, listed as `opencode` in `composition_gateway_server_auth_clients`. It can be revoked without touching Claude's or Jarvis's tokens. Deploy `composition-gateway` after adding or rotating it.
 - The config holds `Bearer {env:GATEWAY_MCP_TOKEN}`, never the value. The token is written to `~/.config/opencode-secrets/gateway.env` (mode 0600), which the wrapper sources.
 - Variables: `system_opencode_gateway` (on/off), `_url`, `_token`, `_env_file`.
-- As with agentmemory, running the Homebrew binary directly skips the wrapper, so the token is not set and the server fails to authenticate.
+- As with agentmemory, running the unsandboxed binary directly skips the wrapper, so the token is not set and the server fails to authenticate.
 
 ## searxng
 
