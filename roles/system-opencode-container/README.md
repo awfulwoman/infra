@@ -48,6 +48,8 @@ feature is used, so the buildx plugin is not required.
 | `system_opencode_container_cpus` | `4` | container CPU limit |
 | `system_opencode_container_mise_tools` | `{gh: 2.105.0, node: 26.13.1}` | toolchains installed into the state directory at role run |
 | `system_opencode_container_agentmemory_mcp_version` | `0.9.33` | `@agentmemory/mcp` installed with npm into the state directory |
+| `system_opencode_container_git_user_name` | `group_vars/infra` | commit identity inside the container |
+| `system_opencode_container_git_user_email` | `group_vars/infra` | commit identity inside the container |
 
 ## Using it
 
@@ -84,6 +86,23 @@ token without restarting.
 
 The App private key never enters the container, and the container has no way to
 mint a token for itself.
+
+## Git identity
+
+Authentication is only half of a working `git commit`: git also needs an author.
+The role writes `~/.opencode-container/.gitconfig` with a `[user]` section, which
+inside the container is the global config because `HOME` is `/app`.
+
+The name and email are
+`system_opencode_container_git_user_name` / `_email`, set in
+`inventory/group_vars/infra/core.yaml` beside the other personal-identity
+settings. They are inventory values rather than something scraped from the
+running host, so a deploy defines them explicitly and every host that runs the
+role commits as the same account. With both empty the task is skipped and the
+role warns.
+
+Only the identity is written. Repository-local settings, and git's own defaults
+for everything else, are untouched.
 
 ## Why not the upstream image
 

@@ -1,0 +1,8 @@
+# Managed by Ansible (system-opencode-container). Local edits are overwritten.
+#
+# The container's HOME is /app and the state directory is mounted there, so this
+# is the global git config. Only the identity is set: a repository keeps its own
+# settings, and git's own defaults apply everywhere else.
+[user]
+	name = {{ system_opencode_container_git_user_name }}
+	email = {{ system_opencode_container_git_user_email }}

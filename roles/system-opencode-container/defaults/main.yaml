@@ -40,6 +40,14 @@ system_opencode_container_config_dir: >-
 # Container-only shims (gh), mounted read-only at /opt/opencode/bin.
 system_opencode_container_shim_dir: "{{ system_opencode_container_build_dir }}/bin"
 
+# Identity for commits made inside the container. Set in
+# inventory/group_vars/infra/core.yaml, beside the other personal-identity
+# settings, so it is defined once rather than scraped from a machine. Empty
+# means no identity is written, and `git commit` fails as it would on a host
+# with no git config; the role warns when that is the case.
+system_opencode_container_git_user_name: ""
+system_opencode_container_git_user_email: ""
+
 # Launcher. A separate name from `opencode` on purpose: `opencode` keeps the
 # existing nono wrapper until that path is deliberately retired.
 system_opencode_container_launcher_path: "{{ ansible_facts.user_dir }}/.local/bin/opencode-container"
