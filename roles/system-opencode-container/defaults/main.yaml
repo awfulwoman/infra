@@ -51,9 +51,18 @@ system_opencode_container_cpus: 4
 # Toolchains installed into the state directory with mise, at role run time, so
 # the container is useful on first launch rather than installing on demand.
 # Keep the same pins as the host's system_mise_tools where they overlap: gh is
-# the binary the token shim execs, so it has to be present.
+# the binary the token shim execs, so it has to be present. Node is here for the
+# agentmemory MCP shim, which is a Node program.
 system_opencode_container_mise_tools:
   gh: "2.105.0"
+  node: "26.13.1"
+
+# The agentmemory MCP shim, installed with npm into a prefix on PATH. The shared
+# opencode config runs `agentmemory-mcp` directly, so it has to resolve in the
+# container the same way it does on the host.
+system_opencode_container_agentmemory_mcp_version: "0.9.33"
+system_opencode_container_agentmemory_prefix: >-
+  {{ system_opencode_container_state_dir }}/.local/share/agentmemory
 
 # Host-side GitHub App token minter, from system-opencode. The container never
 # sees the App key; it reads the minted token from a mounted file.

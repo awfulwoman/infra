@@ -52,9 +52,11 @@ ARG USER_UID=1000
 ARG USER_GID=1000
 
 # Runtime dependencies of mise itself (curl/tar/xz/unzip/git) plus the shell
-# opencode's shell tool expects.
+# opencode's shell tool expects. libatomic/libgcc are needed by some prebuilt
+# toolchains that mise installs, Node 24 and newer among them: without them the
+# download succeeds and the binary fails at exec with a missing .so.
 RUN apt-get update && apt-get install --no-install-recommends -y \
-      bash ca-certificates curl git gzip openssl tar unzip xz-utils \
+      bash ca-certificates curl git gzip libatomic1 libstdc++6 openssl tar unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /usr/local/bin/mise /usr/local/bin/mise
@@ -77,7 +79,7 @@ ENV HOME=/app \
     MISE_STATE_DIR=/app/.local/state/mise \
     MISE_TMP_DIR=/app/.cache/mise/tmp \
     MISE_YES=1 \
-    PATH=/app/.local/share/mise/shims:/opt/opencode/bin:/usr/local/bin:/usr/bin:/bin
+    PATH=/app/.local/share/agentmemory/bin:/app/.local/share/mise/shims:/opt/opencode/bin:/usr/local/bin:/usr/bin:/bin
 
 USER ${USER_UID}:${USER_GID}
 WORKDIR /workspace

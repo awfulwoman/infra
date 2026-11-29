@@ -33,6 +33,7 @@
     src: Dockerfile.j2
     dest: "{{ system_opencode_container_build_dir }}/Dockerfile"
     mode: "0644"
+  register: _opencode_container_dockerfile
 
 - name: Install the container-only gh shim
   ansible.builtin.template:
@@ -40,9 +41,17 @@
     dest: "{{ system_opencode_container_shim_dir }}/gh"
     mode: "0755"
 
-# The tag carries the opencode version, so a version bump is a new tag and the
-# build task below rebuilds on its own. A rebuild is a `docker build` with no
-# cache flag: layer caching still works, so an unchanged Dockerfile is free.
+# The tag carries a digest of the rendered Dockerfile as well as the opencode
+# version. Without the digest, editing the Dockerfile leaves an existing tag in
+# place and the change is silently never built, which is how a missing library
+# can survive a fix. The digest self-invalidates on any edit.
+- name: Set the image reference for this build
+  ansible.builtin.set_fact:
+    system_opencode_container_tag: >-
+      {{ system_opencode_container_opencode_version }}-{{ _opencode_container_dockerfile.checksum[:8] }}
+    system_opencode_container_image_ref: >-
+      {{ system_opencode_container_image }}:{{ system_opencode_container_opencode_version }}-{{ _opencode_container_dockerfile.checksum[:8] }}
+
 - name: Check whether the image is already present
   ansible.builtin.command:
     cmd: "{{ system_opencode_container_engine }} image inspect {{ system_opencode_container_image_ref }}"
@@ -88,6 +97,22 @@
     msg: "{{ _opencode_container_smoke.stdout_lines | default([]) }}"
   when: _opencode_container_build is changed
 
+# Each Dockerfile edit yields a new tag, and a superseded tag is a 900 MB image.
+# Remove this role's other tags now the current one is in place.
+- name: List this role's image tags
+  ansible.builtin.command:
+    cmd: "{{ system_opencode_container_engine }} image ls --format {% raw %}{{ .Tag }}{% endraw %} {{ system_opencode_container_image }}"
+  register: _opencode_container_tags
+  changed_when: false
+
+- name: Remove superseded images
+  ansible.builtin.command:
+    cmd: "{{ system_opencode_container_engine }} image rm {{ system_opencode_container_image }}:{{ item }}"
+  loop: >-
+    {{ _opencode_container_tags.stdout_lines
+       | reject('equalto', system_opencode_container_tag)
+       | reject('equalto', '<none>') | list }}
+
 - name: Install the launcher
   ansible.builtin.template:
     src: opencode-container.sh.j2
@@ -115,3 +140,25 @@
     label: "{{ item.key }} {{ item.value }}"
   register: _opencode_container_tools
   changed_when: "'already installed' not in _opencode_container_tools.stdout"
+
+# The shared opencode config runs `agentmemory-mcp` directly, so it has to
+# resolve in the container. It is a Node program, hence node above. A stamp file
+# keyed on the version makes a bump reinstall and a re-run a no-op.
+- name: Install the agentmemory MCP shim
+  ansible.builtin.command:
+    argv: >-
+      {{ [system_opencode_container_engine, 'run', '--rm', '--read-only',
+          '--tmpfs', '/tmp:exec,size=512m',
+          '--cap-drop=ALL', '--security-opt=no-new-privileges',
+          '-v', system_opencode_container_state_dir ~ ':/app:rw',
+          '--entrypoint', '/bin/bash', system_opencode_container_image_ref,
+          '-c',
+          'npm i -g --prefix ' ~ system_opencode_container_agentmemory_prefix
+          ~ ' @agentmemory/mcp@' ~ system_opencode_container_agentmemory_mcp_version
+          ~ ' --no-audit --no-fund >/dev/null && touch '
+          ~ system_opencode_container_agentmemory_prefix ~ '/.installed-'
+          ~ system_opencode_container_agentmemory_mcp_version] }}
+  args:
+    creates: >-
+      {{ system_opencode_container_agentmemory_prefix }}/.installed-{{ system_opencode_container_agentmemory_mcp_version }}
+

@@ -44,7 +44,8 @@ feature is used, so the buildx plugin is not required.
 | `system_opencode_container_launcher_path` | `~/.local/bin/opencode-container` | launcher location |
 | `system_opencode_container_memory` | `4g` | container memory limit |
 | `system_opencode_container_cpus` | `4` | container CPU limit |
-| `system_opencode_container_mise_tools` | `{gh: 2.105.0}` | toolchains installed into the state directory at role run |
+| `system_opencode_container_mise_tools` | `{gh: 2.105.0, node: 26.13.1}` | toolchains installed into the state directory at role run |
+| `system_opencode_container_agentmemory_mcp_version` | `0.9.33` | `@agentmemory/mcp` installed with npm into the state directory |
 
 ## Using it
 
@@ -129,7 +130,10 @@ host through `--host-access`.
 - **No compiler in the image.** mise installs prebuilt backends happily
   (`node`, `python`, `ruby`, `go`, `rust`, `aqua:`, `ubi:`, `github:`) but
   anything that builds from source, such as `cargo:` or `go:`-installed tools,
-  fails without `cc`.
+  fails without `cc`. Prebuilt binaries can also need a system library that
+  Debian slim does not carry: Node 24 and newer want `libatomic.so.1`, which is
+  why `libatomic1` and `libstdc++6` are in the image. A toolchain that fails on
+  a missing `.so` needs it added to the Dockerfile, not installed with mise.
 - **The workspace mount is read-write**, so the agent can still delete the
   repository it is working in. It cannot touch anything outside it.
 - **`opencode` itself is unchanged.** This installs `opencode-container`; the
@@ -142,5 +146,14 @@ host through `--host-access`.
   shell rules is a decision to make once the container path is trusted.
 - `opencode serve` and the sandboxed server are not routed through the
   container.
-- The image is not rebuilt when only a layer would change; a version bump is the
-  trigger. Re-run the role to rebuild by hand.
+
+## Image tags
+
+The tag is `<opencode version>-<digest of the rendered Dockerfile>`, for example
+`2.3.2-ba8f8c6f`. The digest means an edit to the image definition always
+builds, instead of being masked by a tag that already exists — which is how a
+missing system library can survive the fix that adds it. Superseded tags are
+removed on each run so a 900 MB image does not accumulate per edit.
+
+The base image is pinned by tag (`debian:13-slim`), not by digest, so it tracks
+Debian's updates. A base change surfaces as a new tag rather than silently.

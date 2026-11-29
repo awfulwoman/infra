@@ -34,9 +34,11 @@
         // Expose the tools directly. v2's default Code Mode hides them behind
         // an `execute` tool, which smaller models do not call reliably.
         "codemode": false,
-        // Installed globally by Ansible: npx cannot create its cache inside the
-        // nono sandbox, so the shim is run directly.
-        "command": ["bash", "-c", ". \"$HOME/.nvm/nvm.sh\" && exec agentmemory-mcp"],
+        // Run the shim directly rather than through npx: npx cannot create its
+        // cache inside the nono sandbox. The config is shared with the container,
+        // where the shim comes from npm under /app and nvm does not exist, so
+        // only fall back to nvm when the shim is not already on PATH.
+        "command": ["bash", "-c", "command -v agentmemory-mcp >/dev/null 2>&1 || . \"$HOME/.nvm/nvm.sh\"; exec agentmemory-mcp"],
         "environment": {
           "AGENTMEMORY_URL": {{ system_opencode_agentmemory_url | to_json }},
           "AGENTMEMORY_SECRET": "{env:AGENTMEMORY_SECRET}",
