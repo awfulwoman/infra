@@ -60,9 +60,16 @@ system_opencode_container_mise_tools:
 # The agentmemory MCP shim, installed with npm into a prefix on PATH. The shared
 # opencode config runs `agentmemory-mcp` directly, so it has to resolve in the
 # container the same way it does on the host.
+#
+# The directory is held relative to the state directory because two different
+# paths refer to it: the container sees /app, while `creates` on the host sees
+# ~/.opencode-container. The container path is what the image PATH expects.
 system_opencode_container_agentmemory_mcp_version: "0.9.33"
+system_opencode_container_agentmemory_subdir: ".local/share/agentmemory"
 system_opencode_container_agentmemory_prefix: >-
-  {{ system_opencode_container_state_dir }}/.local/share/agentmemory
+  /app/{{ system_opencode_container_agentmemory_subdir }}
+system_opencode_container_agentmemory_host_dir: >-
+  {{ system_opencode_container_state_dir }}/{{ system_opencode_container_agentmemory_subdir }}
 
 # Host-side GitHub App token minter, from system-opencode. The container never
 # sees the App key; it reads the minted token from a mounted file.

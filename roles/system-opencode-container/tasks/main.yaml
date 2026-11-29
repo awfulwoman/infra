@@ -166,5 +166,5 @@
           ~ system_opencode_container_agentmemory_mcp_version] }}
   args:
     creates: >-
-      {{ system_opencode_container_agentmemory_prefix }}/.installed-{{ system_opencode_container_agentmemory_mcp_version }}
+      {{ system_opencode_container_agentmemory_host_dir }}/.installed-{{ system_opencode_container_agentmemory_mcp_version }}
 
