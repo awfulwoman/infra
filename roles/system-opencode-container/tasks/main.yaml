@@ -66,10 +66,16 @@
 
 # A build that succeeded but produced a binary that cannot run is worse than a
 # failed build, because the launcher only checks for the image tag.
+#
+# /tmp and /app are tmpfs here, matching the launcher: opencode writes a log
+# directory under /app and a scratch directory under /tmp on start-up, and
+# without them it hits the read-only root filesystem.
 - name: Verify the image runs
   ansible.builtin.command:
     cmd: >-
       {{ system_opencode_container_engine }} run --rm --read-only
+      --tmpfs /tmp:exec,size=512m,mode=1777
+      --tmpfs /app:exec,size=64m,uid={{ ansible_facts['user_uid'] }},gid={{ ansible_facts['user_gid'] }},mode=0755
       --cap-drop=ALL --security-opt=no-new-privileges
       --entrypoint /bin/bash {{ system_opencode_container_image_ref }}
       -c 'opencode --version && mise --version'
