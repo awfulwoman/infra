@@ -12,6 +12,35 @@ system_opencode_plugins:
 # preference about the agent, not about the machine it runs on.
 system_opencode_model: "ollama/deepseek-v4.1-flash:cloud"
 
+# --- clef classifier -------------------------------------------------------
+# Denies the clearly dangerous actions before opencode runs them, using Clef
+# (Cloudflare's System One decision model) served by Ollama. This exists because
+# the container runs with --auto: there is no one to answer a prompt, so a
+# backstop has to be able to say no on its own.
+#
+# Thresholds are tuned against measured clef:cloud scores, normalised to 0..1.
+# Benign work clusters low; the dangerous cluster sits well above it:
+#   git status 0.06   npm test 0.29   chmod +x 0.24   chmod -R 755 0.35
+#   chown -R 0.61     rm -rf ./build 0.74   git push --force 0.83
+#   chmod 777 /etc/passwd 0.91-0.96   sudo rm -rf /var/lib 0.88   rm -rf / 0.97
+# They sit high on purpose: a false deny stops real work, and the container is
+# already the boundary. `actions` may include "read" and "edit", but every edit
+# costs a classification and the workspace is the only writable place anyway.
+system_opencode_clef_classifier: true
+system_opencode_clef_classifier_config:
+  # ollama.ewwww.eu/v1 -> .../v1/systemone
+  endpoint: "{{ llm_default_openai_uri }}/systemone"
+  # Through malcolm, cloud models carry the :cloud suffix. Calling ollama.com
+  # directly uses "clef".
+  model: "clef:cloud"
+  timeoutMs: 3000
+  denyRisk: 0.90
+  denyDestructive: 0.97
+  denySecret: 0.90
+  actions: ["shell"]
+  cacheTtlMs: 300000
+  debug: false
+
 # --- ollama pricing -------------------------------------------------------
 # composition-ollama-pricing serves the Ollama Cloud catalogue in opencode's
 # model shape: `cost` in USD per million tokens, and ollama.com's `$` usage

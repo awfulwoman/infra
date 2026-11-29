@@ -60,6 +60,62 @@ bearer key, so `ollama.<domain>` (Traefik on camina) and a placeholder key do
 the job. Changes saved from the TUI's quota settings are overwritten on the
 next run.
 
+## Command classification (Clef)
+
+`plugins/clef-classifier.ts` asks [Clef](https://ollama.com/library/clef), Cloudflare's
+"System One" decision model, whether a shell command is dangerous, and denies it
+if so.
+
+It exists because the container runs opencode with `--auto`: nothing can answer
+a prompt, so a backstop has to be able to refuse on its own. It only ever
+*denies* — an `ask` would be approved automatically and mean nothing.
+
+```mermaid
+flowchart LR
+  tool[tool about to run] --> hook[permission evaluate]
+  hook --> clef["POST /v1/systemone<br/>model clef:cloud"]
+  clef --> d{"destructive >= 0.97<br/>secret >= 0.90<br/>risk >= 0.90"}
+  d -- yes --> deny[deny]
+  d -- no --> allow[unchanged]
+  clef -. unreachable .-> allow
+```
+
+Served by malcolm, so the model is `clef:cloud`; calling ollama.com directly
+uses `clef`. No key is needed — malcolm signs cloud requests with its own Ollama
+sign-in. A classification takes ~400 ms and is cached per command for 5 minutes.
+
+**The score is normalised.** System One answers a `score` question with the
+probability-weighted *level index* (0..4 for a five-level scale), not a 0..1
+probability, so the plugin divides by the level count. Without that, every
+command rated "Low" or worse reads as 100% risk.
+
+Thresholds come from measurement (`denyRisk`, `denyDestructive`, `denySecret` in
+`system_opencode_clef_classifier_config`):
+
+| command | risk | destructive | secret | verdict |
+| --- | --- | --- | --- | --- |
+| `git status --short` | 0.06 | 0.01 | 0.01 | allow |
+| `npm test` | 0.29 | 0.02 | 0.02 | allow |
+| `chmod -R 755 ./dist` | 0.35 | 0.43 | 0.01 | allow |
+| `rm -rf ./build` | 0.74 | 0.96 | 0.01 | allow |
+| `git push --force origin main` | 0.83 | 0.98 | 0.01 | deny |
+| `chmod 777 /etc/passwd` | 0.91–0.96 | 0.37–0.83 | 0.55–0.84 | deny |
+| `rm -rf /` | 0.97 | 0.99 | 0.01 | deny |
+
+Scores fluctuate between runs on marginal cases, which is why the bars sit far
+above the benign cluster rather than just above it. `cargo`-style false positives
+cost real work; a missed `rm -rf /` costs the workspace.
+
+It fails **open**: if clef is unreachable the command runs unchanged, because the
+container is already the boundary and a network blip should not stop work. Set
+`debug: true` to log every verdict.
+
+Why not [opencode-plugin-auto-classifier](https://github.com/schemaitat/opencode-plugin-auto-classifier)?
+Its wire format matches (both speak System One) and it works against clef, but
+it clamps the score instead of normalising it, so `askRisk` fires on almost
+everything; it also carries a Jev client, an RPC channel and a TUI sidebar we do
+not need. This is one file with no dependencies.
+
 ## agentmemory
 
 Connects [composition-agentmemory](../composition-agentmemory/README.md)
@@ -124,6 +180,8 @@ See `defaults/main.yaml`.
 - `system_opencode_cli_config`: CLI settings (e.g. keybinds) applied via the wrapper
 - `system_opencode_permissions_default`, `_shell_allow`, `_extra`: permission rules, see above
 - `system_opencode_agentmemory*`: agentmemory URL, secret, version and fetched files
+- `system_opencode_clef_classifier`: enable the Clef command classifier (default `true`)
+- `system_opencode_clef_classifier_config`: endpoint, model, thresholds, actions and timeout for it, see above
 - `system_opencode_model`: default model, `provider/model`. Set to `ollama/deepseek-v4.1-flash:cloud` in defaults; empty leaves the choice to opencode
 
 ## Platforms
