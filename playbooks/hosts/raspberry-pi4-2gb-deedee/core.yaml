@@ -9,6 +9,9 @@
     tags: [bootstrap, bootstrap-ubuntu-server]
   - role: network-netplan
     tags: [network, network-netplan]
+  # Before the heavy roles: 2 GB and a large DNS blocklist (infra#410).
+  - role: system-zram
+    tags: [system, system-zram]
   - role: infothrill.nullmailer
     become: true
   - role: system-sshkey

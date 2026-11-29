@@ -1,0 +1,3 @@
+# Size of the compressed swap device, as a zram-generator expression (MB).
+system_zram_size: ram / 2
+system_zram_compression: zstd

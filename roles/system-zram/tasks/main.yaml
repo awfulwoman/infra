@@ -1,0 +1,48 @@
+- name: Ensure the zram swap generator is installed
+  become: true
+  ansible.builtin.apt:
+    name: systemd-zram-generator
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure the zram swap device is configured
+  become: true
+  ansible.builtin.template:
+    src: zram-generator.conf.j2
+    dest: /etc/systemd/zram-generator.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: system_zram_config
+
+# A running device keeps its old size. Stopping the setup unit also turns its
+# swap off, which moves the swapped pages back into memory.
+- name: Stop the old zram device after a configuration change
+  become: true
+  ansible.builtin.systemd_service:
+    name: systemd-zram-setup@zram0.service
+    state: stopped
+    daemon_reload: true
+  when: system_zram_config is changed and not ansible_check_mode
+
+- name: Ensure zram swap is on
+  become: true
+  ansible.builtin.systemd_service:
+    name: dev-zram0.swap
+    state: started
+    daemon_reload: true
+  when: not ansible_check_mode
+
+- name: Read the active swap devices
+  ansible.builtin.command: swapon --show=NAME --noheadings
+  register: system_zram_swaps
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Check the zram swap device is active
+  ansible.builtin.assert:
+    that: "'/dev/zram0' in system_zram_swaps.stdout_lines"
+    fail_msg: zram swap is configured but /dev/zram0 is not an active swap device.
+    quiet: true
+  when: not ansible_check_mode
