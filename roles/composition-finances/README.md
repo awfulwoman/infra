@@ -28,6 +28,9 @@ Ansible Vault.
 
 ## Enable Banking
 
+The Enable Banking account itself is signed in to with the address in the
+1Password item's `account email` field. The importer does not read it.
+
 The data importer talks to [Enable Banking](https://enablebanking.com/), with an
 application ID and a private key, following the
 [upstream tutorial](https://docs.firefly-iii.org/tutorials/data-importer/eb/).

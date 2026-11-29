@@ -1,10 +1,11 @@
 # Copies the Enable Banking credentials to a correctly categorised item
 # (infra#405). The role is repointed after this has run; then delete the
-# "(old)" item by hand. Its username (an account login) is not copied.
+# "(old)" item by hand. Its username, the account login, becomes `account email`.
 provision_items:
   - title: "External - Enable Banking"
     category: secure_note
     tags: [external, ansible]
     fields:
+      - { label: account email, type: email, value: "{{ lookup('onepassword_connect', 'External - Enable Banking (old)', 'username') }}" }
       - { label: app id, type: string, value: "{{ lookup('onepassword_connect', 'External - Enable Banking (old)', 'App ID') }}" }
       - { label: private key, type: string, value: "{{ lookup('onepassword_connect', 'External - Enable Banking (old)', 'Private Key') }}" }
