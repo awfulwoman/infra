@@ -421,3 +421,11 @@ def test_main_apply_reports_a_bad_spec_on_stderr_with_exit_2(monkeypatch, capsys
     assert op.main(["apply", str(path)]) == 2
     captured = capsys.readouterr()
     assert "category" in captured.err and captured.out == ""
+
+
+def test_audit_ignores_the_provision_specs():
+    """A spec names the fields it creates or removes; that is not a consumer."""
+    seen = {p.relative_to(op.REPO).as_posix() for p in op._repo_files()}
+    assert "playbooks/utility/audit-secrets.yaml" not in seen
+    assert not [p for p in seen if p.startswith("playbooks/utility/provision-secrets/")]
+    assert "roles/composition-gateway/defaults/main.yaml" in seen

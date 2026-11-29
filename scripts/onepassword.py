@@ -287,6 +287,8 @@ def cmd_inspect(args):
 
 SCAN_DIRS = ["roles", "playbooks", "inventory", "scripts"]
 SKIP_NAMES = {"onepassword.py", "audit-secrets.yaml", "provision-secrets.yaml"}
+# Specs name the fields they create or remove, which does not make them used.
+SKIP_DIRS = {"__pycache__", "provision-secrets"}
 
 
 def _repo_files():
@@ -294,7 +296,7 @@ def _repo_files():
         for path in (REPO / directory).rglob("*"):
             if not path.is_file() or path.name in SKIP_NAMES or path.name.startswith("vault_"):
                 continue
-            if "__pycache__" in path.parts or path.suffix in {".pyc", ".png", ".jpg", ".ico"}:
+            if SKIP_DIRS.intersection(path.parts) or path.suffix in {".pyc", ".png", ".jpg", ".ico"}:
                 continue
             yield path
 
