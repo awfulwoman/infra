@@ -32,8 +32,8 @@
 # importer receives real PEM and parses it directly.
 - name: "Fetch Enable Banking credentials from 1Password"
   ansible.builtin.set_fact:
-    firefly_enablebanking_app_id: "{{ lookup('onepassword_connect', firefly_enablebanking_item, 'App ID') }}"
-    firefly_enablebanking_private_key: "{{ lookup('onepassword_connect', firefly_enablebanking_item, 'Private Key') | trim }}"
+    firefly_enablebanking_app_id: "{{ lookup('onepassword_connect', firefly_enablebanking_item, 'app id') }}"
+    firefly_enablebanking_private_key: "{{ lookup('onepassword_connect', firefly_enablebanking_item, 'private key') | trim }}"
   no_log: true
 
 - name: "Create firefly importer .env file"

@@ -37,8 +37,8 @@ application ID and a private key, following the
 
 These credentials reach live bank data. Unlike the rest of this role's
 secrets, they are **not** kept in the repo, not even in Ansible Vault. They
-live only in 1Password (item `fisnhyavlrcztjznla55kuzdu4`, fields `App ID` and
-`Private Key`). The role fetches them through 1Password Connect on each run,
+live only in 1Password (item `External - Enable Banking`, fields `app id` and
+`private key`). The role fetches them through 1Password Connect on each run,
 then writes them straight into `.environment_vars_importer` on the host. The
 fetch is delegated to the controller, so the Connect token never reaches the
 target.
