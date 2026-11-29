@@ -1,0 +1,124 @@
+# system-opencode-container
+
+Runs [opencode](https://opencode.ai) inside a hardened container on the host,
+instead of inside a [nono](https://github.com/nolabs-ai/nono) sandbox.
+
+The point is containment at the container boundary rather than the syscall
+boundary, so that opencode's own permission rules can be relaxed: an agent that
+can only write its workspace and its own state directory has far less to do
+with a misjudged command. It also removes two constraints of the nono path —
+the sandbox denies writes outside its grants, and opencode v2's background
+server cannot be contained, which is why that path forces `--standalone`.
+
+## What it does
+
+- Builds a local image, `opencode-container:<version>`, on the host. Nothing is
+  published to a registry.
+- Installs `~/.local/bin/opencode-container`, which runs the image with a
+  read-only root filesystem, all Linux capabilities dropped,
+  `no-new-privileges`, and only the workspace and a private state directory
+  writable.
+- Mounts the `system-opencode` config directory read-only, so the agent cannot
+  rewrite its own permissions, plugins or rules.
+- Keeps the GitHub App private key off the container: a token is minted on the
+  host and mounted as a file.
+- Installs toolchains with `mise`, persisted in `~/.opencode-container`.
+
+## Requirements
+
+Docker or Podman on the host, and `system-opencode` for the config directory
+and the token minter. The image builds with a plain `docker build`: no BuildKit
+feature is used, so the buildx plugin is not required.
+
+## Variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `system_opencode_container_opencode_version` | `2.3.2` | opencode version to install |
+| `system_opencode_container_mise_version` | `system_mise_version` | mise release to install |
+| `system_opencode_container_base_image` | `debian:13-slim` | runtime base image |
+| `system_opencode_container_state_dir` | `~/.opencode-container` | mounted at `/app`, the only persistent writable path |
+| `system_opencode_container_config_dir` | `system_opencode_config_dir` | mounted read-only |
+| `system_opencode_container_launcher_path` | `~/.local/bin/opencode-container` | launcher location |
+| `system_opencode_container_memory` | `4g` | container memory limit |
+| `system_opencode_container_cpus` | `4` | container CPU limit |
+| `system_opencode_container_mise_tools` | `{gh: 2.105.0}` | toolchains installed into the state directory at role run |
+
+## Using it
+
+```bash
+opencode-container                 # this directory is the workspace
+opencode-container --memory 8g
+opencode-container run "fix the login bug"
+OPENCODE_WORKSPACE=~/Code/infra opencode-container
+```
+
+Flags before the first non-flag argument are the launcher's (`-w`, `-e`,
+`--memory`, `--cpus`, `--host-access`); everything else is passed to the
+opencode CLI.
+
+Installing a toolchain is normal mise:
+
+```bash
+mise use -g node@22
+```
+
+It lands in `~/.opencode-container/.local/share/mise` and is still there next
+session. The image ships mise, not a toolchain: `system_opencode_container_mise_tools`
+is installed at role run (`gh`, so the GitHub token is usable immediately), and
+anything else is installed when asked for.
+
+## GitHub
+
+`system-opencode` already mints a one-hour GitHub App installation token on the
+host. This role reuses that: the launcher mints a token into
+`~/.opencode-container/gh-token`, mounts it read-only at `/run/opencode/gh-token`,
+and refreshes it from the host for as long as the container runs. The credential
+helper and the `gh` shim read the file, so a running session picks up a fresh
+token without restarting.
+
+The App private key never enters the container, and the container has no way to
+mint a token for itself.
+
+## Why not the upstream image
+
+[pkhamre/opencode-container](https://github.com/pkhamre/opencode-container) is
+the reference for the run flags, and this role keeps the same shape. Three
+things ruled it out here:
+
+- **It does not build.** Its Dockerfile pins a sha256 for
+  `https://opencode.ai/v2/install`, which is a mutable URL. The pin has already
+  drifted once and `make build` fails at `b0b60a2`. This role instead installs
+  opencode from the versioned npm tarball and verifies it against that
+  version's own `dist.integrity`.
+- **Distroless conflicts with mise.** Its ADR-0001 rejects shipping `bash`.
+  mise's core backends are bash scripts. This role uses Debian slim and gets its
+  isolation from the run flags instead.
+- **Its secret handling is a fixed allow-list** of six env-var names. This role
+  mounts the credential files `system-opencode` already writes.
+
+## Trade-offs to be explicit about
+
+- **Network is unrestricted**, in the container and under nono alike.
+- **Secrets become environment variables.** Under nono they are injected by the
+  proxy and never enter the process environment; here the MCP tokens are
+  container env, readable by any command the agent runs. That is a regression,
+  accepted in exchange for the filesystem boundary.
+- **No compiler in the image.** mise installs prebuilt backends happily
+  (`node`, `python`, `ruby`, `go`, `rust`, `aqua:`, `ubi:`, `github:`) but
+  anything that builds from source, such as `cargo:` or `go:`-installed tools,
+  fails without `cc`.
+- **The workspace mount is read-write**, so the agent can still delete the
+  repository it is working in. It cannot touch anything outside it.
+- **`opencode` itself is unchanged.** This installs `opencode-container`; the
+  existing `opencode` wrapper still runs the nono path. Retiring that wrapper
+  and the nono profile is a separate, deliberate change.
+
+## Not done yet
+
+- Nothing relaxes `system_opencode_permissions_*` automatically. Loosening the
+  shell rules is a decision to make once the container path is trusted.
+- `opencode serve` and the sandboxed server are not routed through the
+  container.
+- The image is not rebuilt when only a layer would change; a version bump is the
+  trigger. Re-run the role to rebuild by hand.

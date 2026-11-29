@@ -22,6 +22,8 @@
     tags: [system, system-claude]
   - role: system-opencode
     tags: [system, system-opencode]
+  - role: system-opencode-container
+    tags: [system, system-opencode-container]
   - role: hardware-brother-ptouch
     tags: [hardware, hardware-brother-ptouch]
   - role: hardware-rtl-sdr

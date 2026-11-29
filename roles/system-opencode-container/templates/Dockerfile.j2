@@ -1,0 +1,85 @@
+# Managed by Ansible (system-opencode-container). Local edits are overwritten.
+#
+# A deliberately plain runtime: Debian slim rather than distroless, because
+# mise's core backends are bash scripts and need bash, curl, tar, xz and unzip.
+# The isolation comes from the launcher (read-only rootfs, all capabilities
+# dropped, no-new-privileges, only the workspace and the state directory
+# writable), not from the absence of a shell.
+#
+# No BuildKit-only features are used, so a plain `docker build` works on hosts
+# without the buildx plugin.
+FROM {{ system_opencode_container_base_image }} AS builder
+
+ARG OPENCODE_VERSION
+ARG MISE_VERSION
+
+RUN apt-get update && apt-get install --no-install-recommends -y \
+      bash ca-certificates curl gzip openssl tar unzip xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# mise: the release asset is immutable, and is checked against the release's
+# own SHASUMS256.txt. system-mise on the host installs the same way.
+RUN set -eu; \
+    cd /tmp; \
+    asset="mise-v${MISE_VERSION}-{{ system_opencode_container_mise_platform }}"; \
+    curl -fsSL -o "$asset" \
+      "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/${asset}"; \
+    curl -fsSL -o SHASUMS256.txt \
+      "https://github.com/jdx/mise/releases/download/v${MISE_VERSION}/SHASUMS256.txt"; \
+    grep -E "[[:space:]]\./${asset}\$" SHASUMS256.txt | sha256sum -c -; \
+    install -m 0755 "$asset" /usr/local/bin/mise
+
+# opencode: v2 publishes a standalone binary per version as an npm tarball.
+# The registry URL and its sha512 integrity are read from the version's own
+# manifest, so the pin moves with the version and is verified, not trusted.
+RUN set -eu; \
+    meta=/tmp/opencode-manifest.json; \
+    curl -fsSL -o "$meta" \
+      "https://registry.npmjs.org/@opencode/cli-{{ system_opencode_container_npm_platform }}/${OPENCODE_VERSION}"; \
+    url=$(sed -n 's/.*"tarball":"\([^"]*\)".*/\1/p' "$meta" | head -1); \
+    integrity=$(sed -n 's/.*"integrity":"\([^"]*\)".*/\1/p' "$meta" | head -1); \
+    [ -n "$url" ] && [ -n "$integrity" ]; \
+    curl -fsSL -o /tmp/cli.tgz "$url"; \
+    printf '%s' "${integrity#sha512-}" | base64 -d > /tmp/expected.sha512; \
+    openssl dgst -sha512 -binary /tmp/cli.tgz | cmp -s - /tmp/expected.sha512; \
+    mkdir -p /tmp/extract; \
+    tar xzf /tmp/cli.tgz -C /tmp/extract; \
+    install -m 0755 /tmp/extract/package/bin/opencode /usr/local/bin/opencode
+
+FROM {{ system_opencode_container_base_image }}
+
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+# Runtime dependencies of mise itself (curl/tar/xz/unzip/git) plus the shell
+# opencode's shell tool expects.
+RUN apt-get update && apt-get install --no-install-recommends -y \
+      bash ca-certificates curl git gzip openssl tar unzip xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/bin/mise /usr/local/bin/mise
+COPY --from=builder /usr/local/bin/opencode /usr/local/bin/opencode
+
+# -m: the UID exists in the image. It does not confer any privilege; the
+# launcher drops all capabilities and the root filesystem stays read-only.
+RUN groupadd --gid "${USER_GID}" opencode \
+    && useradd --uid "${USER_UID}" --gid "${USER_GID}" --create-home --home-dir /app --shell /bin/bash opencode
+
+# Everything mise writes is under /app, the only persistent writable path.
+ENV HOME=/app \
+    XDG_CONFIG_HOME=/app/.config \
+    XDG_DATA_HOME=/app/.local/share \
+    XDG_STATE_HOME=/app/.local/state \
+    XDG_CACHE_HOME=/app/.cache \
+    MISE_DATA_DIR=/app/.local/share/mise \
+    MISE_CONFIG_DIR=/app/.config/mise \
+    MISE_CACHE_DIR=/app/.cache/mise \
+    MISE_STATE_DIR=/app/.local/state/mise \
+    MISE_TMP_DIR=/app/.cache/mise/tmp \
+    MISE_YES=1 \
+    PATH=/app/.local/share/mise/shims:/opt/opencode/bin:/usr/local/bin:/usr/bin:/bin
+
+USER ${USER_UID}:${USER_GID}
+WORKDIR /workspace
+
+ENTRYPOINT ["/usr/local/bin/opencode"]

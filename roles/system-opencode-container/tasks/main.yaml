@@ -1,0 +1,111 @@
+---
+# Builds the hardened opencode image on the host and installs the launcher that
+# runs it. See README.md.
+
+- name: Assert the host can run the container
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['system'] == 'Linux'
+      - ansible_facts['architecture'] in system_opencode_container_platforms
+      - system_opencode_container_engine in ['docker', 'podman']
+    fail_msg: >-
+      system-opencode-container needs a Linux host on a platform in
+      system_opencode_container_platforms with docker or podman available
+
+- name: Ensure the build and shim directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ system_opencode_container_build_dir }}"
+    - "{{ system_opencode_container_shim_dir }}"
+    - "{{ ansible_facts.user_dir }}/.local/bin"
+
+- name: Ensure the persistent state directory exists
+  ansible.builtin.file:
+    path: "{{ system_opencode_container_state_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Render the image definition
+  ansible.builtin.template:
+    src: Dockerfile.j2
+    dest: "{{ system_opencode_container_build_dir }}/Dockerfile"
+    mode: "0644"
+
+- name: Install the container-only gh shim
+  ansible.builtin.template:
+    src: gh.sh.j2
+    dest: "{{ system_opencode_container_shim_dir }}/gh"
+    mode: "0755"
+
+# The tag carries the opencode version, so a version bump is a new tag and the
+# build task below rebuilds on its own. A rebuild is a `docker build` with no
+# cache flag: layer caching still works, so an unchanged Dockerfile is free.
+- name: Check whether the image is already present
+  ansible.builtin.command:
+    cmd: "{{ system_opencode_container_engine }} image inspect {{ system_opencode_container_image_ref }}"
+  register: _opencode_container_image
+  changed_when: false
+  failed_when: false
+
+- name: Build the image
+  ansible.builtin.command:
+    cmd: >-
+      {{ system_opencode_container_engine }} build
+      --build-arg OPENCODE_VERSION={{ system_opencode_container_opencode_version }}
+      --build-arg MISE_VERSION={{ system_opencode_container_mise_version }}
+      --build-arg USER_UID={{ ansible_facts['user_id'] }}
+      --build-arg USER_GID={{ ansible_facts['user_gid'] }}
+      -t {{ system_opencode_container_image_ref }}
+      {{ system_opencode_container_build_dir }}
+  when: _opencode_container_image.rc != 0
+  register: _opencode_container_build
+  changed_when: _opencode_container_build.rc == 0
+
+# A build that succeeded but produced a binary that cannot run is worse than a
+# failed build, because the launcher only checks for the image tag.
+- name: Verify the image runs
+  ansible.builtin.command:
+    cmd: >-
+      {{ system_opencode_container_engine }} run --rm --read-only
+      --cap-drop=ALL --security-opt=no-new-privileges
+      --entrypoint /bin/bash {{ system_opencode_container_image_ref }}
+      -c 'opencode --version && mise --version'
+  register: _opencode_container_smoke
+  changed_when: false
+  when: _opencode_container_build is changed
+
+- name: Report the installed versions
+  ansible.builtin.debug:
+    msg: "{{ _opencode_container_smoke.stdout_lines | default([]) }}"
+  when: _opencode_container_build is changed
+
+- name: Install the launcher
+  ansible.builtin.template:
+    src: opencode-container.sh.j2
+    dest: "{{ system_opencode_container_launcher_path }}"
+    mode: "0755"
+
+# The image ships mise, not a toolchain. Declaring the tools here means gh
+# exists the first time the launcher runs, rather than only after someone
+# remembers to ask for it inside a session.
+#
+# `mise use -g` both writes the global config and installs, so there is no
+# separate install to run. One tool per task keeps the change signal exact: a
+# repeat run reports "already installed".
+- name: Declare and install the container toolchains
+  ansible.builtin.command:
+    argv: >-
+      {{ [system_opencode_container_engine, 'run', '--rm', '--read-only',
+          '--tmpfs', '/tmp:exec,size=512m',
+          '--cap-drop=ALL', '--security-opt=no-new-privileges',
+          '-v', system_opencode_container_state_dir ~ ':/app:rw',
+          '--entrypoint', 'mise', system_opencode_container_image_ref,
+          'use', '-g', item.key ~ '@' ~ item.value] }}
+  loop: "{{ system_opencode_container_mise_tools | dict2items }}"
+  loop_control:
+    label: "{{ item.key }} {{ item.value }}"
+  register: _opencode_container_tools
+  changed_when: "'already installed' not in _opencode_container_tools.stdout"

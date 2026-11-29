@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Managed by Ansible (system-opencode-container). Local edits are overwritten.
+#
+# Runs opencode inside the hardened container instead of the nono sandbox. The
+# containment is the same stack as upstream pkhamre/opencode-container: read-only
+# root filesystem, all Linux capabilities dropped, no-new-privileges, and only
+# the workspace and a private state directory writable. There is no nono profile
+# in this path, and no nono binary is needed.
+#
+# What it mounts:
+#   ~/.opencode-container      -> /app                  rw   (HOME: mise, sessions, cache)
+#   ~/.config/opencode         -> /app/.config/opencode ro   (config, plugins, rules)
+#   ~/.config/opencode         -> same absolute path    ro   (absolute paths in config)
+#   ~/.opencode-container/gh-token -> /run/opencode/gh-token ro (refreshed on the host)
+#   <shim dir>                 -> /opt/opencode/bin     ro   (gh shim)
+#   <workspace>                -> /workspace            rw
+#
+# Toolchains are installed with mise and persist in ~/.opencode-container, so
+# `mise use -g node@22` inside a session is still there next time.
+
+set -euo pipefail
+
+ENGINE={{ system_opencode_container_engine | quote }}
+IMAGE={{ system_opencode_container_image_ref | quote }}
+STATE_DIR={{ system_opencode_container_state_dir | quote }}
+CONFIG_DIR={{ system_opencode_container_config_dir | quote }}
+SHIM_DIR={{ system_opencode_container_shim_dir | quote }}
+MINT_HELPER={{ system_opencode_container_mint_helper | quote }}
+TOKEN_FILE="$STATE_DIR/gh-token"
+REFRESH_SECONDS={{ system_opencode_container_github_token_refresh_seconds }}
+
+MEMORY_LIMIT="${MEMORY_LIMIT:-{{ system_opencode_container_memory }}}"
+CPU_LIMIT="${CPU_LIMIT:-{{ system_opencode_container_cpus }}}"
+WORKSPACE="${OPENCODE_WORKSPACE:-$(pwd)}"
+
+die() { printf 'opencode-container: %s\n' "$*" >&2; exit 1; }
+
+command -v "$ENGINE" >/dev/null 2>&1 || die "no container engine: $ENGINE"
+[ -d "$WORKSPACE" ] || die "workspace is not a directory: $WORKSPACE"
+"$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1 \
+  || die "image $IMAGE is missing; run the system-opencode-container Ansible role"
+
+mkdir -p "$STATE_DIR" "$STATE_DIR/.config/gh"
+chmod 700 "$STATE_DIR"
+
+ENV_ARGS=()
+HOST_ARGS=()
+
+# MCP credentials. The host wrapper sources these into its own environment;
+# here they go in as container env so opencode reads them at start-up.
+{% for env_name in system_opencode_container_env_files %}
+if [ -r "{{ system_opencode_container_secrets_dir }}/{{ env_name }}" ]; then
+  ENV_ARGS+=(--env-file "{{ system_opencode_container_secrets_dir }}/{{ env_name }}")
+fi
+{% endfor %}
+
+# GitHub: the App private key never enters the container. The host mints a
+# short-lived installation token into a file and the credential helper and gh
+# shim read it, so a running session picks up a refreshed token.
+export OPENCODE_GITHUB_TOKEN_FILE=/run/opencode/gh-token
+export GH_CONFIG_DIR=/app/.config/gh
+export GIT_CONFIG_COUNT=2
+export GIT_CONFIG_KEY_0="url.https://x-access-token@github.com/.insteadOf"
+export GIT_CONFIG_VALUE_0="git@github.com:"
+export GIT_CONFIG_KEY_1="credential.helper"
+export GIT_CONFIG_VALUE_1="!$CONFIG_DIR/git-credential-github.sh"
+
+for kv in \
+  "OPENCODE_GITHUB_TOKEN_FILE=$OPENCODE_GITHUB_TOKEN_FILE" \
+  "GH_CONFIG_DIR=$GH_CONFIG_DIR" \
+  "GIT_CONFIG_COUNT=$GIT_CONFIG_COUNT" \
+  "GIT_CONFIG_KEY_0=$GIT_CONFIG_KEY_0" \
+  "GIT_CONFIG_VALUE_0=$GIT_CONFIG_VALUE_0" \
+  "GIT_CONFIG_KEY_1=$GIT_CONFIG_KEY_1" \
+  "GIT_CONFIG_VALUE_1=$GIT_CONFIG_VALUE_1"
+do
+  ENV_ARGS+=(--env "$kv")
+done
+
+mint_token() {
+  [ -x "$MINT_HELPER" ] || return 1
+  local tmp
+  tmp=$(mktemp "$STATE_DIR/.gh-token.XXXXXX") || return 1
+  if ! "$MINT_HELPER" >"$tmp" 2>/dev/null; then rm -f "$tmp"; return 1; fi
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$TOKEN_FILE"
+}
+
+mint_token || printf 'opencode-container: no GitHub token; git push and gh will fail\n' >&2
+
+# Refresh for the life of the container. The loop is on the host, so the App key
+# is never mounted, and the container only ever holds the current hour's token.
+# $$ stays the same PID across the `exec` below, so the loop ends when the
+# container does. The trap covers the paths that never reach the exec.
+# Output is discarded: a background process that inherits the caller's stdout
+# keeps a pipe open and hangs anything downstream of it, such as `| tee`.
+(
+  while sleep "$REFRESH_SECONDS"; do
+    kill -0 $$ 2>/dev/null || break
+    mint_token || true
+  done
+) >/dev/null 2>&1 &
+REFRESHER=$!
+trap 'kill "$REFRESHER" 2>/dev/null || true' EXIT INT TERM
+
+if [ -t 0 ] && [ -t 1 ]; then RUN_FLAGS="-it"; else RUN_FLAGS="-i"; fi
+
+if [ "${HOST_ACCESS:-0}" = 1 ]; then
+  printf 'opencode-container: host access enabled; the container can reach host services\n' >&2
+  HOST_ARGS+=(--add-host "host.docker.internal:host-gateway")
+fi
+
+# Passthrough flags are only consumed up to the first non-flag argument, so
+# subcommands and their arguments reach the CLI untouched.
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -w|--websearch)   ENV_ARGS+=(--env "OPENCODE_ENABLE_EXA=1"); shift ;;
+    -e|--experimental)
+        ENV_ARGS+=(--env "OPENCODE_EXPERIMENTAL=1" --env "OPENCODE_ENABLE_EXPERIMENTAL_MODELS=1"); shift ;;
+    --memory) MEMORY_LIMIT="$2"; shift 2 ;;
+    --cpus)   CPU_LIMIT="$2"; shift 2 ;;
+    --host-access) HOST_ACCESS=1
+        HOST_ARGS+=(--add-host "host.docker.internal:host-gateway"); shift ;;
+    *) break ;;
+  esac
+done
+
+exec "$ENGINE" run --rm $RUN_FLAGS \
+  --workdir /workspace \
+  --read-only \
+  --tmpfs /tmp:exec,size=512m,mode=1777 \
+  --cap-drop=ALL \
+  --security-opt=no-new-privileges \
+  --memory="$MEMORY_LIMIT" \
+  --cpus="$CPU_LIMIT" \
+  "${HOST_ARGS[@]}" \
+  "${ENV_ARGS[@]}" \
+  -v "$STATE_DIR:/app:rw" \
+  -v "$CONFIG_DIR:/app/.config/opencode:ro" \
+  -v "$CONFIG_DIR:$CONFIG_DIR:ro" \
+  -v "$TOKEN_FILE:/run/opencode/gh-token:ro" \
+  -v "$SHIM_DIR:/opt/opencode/bin:ro" \
+  -v "$WORKSPACE:/workspace:rw" \
+  "$IMAGE" "$@"
