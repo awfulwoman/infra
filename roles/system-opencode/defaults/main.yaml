@@ -40,10 +40,19 @@ system_opencode_clef_classifier_config:
   escalateTo: deny
   denyRisk: 0.90
   askRisk: 0.90
-  denyDestructive: 0.97
-  askDestructive: 0.97
-  denySecret: 0.90
-  askSecret: 0.90
+  denySecret: 0.85
+  askSecret: 0.85
+  # The destructive dimension is disabled on purpose. It saturates on any rm:
+  # rm -rf .pytest_cache scores 0.95 and rm -rf / scores 0.99, so no threshold
+  # separates routine cleanup from catastrophe. The plugin's path rule decides
+  # instead, by resolving what is being deleted.
+  denyDestructive: 1.01
+  askDestructive: 1.01
+  # Deterministic rules run before the model and need no classification.
+  patterns: true
+  pathRule: true
+  # Paths the agent may always clean: its own caches and the scratch space.
+  scratch: ["/tmp", "/var/tmp", "/app/.cache"]
   # Risk already covers privileged actions, and a mistaken category should not
   # refuse a command on its own.
   privilegedAsk: false
@@ -58,7 +67,7 @@ system_opencode_clef_classifier_config:
 # config directory, which the container mounts read-only: loading only needs
 # read access, and the server half has no runtime dependencies.
 system_opencode_clef_plugin_repo: "https://github.com/awfulwoman/opencode-plugin-auto-classifier.git"
-system_opencode_clef_plugin_version: "76a0ee65a40ed20a385c0e7a54f1d70c36990da2"
+system_opencode_clef_plugin_version: "9fb53405a50c7c997e1aee0e50b6defba48b2042"
 system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/plugins/auto-classifier"
 # What goes in opencode.jsonc. Absolute, because the container mounts the config
 # directory at its host path, so the same value resolves on both sides.
