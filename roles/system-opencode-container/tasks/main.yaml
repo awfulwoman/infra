@@ -28,6 +28,22 @@
     state: directory
     mode: "0700"
 
+# Container-only instructions for the agent: what is writable, what is
+# installed, how to add software. Lives in the state directory, which is the
+# container's /app, and is pulled in by the launcher through
+# OPENCODE_CONFIG_CONTENT.
+- name: Ensure the container rules directory exists
+  ansible.builtin.file:
+    path: "{{ system_opencode_container_state_dir }}/rules"
+    state: directory
+    mode: "0700"
+
+- name: Write the container rules for the agent
+  ansible.builtin.template:
+    src: container-rules.md.j2
+    dest: "{{ system_opencode_container_state_dir }}/rules/container.md"
+    mode: "0644"
+
 - name: Render the image definition
   ansible.builtin.template:
     src: Dockerfile.j2

@@ -147,6 +147,18 @@ host through `--host-access`.
 - `opencode serve` and the sandboxed server are not routed through the
   container.
 
+## What the agent is told
+
+`templates/container-rules.md.j2` is written to
+`~/.opencode-container/rules/container.md`, which the container sees as
+`/app/rules/container.md`. The launcher passes it to opencode through
+`OPENCODE_CONFIG_CONTENT`, alongside the shared rules glob, so the container
+gets a short brief the host does not: what is writable, what is installed, and
+how to add software with mise.
+
+It is deliberately terse. Anything that belongs in the user's project rules
+belongs in the project's `AGENTS.md`, not here.
+
 ## Image tags
 
 The tag is `<opencode version>-<digest of the rendered Dockerfile>`, for example

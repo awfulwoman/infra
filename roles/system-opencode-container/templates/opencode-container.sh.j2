@@ -54,6 +54,13 @@ if [ -r "{{ system_opencode_container_secrets_dir }}/{{ env_name }}" ]; then
 fi
 {% endfor %}
 
+# Container-only instructions for the agent. opencode merges this as an extra
+# config source, so listing the shared rules glob as well keeps them whichever
+# way the two instruction arrays combine. The file lives in the state directory,
+# which is the container's /app, so no extra mount is needed.
+OPENCODE_CONFIG_CONTENT=$(printf '{"instructions":["%s/rules/*.md","/app/rules/*.md"]}' "$CONFIG_DIR")
+ENV_ARGS+=(--env "OPENCODE_CONFIG_CONTENT=$OPENCODE_CONFIG_CONTENT")
+
 # GitHub: the App private key never enters the container. The host mints a
 # short-lived installation token into a file and the credential helper and gh
 # shim read it, so a running session picks up a refreshed token.
@@ -125,20 +132,13 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-# Interactive use runs --standalone, for the same reason the nono wrapper does:
-# opencode otherwise hands work to a background server it spawns itself. Here
-# that server reads the host's ~/.config/opencode/service.json (the config dir is
-# shared) and tries to listen on the host's address, which does not exist in the
-# container's network namespace: EADDRNOTAVAIL. --standalone keeps the server
-# private to the process. Administrative subcommands have no --standalone.
-add_standalone=1
-if [ "$#" -gt 0 ]; then
-  case "$1" in
-    serve|auth|acp|service|upgrade|update|uninstall|models|stats|session|plugin|mcp|debug|api|--help|-h|--version|-v)
-      add_standalone=0 ;;
-  esac
-fi
-[ "$add_standalone" = 1 ] && set -- --standalone "$@"
+# Interactive use runs --standalone. opencode otherwise hands work to a
+# background server it spawns itself; here that server would read the host's
+# ~/.config/opencode/service.json (the config dir is shared) and try to listen on
+# the host's address, which does not exist in the container's network namespace:
+# EADDRNOTAVAIL. The container has no background service at all, so every
+# subcommand gets --standalone; it is accepted even by `serve` and `debug`.
+set -- --standalone "$@"
 
 exec "$ENGINE" run --rm $RUN_FLAGS \
   --workdir /workspace \
