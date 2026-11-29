@@ -1,9 +1,0 @@
-# Removes the gateway token of the retired wiki-compiler (infra#406).
-# Delete with the other migration specs when infra#285 closes.
-provision_items:
-  - title: "App - Gateway"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - label: mcp token wiki
-        state: absent

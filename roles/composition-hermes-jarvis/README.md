@@ -158,8 +158,8 @@ fork, and opens a PR (or an issue) against the awfulwoman repo. No
 collaborator invites or branch-protection rulesets are needed. This only
 works for public repos.
 
-**Token.** `GH_TOKEN` is 1Password `External - GitHub` › `helperbot token`
-(`group_vars/infra/vault_external_github.yaml`), a **classic** PAT on the
+**Token.** `GH_TOKEN` is 1Password `External - GitHub` › `helperbot token`,
+a **classic** PAT on the
 helperbot with only the `public_repo` scope. It must be a classic PAT:
 GitHub does not let fine-grained PATs contribute to public repos where the
 account is not a member. No API can create tokens, so rotate it by hand in

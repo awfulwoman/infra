@@ -202,9 +202,8 @@ To enable (once the App exists):
 
 1. Create a GitHub App owned by the account, install it on the repos, note its
    App ID and installation ID.
-2. `ansible-vault`-encrypt the App's private key as
-   1Password `External - GitHub` › `app private key`, and the IDs as 1Password `External - GitHub` › `app id` and
-   1Password `External - GitHub` › `app installation id` (all in `vault_external_github.yaml`).
+2. Store them on the 1Password item `External - GitHub`: the private key as
+   `app private key`, and the IDs as `app id` and `app installation id`.
 3. Set `system_opencode_github: true`.
 
 Variables: `system_opencode_github` (on/off, default off), `_app_id`,
