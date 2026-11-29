@@ -155,7 +155,8 @@ composition_semaphore_schedules:
   # deedee's core run includes Terraform: it applies, unattended, whenever
   # the plan differs. Set `active: false` here before switching deedee off,
   # or every night reports a failed run.
-  - {template: "raspberry-pi4-2gb-deedee: core", cron: "20 4 * * *"}
+  # Paused: a run can exhaust deedee's memory and hang it (infra#410).
+  - {template: "raspberry-pi4-2gb-deedee: core", cron: "20 4 * * *", active: false}
   - {template: "semaphore heartbeat", cron: "50 4 * * *"}
 compositions:
   # camina is in the zfs group, so victoriametrics scrapes zfs-api-{host}.
