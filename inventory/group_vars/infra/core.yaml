@@ -8,6 +8,13 @@ tailscale_node_tags:
 # healthchecks.io read-write API key, read from 1Password when a task uses it (infra#335).
 healthchecks_api_key: "{{ lookup('onepassword_connect', 'External - Healthchecks', 'api key rw') }}"
 
+# Whether Gatus should monitor this host: its SSH liveness check, and the
+# service checks derived from its compositions. True everywhere by default;
+# a host set to false - a parked VM, a machine out of service - stops
+# appearing in Gatus instead of reading as permanent downtime. See
+# composition-gatus/README.md.
+gatus_monitor: true
+
 security_autoupdate_mail_on_error: true
 security_autoupdate_mail_to: "unattended@{{ domainname_personal }}"
 security_autoupdate_reboot: true

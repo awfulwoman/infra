@@ -23,7 +23,12 @@
   loop: "{{ groups['infra'] }}"
   loop_control:
     loop_var: dns_host
-  when: hostvars[dns_host].compositions is defined
+  when:
+    - hostvars[dns_host].compositions is defined
+    # A host that is deliberately down is not monitored, and neither are the
+    # services its compositions would otherwise put in DNS. Excluding it here
+    # removes those service checks with it.
+    - hostvars[dns_host].gatus_monitor | default(true)
 
 - name: "Derive the service names"
   ansible.builtin.set_fact:
@@ -91,6 +96,9 @@
 - name: "Show the endpoint counts"
   ansible.builtin.debug:
     msg: >-
-      Gatus — hosts: {{ groups['infra'] | length }},
+      Gatus — hosts:
+      {{ groups['infra'] | map('extract', hostvars)
+         | selectattr('gatus_monitor', 'equalto', true) | list | length }}
+      of {{ groups['infra'] | length }} monitored,
       services: {{ composition_gatus_service_names | length }},
       dns: {{ composition_gatus_dns_checks | length }}

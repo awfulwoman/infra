@@ -101,7 +101,13 @@
 # Remove this role's other tags now the current one is in place.
 - name: List this role's image tags
   ansible.builtin.command:
-    cmd: "{{ system_opencode_container_engine }} image ls --format {% raw %}{{ .Tag }}{% endraw %} {{ system_opencode_container_image }}"
+    argv:
+      - "{{ system_opencode_container_engine }}"
+      - image
+      - ls
+      - --format
+      - "{% raw %}{{ .Tag }}{% endraw %}"
+      - "{{ system_opencode_container_image }}"
   register: _opencode_container_tags
   changed_when: false
 

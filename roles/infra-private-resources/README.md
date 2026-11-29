@@ -104,6 +104,12 @@ infra_privateresources_vms:
 hostname cloud-init sets. A `lan` VM's address must sit outside the DHCP
 range of the home network.
 
+Parking a guest stops the domain but leaves it in the playbooks and in DNS,
+so Gatus would keep trying to reach it and report permanent downtime. Set
+`gatus_monitor: false` in the host's `host_vars` alongside `running: false`
+(see `composition-gatus/README.md`); putting the guest back is then both
+lines reversed.
+
 ## Usage
 
 The role runs from the hypervisor's own playbook

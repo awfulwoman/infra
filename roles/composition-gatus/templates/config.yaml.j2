@@ -21,7 +21,11 @@ alerting:
       send-on-resolved: true
 
 endpoints:
-{% for host in groups['infra'] | sort %}
+{# A host that is deliberately down - a parked VM, a machine out of service -
+   is not a failure. `gatus_monitor: false` on it removes both its own check
+   and the service checks derived from its compositions, so it stops alerting
+   instead of reading as downtime. #}
+{% for host in groups['infra'] | sort if hostvars[host].gatus_monitor | default(true) %}
   - name: "{{ hostvars[host].host_name_short | default(host) }}"
     group: hosts
     url: "tcp://{{ hostvars[host].host_ipv4 }}:{{ composition_gatus_ssh_port }}"
@@ -45,7 +49,7 @@ endpoints:
     alerts:
       - type: email
 {% endfor %}
-{% for host in groups['infra'] | sort %}
+{% for host in groups['infra'] | sort if hostvars[host].gatus_monitor | default(true) %}
 {% for monitor in hostvars[host].tcp_monitors_additional | default([]) %}
   - name: "{{ monitor.name }}"
     group: services

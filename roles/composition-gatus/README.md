@@ -22,7 +22,7 @@ through the `dns_records` filter, plus `cnames_additional`:
 
 | Group | What | Check |
 |-------|------|-------|
-| `hosts` | Every host in the `infra` group | TCP to `host_ipv4:22` |
+| `hosts` | Every host in the `infra` group, except those with `gatus_monitor: false` | TCP to `host_ipv4:22` |
 | `dns` | `composition_gatus_dns_checks` | A query against the resolver, comparing the answer |
 | `services` | Every derived service name | HTTPS, `[CONNECTED] == true` and `[STATUS] < 500` |
 | `services` | Each host's `tcp_monitors_additional` | TCP connect — for LAN services that are not HTTP and have no cname |
@@ -56,6 +56,13 @@ Public services outside `domainname_infra` (e.g. `micropub-server`, whose
 as full URLs.
 
 `zfs-api-<host>` names are checked on `/metrics` automatically.
+
+**A host that is deliberately down is not monitored.** `gatus_monitor: false`
+on a host removes its SSH liveness check and the service checks derived from
+its `compositions:`, so a parked VM or a machine out of service stops
+appearing at all instead of reading as permanent downtime. It is `true` for
+every host in the `infra` group (set in `group_vars/infra/core.yaml`); the
+parked test guests are the current exceptions.
 
 ## Alerting
 

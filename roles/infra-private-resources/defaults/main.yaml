@@ -44,13 +44,14 @@ infra_privateresources_pool_path: "/fastpool/pools/vms"
 #
 # A "lan" VM's address must sit outside the DHCP range of the home network.
 infra_privateresources_vms:
-  # Two guests that answer the same question from opposite directions: does
+  # Two guests that answered the same question from opposite directions: does
   # our role set work on 26.04 if a physical machine is wiped and reinstalled,
-  # and does an in-place upgrade from 24.04 get there safely. They run the
-  # same playbook, so the pair is also the before/after of the upgrade.
+  # and does an in-place upgrade from 24.04 get there safely. They ran the
+  # same playbook, so the pair was also the before/after of the upgrade.
   #
-  # noble is the baseline. resolute is parked (running: false) so the upgrade
-  # has somewhere to land, and so it can be started again to compare.
+  # Both are parked now (running: false, autostart: false): the question is
+  # answered, and a stopped guest still holds its disk and the pool on it, so
+  # either can be started again with `running: true` to compare.
   - id: noble
     name: "vm-noble"
     description: "Ubuntu 24.04 baseline VM"
@@ -68,7 +69,8 @@ infra_privateresources_vms:
     dns: "192.168.1.1"
     mac_address: "52:54:00:00:03:02"
     graphics: false
-    autostart: true
+    running: false
+    autostart: false
 
   - id: resolute
     name: "vm-resolute"

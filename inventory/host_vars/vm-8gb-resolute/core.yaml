@@ -22,6 +22,11 @@ host_pfqdn: "{{ host_name }}.{{ host_site }}.{{ host_region }}"
 host_fqdn: "{{ host_pfqdn }}.{{ domainname_infra }}"
 host_description: "Ubuntu 26.04 test VM"
 
+# Parked (infra-private-resources has it at running: false). A stopped guest
+# is not a failing one, so Gatus skips it and the zfs-api check its
+# composition would have created.
+gatus_monitor: false
+
 # -------------------------------------------------------------------
 # NETWORK
 #
