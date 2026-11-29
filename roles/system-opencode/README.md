@@ -83,12 +83,14 @@ flowchart LR
 ```
 
 The plugin is **vendored, not fetched**: `system_opencode_clef_plugin_version`
-pins a commit and the role clones it into
-`~/.config/opencode/plugins/auto-classifier`. opencode's own `github:` installer
-needs to write into the config directory, which the container mounts read-only,
-and it never finished activating there. Loading only needs read access, so the
-clone works on both sides. The server half has no runtime dependencies, which is
-why a vendor copy without `node_modules` is enough.
+pins a commit and the role clones it into `~/.config/opencode/auto-classifier` —
+beside `plugins/`, not inside it, because opencode auto-discovers every entry in
+`plugins/` and a copy there would load twice and fail on the duplicate.
+opencode's own `github:` installer does not work here either: it needs to write
+into the config directory, which the container mounts read-only. Loading only
+needs read access, so the clone works on both sides. The server half has no
+runtime dependencies, which is why a vendor copy without `node_modules` is
+enough.
 
 Served by malcolm, so the model is `clef:cloud`; calling ollama.com directly
 uses `clef`. No key is needed — malcolm signs cloud requests with its own Ollama

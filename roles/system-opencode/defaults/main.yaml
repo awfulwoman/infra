@@ -66,9 +66,13 @@ system_opencode_clef_classifier_config:
 # The plugin itself, vendored from our fork at a pinned commit. Cloned into the
 # config directory, which the container mounts read-only: loading only needs
 # read access, and the server half has no runtime dependencies.
+#
+# Deliberately NOT under plugins/: opencode auto-discovers every entry there, so
+# a copy in that directory loads once by discovery and again from the plugins
+# entry in opencode.jsonc, and the duplicate registration fails.
 system_opencode_clef_plugin_repo: "https://github.com/awfulwoman/opencode-plugin-auto-classifier.git"
 system_opencode_clef_plugin_version: "9fb53405a50c7c997e1aee0e50b6defba48b2042"
-system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/plugins/auto-classifier"
+system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/auto-classifier"
 # What goes in opencode.jsonc. Absolute, because the container mounts the config
 # directory at its host path, so the same value resolves on both sides.
 system_opencode_clef_plugin:

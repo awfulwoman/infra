@@ -132,6 +132,13 @@
     force: true
   when: system_opencode_clef_classifier
 
+# An earlier revision vendored the plugin into plugins/, where opencode loads
+# every entry automatically. That loaded it twice and the duplicate failed.
+- name: Remove the copy that sits in the auto-loaded plugins directory
+  ansible.builtin.file:
+    path: "{{ system_opencode_config_dir }}/plugins/auto-classifier"
+    state: absent
+
 - name: Remove the Clef classifier plugin
   ansible.builtin.file:
     path: "{{ system_opencode_clef_plugin_dir }}"
