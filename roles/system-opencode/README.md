@@ -82,15 +82,20 @@ flowchart LR
   clef -. unreachable .-> allow
 ```
 
-The plugin is **vendored, not fetched**: `system_opencode_clef_plugin_version`
-pins a commit and the role clones it into `~/.config/opencode/auto-classifier` —
-beside `plugins/`, not inside it, because opencode auto-discovers every entry in
-`plugins/` and a copy there would load twice and fail on the duplicate.
-opencode's own `github:` installer does not work here either: it needs to write
-into the config directory, which the container mounts read-only. Loading only
-needs read access, so the clone works on both sides. The server half has no
-runtime dependencies, which is why a vendor copy without `node_modules` is
+The plugin is **vendored, not fetched**: the role clones it into
+`~/.config/opencode/auto-classifier` — beside `plugins/`, not inside it, because
+opencode auto-discovers every entry in `plugins/` and a copy there would load
+twice and fail on the duplicate. opencode's own `github:` installer does not work
+here either: it needs to write into the config directory, which the container
+mounts read-only. Loading only needs read access, so the clone works on both
+sides. The server half has no runtime dependencies, which is why a vendor copy
+without `node_modules` is
 enough.
+
+`system_opencode_clef_plugin_version` is `main`, not a commit SHA: the repo is
+ours, so the deployment follows it. A push reaches camina on the next run,
+including the nightly one, and the repo's CI runs the test suite on every push to
+`main`. Set a SHA there instead to hold a known version.
 
 Served by malcolm, so the model is `clef:cloud`; calling ollama.com directly
 uses `clef`. No key is needed — malcolm signs cloud requests with its own Ollama
@@ -207,7 +212,7 @@ See `defaults/main.yaml`.
 - `system_opencode_agentmemory*`: agentmemory URL, secret, version and fetched files
 - `system_opencode_clef_classifier`: enable the Clef command classifier (default `true`)
 - `system_opencode_clef_classifier_config`: endpoint, model, thresholds, rules and failure mode for it, see above
-- `system_opencode_clef_plugin_repo`, `_version`, `_dir`: the vendored plugin and the commit it is pinned to
+- `system_opencode_clef_plugin_repo`, `_version`, `_dir`: the vendored plugin, the ref it follows (`main` by default) and where it is cloned
 - `system_opencode_model`: default model, `provider/model`. Set to `ollama/deepseek-v4.1-flash:cloud` in defaults; empty leaves the choice to opencode
 
 ## Platforms

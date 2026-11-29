@@ -63,15 +63,20 @@ system_opencode_clef_classifier_config:
   cacheTtlMs: 300000
   debug: false
 
-# The plugin itself, vendored from our fork at a pinned commit. Cloned into the
-# config directory, which the container mounts read-only: loading only needs
-# read access, and the server half has no runtime dependencies.
+# The plugin itself, vendored from our fork. Cloned into the config directory,
+# which the container mounts read-only: loading only needs read access, and the
+# server half has no runtime dependencies.
+#
+# version tracks `main`: the repo is ours, so the deployment follows it rather
+# than a hand-bumped commit. A push reaches camina on the next run, including
+# the nightly one. Set a commit SHA here instead to hold a known version; the
+# CI on the repo runs the test suite on every push to main.
 #
 # Deliberately NOT under plugins/: opencode auto-discovers every entry there, so
 # a copy in that directory loads once by discovery and again from the plugins
 # entry in opencode.jsonc, and the duplicate registration fails.
 system_opencode_clef_plugin_repo: "https://github.com/awfulwoman/opencode-plugin-auto-classifier.git"
-system_opencode_clef_plugin_version: "b8f7d9a68fa79d9784d3adf09cf7c7f00c021429"
+system_opencode_clef_plugin_version: "main"
 system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/auto-classifier"
 # What goes in opencode.jsonc. Absolute, because the container mounts the config
 # directory at its host path, so the same value resolves on both sides.
