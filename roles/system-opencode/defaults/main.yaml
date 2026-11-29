@@ -71,7 +71,7 @@ system_opencode_clef_classifier_config:
 # a copy in that directory loads once by discovery and again from the plugins
 # entry in opencode.jsonc, and the duplicate registration fails.
 system_opencode_clef_plugin_repo: "https://github.com/awfulwoman/opencode-plugin-auto-classifier.git"
-system_opencode_clef_plugin_version: "8339d9e510d23177604de1a547fc8d17468f1028"
+system_opencode_clef_plugin_version: "b8f7d9a68fa79d9784d3adf09cf7c7f00c021429"
 system_opencode_clef_plugin_dir: "{{ system_opencode_config_dir }}/auto-classifier"
 # What goes in opencode.jsonc. Absolute, because the container mounts the config
 # directory at its host path, so the same value resolves on both sides.
