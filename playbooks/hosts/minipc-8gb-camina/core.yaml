@@ -22,8 +22,10 @@
     tags: [system, system-claude]
   - role: system-opencode
     tags: [system, system-opencode]
+  # Shares the system-opencode tag: the container is a second front end for the
+  # same tool, so `--tags system-opencode` should bring up both.
   - role: system-opencode-container
-    tags: [system, system-opencode-container]
+    tags: [system, system-opencode, system-opencode-container]
   - role: hardware-brother-ptouch
     tags: [hardware, hardware-brother-ptouch]
   - role: hardware-rtl-sdr

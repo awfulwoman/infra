@@ -56,7 +56,7 @@
       {{ system_opencode_container_engine }} build
       --build-arg OPENCODE_VERSION={{ system_opencode_container_opencode_version }}
       --build-arg MISE_VERSION={{ system_opencode_container_mise_version }}
-      --build-arg USER_UID={{ ansible_facts['user_id'] }}
+      --build-arg USER_UID={{ ansible_facts['user_uid'] }}
       --build-arg USER_GID={{ ansible_facts['user_gid'] }}
       -t {{ system_opencode_container_image_ref }}
       {{ system_opencode_container_build_dir }}
