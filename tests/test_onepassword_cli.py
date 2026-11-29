@@ -286,6 +286,24 @@ def test_apply_removes_once_then_is_ok():
     assert "secret-value" not in json.dumps(first)
 
 
+def unlabelled(value="stale"):
+    """A field the 1Password app put in a section that has no name."""
+    return existing([{"id": "f1", "label": "token", "type": "CONCEALED", "value": value,
+                      "section": {"id": "add more"}}], sections=[{"id": "add more"}])
+
+
+def test_field_in_an_unnamed_section_is_updated_not_duplicated():
+    action, body, changes = op.build_plan(unlabelled(), spec(fields=[{"label": "token", "value": "new"}]))
+    assert action == "updated"
+    assert [f["value"] for f in body["fields"]] == ["new"]
+    assert changes == [{"label": "token", "change": "updated"}]
+
+
+def test_absent_removes_a_field_in_an_unnamed_section():
+    _, body, _ = op.build_plan(unlabelled(), spec(fields=[absent("token")]))
+    assert body["fields"] == []
+
+
 def test_category_mismatch_is_an_error():
     with pytest.raises(op.SpecError, match="category"):
         op.build_plan(existing(category="LOGIN"), spec())

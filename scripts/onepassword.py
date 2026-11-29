@@ -20,7 +20,7 @@ the way the onepassword.connect collection's generic_item does:
   letters and digits (symbols: true to add them).
 - value: sets the field; unchanged values are `ok`.
 - state: "absent" removes every field with that label (in that section, or
-  outside any section). It takes no value or generate, never creates an item,
+  outside any named section). It takes no value or generate, never creates an item,
   and cannot remove a built-in field.
 - Fields not in the spec (including Notes) are kept; tags and urls are unioned.
 - A category cannot be changed after creation: a mismatch is an error.
@@ -152,16 +152,19 @@ def _new_field(spec_field, item, spec):
 
 
 def _matching_fields(item, spec_field):
-    """Fields with the spec field's label, in its section (or in none)."""
-    sid = None
+    """Fields with the spec field's label, in its section. Without a section:
+    fields in none, or in one that has no name (the 1Password app makes those)."""
     if spec_field["section"]:
         sid = _section_id(item, spec_field["section"], create=False)
         if sid is None:
             return []
+        wanted = {sid}
+    else:
+        wanted = {None} | {s["id"] for s in item.get("sections") or [] if not s.get("label")}
     return [
         f for f in item["fields"]
         if f.get("label", "").lower() == spec_field["label"].lower()
-        and (f.get("section") or {}).get("id") == sid
+        and (f.get("section") or {}).get("id") in wanted
     ]
 
 

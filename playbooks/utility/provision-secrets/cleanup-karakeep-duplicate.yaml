@@ -1,0 +1,9 @@
+# Removes both copies of a duplicated field; run issuer-moves again afterwards
+# to put the working value back (it comes from Ansible Vault). infra#405.
+provision_items:
+  - title: "App - Karakeep"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: github2karakeep api token
+        state: absent
