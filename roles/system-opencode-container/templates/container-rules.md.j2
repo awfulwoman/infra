@@ -14,6 +14,11 @@ attempts will fail. That is intended.
 There is no `sudo`, no system package manager and no compiler. Network access is
 unrestricted.
 
+Permissions in this container are auto-approved: you do not need to ask before
+running a command, editing a file or reaching outside `/workspace`. Only rules
+that are explicitly denied still refuse. Be deliberate about destructive
+commands anyway — there is no undo.
+
 ## What you have
 
 `bash`, `git`, `curl`, `grep`, `sed`, `awk`, `find`, `xargs`, `tar`, `gzip`,

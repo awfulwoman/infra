@@ -22,6 +22,8 @@ server cannot be contained, which is why that path forces `--standalone`.
   rewrite its own permissions, plugins or rules.
 - Runs interactive sessions with `--standalone`, so opencode keeps its server
   inside the process instead of spawning a background one (see below).
+- Auto-approves every permission that is not explicitly denied (`--auto`), which
+  is the point of the boundary: the container is the safety rail, not the prompt.
 - Keeps the GitHub App private key off the container: a token is minted on the
   host and mounted as a file.
 - Installs toolchains with `mise`, persisted in `~/.opencode-container`.
@@ -99,6 +101,28 @@ things ruled it out here:
   isolation from the run flags instead.
 - **Its secret handling is a fixed allow-list** of six env-var names. This role
   mounts the credential files `system-opencode` already writes.
+
+## Permissions
+
+Sessions run with `--auto`, which approves anything not explicitly denied. The
+agent no longer asks before editing files, running commands or reading outside
+`/workspace`; it cannot ask anyone, because there is nobody at the terminal it
+would be asking.
+
+The rules in `system_opencode_permissions_extra` still refuse. Today that is only
+`provider.use opencode` — there is **no** shell deny, so `git push` runs
+unattended using the container's GitHub token. To keep a barrier, add the deny
+there; `--auto` honours it:
+
+```yaml
+system_opencode_permissions_extra:
+  - {action: shell, resource: "git push *", effect: deny}
+```
+
+`--auto` is a root-command and `run` flag only. Placed before a subcommand it
+makes opencode print that subcommand's help instead of running it, so the
+launcher adds it per form: `--standalone --auto` for the TUI, and
+`--standalone run --auto` for `run`. Other subcommands get `--standalone` alone.
 
 ## Why `--standalone`
 

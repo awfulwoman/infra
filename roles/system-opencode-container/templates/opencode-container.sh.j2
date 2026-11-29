@@ -132,13 +132,24 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-# Interactive use runs --standalone. opencode otherwise hands work to a
-# background server it spawns itself; here that server would read the host's
-# ~/.config/opencode/service.json (the config dir is shared) and try to listen on
-# the host's address, which does not exist in the container's network namespace:
-# EADDRNOTAVAIL. The container has no background service at all, so every
-# subcommand gets --standalone; it is accepted even by `serve` and `debug`.
-set -- --standalone "$@"
+# Always --standalone: the container has no background service, and opencode
+# would otherwise spawn one and try to listen on the host's address
+# (EADDRNOTAVAIL, from the shared service.json).
+#
+# --auto approves every permission that is not explicitly denied, which is the
+# point of the container: the blast radius is the container, not the machine.
+# It is a root-command and `run` flag only — placed before any other subcommand,
+# opencode prints that subcommand's help instead of running it — so it is added
+# per form.
+case "${1:-}" in
+  '')
+    set -- --standalone --auto ;;
+  run)
+    shift
+    set -- --standalone run --auto "$@" ;;
+  *)
+    set -- --standalone "$@" ;;
+esac
 
 exec "$ENGINE" run --rm $RUN_FLAGS \
   --workdir /workspace \
