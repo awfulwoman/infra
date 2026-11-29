@@ -20,6 +20,8 @@ server cannot be contained, which is why that path forces `--standalone`.
   writable.
 - Mounts the `system-opencode` config directory read-only, so the agent cannot
   rewrite its own permissions, plugins or rules.
+- Runs interactive sessions with `--standalone`, so opencode keeps its server
+  inside the process instead of spawning a background one (see below).
 - Keeps the GitHub App private key off the container: a token is minted on the
   host and mounted as a file.
 - Installs toolchains with `mise`, persisted in `~/.opencode-container`.
@@ -96,6 +98,26 @@ things ruled it out here:
   isolation from the run flags instead.
 - **Its secret handling is a fixed allow-list** of six env-var names. This role
   mounts the credential files `system-opencode` already writes.
+
+## Why `--standalone`
+
+The config directory is shared with the host, and the host's `opencode serve`
+records its own endpoint in `~/.config/opencode/service.json` — including the
+Tailscale address it listens on. Left alone, opencode in the container reads that
+file, spawns a background server, and fails with:
+
+```
+EADDRNOTAVAIL: address not available, listen
+```
+
+because that address is not in the container's network namespace. `--standalone`
+keeps the server private to the process, which is the same thing the nono wrapper
+does for the same reason. Administrative subcommands (`serve`, `auth`, `models`,
+`--version` and the rest) have no `--standalone` and are passed through as-is.
+
+If you ever want the container to talk to the host's server instead, that is a
+deliberate change: stop sharing `service.json` and point the container at the
+host through `--host-access`.
 
 ## Trade-offs to be explicit about
 
