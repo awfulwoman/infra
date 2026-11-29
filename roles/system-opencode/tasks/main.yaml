@@ -310,6 +310,35 @@
         state: started
         daemon_reload: true
 
+    # A handler is lost when an earlier task aborts the play, and a later run
+    # changes nothing, so the service would keep running the old binaries.
+    # Compare the running process with the configured binaries instead.
+    - name: Read the running server's main PID
+      ansible.builtin.command:
+        cmd: systemctl show {{ system_opencode_serve_unit }} -p MainPID --value
+      register: _opencode_serve_pid
+      changed_when: false
+      check_mode: false
+
+    - name: Read the running server's command line
+      ansible.builtin.command:
+        cmd: "cat /proc/{{ _opencode_serve_pid.stdout | int }}/cmdline"
+      register: _opencode_serve_cmdline
+      changed_when: false
+      check_mode: false
+      when: _opencode_serve_pid.stdout | int > 0
+
+    - name: Restart the server when it is not running the configured binaries
+      become: true
+      ansible.builtin.systemd:
+        name: "{{ system_opencode_serve_unit }}"
+        state: restarted
+      when:
+        - _opencode_serve_pid.stdout | int > 0
+        - >-
+          (system_opencode_nono_binary not in _opencode_serve_cmdline.stdout)
+          or (system_opencode_binary not in _opencode_serve_cmdline.stdout)
+
 - name: Stop and disable opencode serve
   become: true
   ansible.builtin.systemd:
