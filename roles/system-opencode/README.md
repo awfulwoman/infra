@@ -78,26 +78,32 @@ bare run of the unsandboxed binary therefore has no memory. The plugin sends wha
 the agent sees and does to that server. Keep `system_opencode_agentmemory_version`
 in step with the composition's image tag, and update the checksums with it.
 
-## Sandbox (nono)
+## Where `opencode` runs
 
-opencode runs inside a [nono](https://github.com/nolabs-ai/nono) Landlock
-sandbox, installed by `system-mise` (`nono` in `system_mise_tools`) on Linux,
-or `system-homebrew` on macOS.
+`~/.local/bin/opencode` is a wrapper, and an alias in `.bashrc` points the
+`opencode` command at it (the alias wins over PATH order, so a tool manager's
+shims cannot shadow it). Interactive sessions and `run` are handed to
+`system-opencode-container`; see that role's README.
+
+`serve` is the exception and stays here, because it is a systemd unit that binds
+a host port and the container publishes none. If the container launcher is not
+installed, everything falls back to the sandbox below.
+
+## Sandbox (nono, serve only)
+
+`nono` is installed by `system-mise` (`nono` in `system_mise_tools`) on Linux, or
+`system-homebrew` on macOS.
 
 - `nono pull nolabs-ai/opencode` installs the base pack
 - `~/.config/nono/profiles/opencode-local.jsonc` extends it with
   `system_opencode_sandbox_allow` (read+write, default `$HOME/Code`),
   `_read` and `_deny`. The current directory is always granted. Network is
   unrestricted.
-- `~/.local/bin/opencode` is a wrapper that runs
-  `nono run --profile opencode-local -- opencode --standalone`, and an alias in
-  `.bashrc` points `opencode` at it (the alias wins over PATH order, so a tool
-  manager's shims cannot shadow the wrapper)
+- The wrapper runs `nono run --profile opencode-local -- opencode --standalone`
+  for `serve`, which the server owns
 - The wrapper also sets `OPENCODE_CLI_CONFIG_CONTENT` from `system_opencode_cli_config`
   (default: `app.exit` without `ctrl+c`). opencode merges it over `cli.json`, which
   the TUI rewrites, so Ansible owns only these keys
-- Admin commands (`serve`, `auth`, `acp`, `service`, `models`, ...) bypass the
-  sandbox, since they do not support `--standalone`
 
 `--standalone` matters: opencode v2 normally hands work to a background server
 that nono cannot contain. The wrapper is a convenience, not enforcement: the

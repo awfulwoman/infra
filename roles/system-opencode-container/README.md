@@ -160,16 +160,16 @@ host through `--host-access`.
   a missing `.so` needs it added to the Dockerfile, not installed with mise.
 - **The workspace mount is read-write**, so the agent can still delete the
   repository it is working in. It cannot touch anything outside it.
-- **`opencode` itself is unchanged.** This installs `opencode-container`; the
-  existing `opencode` wrapper still runs the nono path. Retiring that wrapper
-  and the nono profile is a separate, deliberate change.
+- **`opencode` is the container.** `system-opencode`'s wrapper delegates every
+  invocation except `serve` to this role's launcher, so the command you type is
+  containerised.
+- **`serve` is not.** It is a systemd unit that binds a host port, and the
+  container publishes none; it stays on the host under nono.
 
 ## Not done yet
 
-- Nothing relaxes `system_opencode_permissions_*` automatically. Loosening the
-  shell rules is a decision to make once the container path is trusted.
-- `opencode serve` and the sandboxed server are not routed through the
-  container.
+- `system_opencode_permissions_*` is unchanged; the container just stops asking
+  (`--auto`), which is not the same as having narrower rules.
 
 ## What the agent is told
 

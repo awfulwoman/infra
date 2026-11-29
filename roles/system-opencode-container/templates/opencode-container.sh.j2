@@ -61,6 +61,11 @@ fi
 OPENCODE_CONFIG_CONTENT=$(printf '{"instructions":["%s/rules/*.md","/app/rules/*.md"]}' "$CONFIG_DIR")
 ENV_ARGS+=(--env "OPENCODE_CONFIG_CONTENT=$OPENCODE_CONFIG_CONTENT")
 
+# CLI settings owned by Ansible, the same value the host wrapper applies, so
+# keybinds do not change when the command moves into the container.
+OPENCODE_CLI_CONFIG_CONTENT={{ (system_opencode_cli_config | default({})) | to_json | quote }}
+ENV_ARGS+=(--env "OPENCODE_CLI_CONFIG_CONTENT=$OPENCODE_CLI_CONFIG_CONTENT")
+
 # GitHub: the App private key never enters the container. The host mints a
 # short-lived installation token into a file and the credential helper and gh
 # shim read it, so a running session picks up a refreshed token.
@@ -138,18 +143,37 @@ done
 #
 # --auto approves every permission that is not explicitly denied, which is the
 # point of the container: the blast radius is the container, not the machine.
-# It is a root-command and `run` flag only — placed before any other subcommand,
-# opencode prints that subcommand's help instead of running it — so it is added
-# per form.
-case "${1:-}" in
-  '')
-    set -- --standalone --auto ;;
+# It is a root-command and `run` flag only — before a subcommand, opencode
+# prints that subcommand's help instead of running it — so the launcher has to
+# know which form this is. Find the command token: skip root flags, including
+# those that take a value, and the first plain word is the subcommand. No
+# command token means the TUI, which may still carry root flags (-c, --session).
+{% raw %}
+args_in=("$@")
+cmd_index=-1
+i=0
+while [ "$i" -lt "${#args_in[@]}" ]; do
+  case "${args_in[$i]}" in
+    --server|--session|-s|--prompt|--log-level|--completions|-m|--model) i=$((i + 2)); continue ;;
+    -*) i=$((i + 1)); continue ;;
+    *) cmd_index=$i; break ;;
+  esac
+done
+
+cmd=""
+[ "$cmd_index" -ge 0 ] && cmd="${args_in[$cmd_index]}"
+
+case "$cmd" in
   run)
-    shift
-    set -- --standalone run --auto "$@" ;;
-  *)
+    set -- --standalone "${args_in[@]:0:$((cmd_index + 1))}" --auto \
+           "${args_in[@]:$((cmd_index + 1))}" ;;
+  upgrade|update|uninstall|acp|api|debug|auth|mcp|plugin|models|stats|mini|session|service|serve)
     set -- --standalone "$@" ;;
+  *)
+    # No command token, or a directory argument: the TUI.
+    set -- --standalone --auto "$@" ;;
 esac
+{% endraw %}
 
 exec "$ENGINE" run --rm $RUN_FLAGS \
   --workdir /workspace \

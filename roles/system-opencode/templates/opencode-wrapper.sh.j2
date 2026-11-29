@@ -1,15 +1,27 @@
 #!/usr/bin/env bash
 # Managed by Ansible (system-opencode). Local edits are overwritten.
 #
-# Runs opencode inside a nono sandbox. opencode v2 normally hands work to a
-# background server that nono cannot contain, so interactive use is forced to
-# --standalone (a private server inside the sandbox).
+# The `opencode` command. Interactive sessions and one-shot runs are handed to
+# the container from system-opencode-container, which brings its own filesystem
+# boundary and auto-approves permissions. `serve` stays here: it is a systemd
+# unit that must bind a host port and is sandboxed by nono instead, because the
+# server owns tool execution and the container publishes no ports.
+#
+# If the container launcher is not installed, everything falls through to the
+# nono path below.
 #
 # This is a convenience, not enforcement: running the real binary directly
-# ({{ system_opencode_binary }}) is not sandboxed.
+# ({{ system_opencode_binary }}) is neither containerised nor sandboxed.
 set -euo pipefail
 
 real={{ system_opencode_binary | quote }}
+
+# Only `serve` is excluded. Checked before any of the environment work below so
+# the container path does not mint a token or load credentials twice.
+container_launcher={{ (ansible_facts.user_dir ~ '/.local/bin/opencode-container') | quote }}
+if [ "${1:-}" != serve ] && [ -x "$container_launcher" ]; then
+  exec "$container_launcher" "$@"
+fi
 
 {% if system_opencode_agentmemory %}
 # agentmemory URL and secret (0600 file written by Ansible), for the MCP shim
