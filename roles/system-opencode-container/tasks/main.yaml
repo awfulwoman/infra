@@ -44,29 +44,15 @@
     dest: "{{ system_opencode_container_state_dir }}/rules/container.md"
     mode: "0644"
 
-# Commits inside the container need an identity. It comes from
-# group_vars/infra/core.yaml, beside the other personal-identity settings, so
-# there is one definition rather than one per host.
-- name: Warn when no git identity is configured
-  ansible.builtin.debug:
-    msg: >-
-      WARNING: system_opencode_container_git_user_name and _email are empty, so
-      commits made inside the container will fail. Set them in
-      inventory/group_vars/infra/core.yaml.
-  when: >-
-    system_opencode_container_git_user_name | length == 0
-    or system_opencode_container_git_user_email | length == 0
-
 # HOME inside the container is /app, which is this directory, so this is the
-# global git config the agent sees.
+# global git config the agent sees. The identity comes from 1Password: the
+# lookup raises if the item or field is missing, which fails the run here rather
+# than leaving an agent that cannot commit.
 - name: Write the container git identity
   ansible.builtin.template:
     src: gitconfig.j2
     dest: "{{ system_opencode_container_state_dir }}/.gitconfig"
     mode: "0644"
-  when: >-
-    system_opencode_container_git_user_name | length > 0
-    and system_opencode_container_git_user_email | length > 0
 
 - name: Render the image definition
   ansible.builtin.template:

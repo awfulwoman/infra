@@ -121,13 +121,6 @@ nullmailer_relay_user: "{{ mail_account_personal.username }}"
 nullmailer_relay_pass: "{{ mail_account_personal.password }}"
 nullmailer_allmailfrom: "{{ mail_account_personal.username }}"
 
-# Identity for commits made by agents inside the container
-# (system-opencode-container). Defined here rather than per host because it is
-# the person committing, not the machine: every host that runs the role commits
-# as the same account, and there is one place to change it.
-system_opencode_container_git_user_name: "Charlie O'Hara"
-system_opencode_container_git_user_email: "github@awfulwoman.com"
-
 # Environment Variables
 environment_config:
   ANSIBLE_FORCE_COLOR: true

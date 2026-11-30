@@ -48,8 +48,8 @@ feature is used, so the buildx plugin is not required.
 | `system_opencode_container_cpus` | `4` | container CPU limit |
 | `system_opencode_container_mise_tools` | `{gh: 2.105.0, node: 26.13.1}` | toolchains installed into the state directory at role run |
 | `system_opencode_container_agentmemory_mcp_version` | `0.9.33` | `@agentmemory/mcp` installed with npm into the state directory |
-| `system_opencode_container_git_user_name` | `group_vars/infra` | commit identity inside the container |
-| `system_opencode_container_git_user_email` | `group_vars/infra` | commit identity inside the container |
+| `system_opencode_container_git_user_name` | `App - OpenCode` | commit identity, from 1Password |
+| `system_opencode_container_git_user_email` | `App - OpenCode` | commit identity, from 1Password |
 
 ## Using it
 
@@ -93,13 +93,25 @@ Authentication is only half of a working `git commit`: git also needs an author.
 The role writes `~/.opencode-container/.gitconfig` with a `[user]` section, which
 inside the container is the global config because `HOME` is `/app`.
 
-The name and email are
-`system_opencode_container_git_user_name` / `_email`, set in
-`inventory/group_vars/infra/core.yaml` beside the other personal-identity
-settings. They are inventory values rather than something scraped from the
-running host, so a deploy defines them explicitly and every host that runs the
-role commits as the same account. With both empty the task is skipped and the
-role warns.
+The name and email are `system_opencode_container_git_user_name` / `_email`,
+which the role reads with `onepassword_connect` from the **`App - OpenCode`**
+item: fields `git user name` and `git user email`. That item already holds the
+serve password, and the values are not secrets, but the repository carries no
+personal identity and 1Password stays the one place to change them.
+
+Provision or change them with:
+
+```bash
+export OP_CONNECT_TOKEN_WRITE='<token>'
+ansible-playbook playbooks/utility/provision-secrets.yaml \
+  -e subject=git-identity \
+  -e git_identity_name='<name>' \
+  -e git_identity_email='<email>'
+```
+
+The spec adds fields without touching the others, so it is safe against the
+existing item. The lookup raises if either field is missing, so a deploy fails
+loudly rather than leaving an agent that cannot commit.
 
 Only the identity is written. Repository-local settings, and git's own defaults
 for everything else, are untouched.
