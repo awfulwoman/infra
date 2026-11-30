@@ -40,14 +40,12 @@ system_opencode_container_config_dir: >-
 # Container-only shims (gh), mounted read-only at /opt/opencode/bin.
 system_opencode_container_shim_dir: "{{ system_opencode_container_build_dir }}/bin"
 
-# Identity for commits made inside the container, read from the opencode item
-# in 1Password beside the serve password. Not a secret, but personal identity
-# does not belong in the repository, and this keeps one place to change it.
-# Provisioned with playbooks/utility/provision-secrets/git-identity.yaml.
-system_opencode_container_git_user_name: >-
-  {{ lookup('onepassword_connect', 'App - OpenCode', 'git user name') }}
-system_opencode_container_git_user_email: >-
-  {{ lookup('onepassword_connect', 'App - OpenCode', 'git user email') }}
+# Identity for commits made inside the container. The same `Global - Git` item
+# the host's own git config uses (system-git), so an agent commits as the same
+# person whichever path it runs in. Override per host to differ.
+# Provisioned with playbooks/utility/provision-secrets/global.yaml.
+system_opencode_container_git_user_name: "{{ global_git_user_name }}"
+system_opencode_container_git_user_email: "{{ global_git_user_email }}"
 
 # Launcher. A separate name from `opencode` on purpose: `opencode` keeps the
 # existing nono wrapper until that path is deliberately retired.

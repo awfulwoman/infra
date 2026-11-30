@@ -36,6 +36,12 @@ def test_login_group_uses_infra_prefix():
     assert errors([item("Login - Grafana", ["login"], "LOGIN")]) == ["Login - Grafana: title should start with 'Infra - ' (group login)"]
 
 
+def test_global_group_uses_global_prefix():
+    # A Global item belongs to no host, app or provider: the git identity is one.
+    assert errors([item("Global - Git", ["global"])]) == []
+    assert errors([item("App - Git", ["global"])]) == ["App - Git: title should start with 'Global - ' (group global)"]
+
+
 def test_duplicate_titles():
     items = [item("Host - Camina", ["host"], "SERVER"), item("Host - Camina", ["host"], "SERVER")]
     assert "Host - Camina: 2 items share this title" in errors(items)

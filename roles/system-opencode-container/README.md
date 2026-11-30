@@ -48,8 +48,8 @@ feature is used, so the buildx plugin is not required.
 | `system_opencode_container_cpus` | `4` | container CPU limit |
 | `system_opencode_container_mise_tools` | `{gh: 2.105.0, node: 26.13.1}` | toolchains installed into the state directory at role run |
 | `system_opencode_container_agentmemory_mcp_version` | `0.9.33` | `@agentmemory/mcp` installed with npm into the state directory |
-| `system_opencode_container_git_user_name` | `App - OpenCode` | commit identity, from 1Password |
-| `system_opencode_container_git_user_email` | `App - OpenCode` | commit identity, from 1Password |
+| `system_opencode_container_git_user_name` | `Global - Git` | commit identity, from 1Password |
+| `system_opencode_container_git_user_email` | `Global - Git` | commit identity, from 1Password |
 
 ## Using it
 
@@ -94,19 +94,20 @@ The role writes `~/.opencode-container/.gitconfig` with a `[user]` section, whic
 inside the container is the global config because `HOME` is `/app`.
 
 The name and email are `system_opencode_container_git_user_name` / `_email`,
-which the role reads with `onepassword_connect` from the **`App - OpenCode`**
-item: fields `git user name` and `git user email`. That item already holds the
-serve password, and the values are not secrets, but the repository carries no
-personal identity and 1Password stays the one place to change them.
+which default to `global_git_user_name` / `_email` in
+`inventory/group_vars/all.yaml`. Those read the **`Global - Git`** item in
+1Password: fields `user name` and `user email`. It is the same item
+`system-git` reads for a host's own git config, so an agent commits as the same
+person from either path, and the repository carries no personal identity.
 
 Provision or change them with:
 
 ```bash
 export OP_CONNECT_TOKEN_WRITE='<token>'
 ansible-playbook playbooks/utility/provision-secrets.yaml \
-  -e subject=git-identity \
-  -e git_identity_name='<name>' \
-  -e git_identity_email='<email>'
+  -e subject=global \
+  -e git_user_name='<name>' \
+  -e git_user_email='<email>'
 ```
 
 The spec adds fields without touching the others, so it is safe against the

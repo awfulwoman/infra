@@ -1,5 +1,7 @@
 ---
-system_git_user_name: "Charlie O'Hara"
-system_git_user_email: "github@{{ domainname_personal }}"
+# Who git commits as, on the host and in the agent container. Both read the
+# `Global - Git` item, so there is one definition; override per host to differ.
+system_git_user_name: "{{ global_git_user_name }}"
+system_git_user_email: "{{ global_git_user_email }}"
 system_git_pull_rebase: "true"
 system_git_init_defaultbranch: main

@@ -120,6 +120,10 @@ Every item in the Infra vault belongs to one group. The group sets the title pre
 | Host | `Host - <Host>` | `host` | Server |
 | Hardware | `Hardware - <Device>` | `hardware` | Secure Note |
 | External | `External - <Provider>` | `external` | Secure Note |
+| Global | `Global - <Thing>` | `global` | Secure Note |
+
+A Global item is one that belongs to no host, app or provider: the git identity,
+for example, which every host and every agent commits as.
 
 Items that a lookup reads also carry the tag `ansible`. Only Login items autofill. Each secret is a field on the item, labelled in lowercase words (`stars token`, `storage box password`). The full rules, and the item and label for every migrated variable, are in the [spec](https://github.com/awfulwoman/meta/blob/main/specs/infra/01-ansible-vault-to-1password-connect.md) and its [appendix](https://github.com/awfulwoman/meta/blob/main/specs/infra/01-appendix-vault-inventory.md).
 

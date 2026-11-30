@@ -47,6 +47,13 @@ vault_domainname_aw: !vault |
 domainname_infra: "{{ vault_domainname_ew }}"
 domainname_personal: "{{ vault_domainname_aw }}"
 
+# Identity git uses everywhere: the global config on a host (system-git) and
+# the agent container (system-opencode-container). It lives in the `Global -`
+# group because it belongs to no host or app; see docs/1password-connect.md.
+# Both are lazy, so a run that never reads them never calls 1Password.
+global_git_user_name: "{{ lookup('onepassword_connect', 'Global - Git', 'user name') }}"
+global_git_user_email: "{{ lookup('onepassword_connect', 'Global - Git', 'user email') }}"
+
 # Domain names that must not appear in git. The domain-guard pre-commit hook
 # (in each repo's own .pre-commit-config.yaml) reads them from a file written
 # from this list, so the values are never committed. The personal domain is the

@@ -13,6 +13,7 @@ GROUPS = {
     "host": ("Host - ", "SERVER"),
     "hardware": ("Hardware - ", "SECURE_NOTE"),
     "external": ("External - ", "SECURE_NOTE"),
+    "global": ("Global - ", "SECURE_NOTE"),
 }
 BUILTIN_LABELS = {"username", "password", "notesPlain"}
 LOGIN_LIKE = {"LOGIN", "SERVER"}
