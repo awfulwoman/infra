@@ -4,7 +4,7 @@
 FROM node:26.13.1-alpine AS build
 
 # renovate: datasource=github-releases depName=cheeaun/phanpy versioning=loose
-ARG PHANPY_VERSION=2026.10.09.febb38d
+ARG PHANPY_VERSION=2026.11.30.d173716
 
 ARG PHANPY_CLIENT_NAME
 ARG PHANPY_WEBSITE
