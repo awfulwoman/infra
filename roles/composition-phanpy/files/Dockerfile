@@ -1,7 +1,7 @@
 # Phanpy has no upstream image. Upstream recommends a custom build, since
 # PHANPY_* settings are baked in at build time by Vite.
 
-FROM node:26.13.1-alpine AS build
+FROM node:26.14.0-alpine AS build
 
 # renovate: datasource=github-releases depName=cheeaun/phanpy versioning=loose
 ARG PHANPY_VERSION=2026.11.30.d173716
