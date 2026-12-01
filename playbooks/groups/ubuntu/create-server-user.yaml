@@ -20,8 +20,19 @@
         mode: "0440"
         validate: visudo -cf %s
 
-    - name: Add SSH keys from GitHub
+    - name: Fetch SSH keys from GitHub
+      ansible.builtin.uri:
+        url: https://github.com/awfulwoman.keys
+        return_content: true
+      register: github_keys_raw
+
+    - name: Keep only ed25519 keys
+      ansible.builtin.set_fact:
+        github_keys_ed25519: "{{ github_keys_raw.content.splitlines() | select('match', '^(ssh-ed25519|sk-ssh-ed25519)') | list }}"
+
+    - name: Add ed25519 SSH keys from GitHub
       ansible.posix.authorized_key:
         user: "{{ vault_server_username }}"
-        key: https://github.com/awfulwoman.keys
+        key: "{{ item }}"
         state: present
+      loop: "{{ github_keys_ed25519 }}"

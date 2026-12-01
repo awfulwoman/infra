@@ -1,14 +1,15 @@
 # Items in the `Global -` group: the settings that belong to no host, app or
 # provider, and so are read everywhere. See docs/1password-connect.md.
 #
-# Values are passed in rather than written here, so this file can be committed.
-# Run it with a write token in the shell:
+# The values come from the environment rather than `-e`. Ansible splits
+# `-e key=value` with shlex, so a value containing an apostrophe - Charlie
+# O'Hara - opens a quote that never closes and the command dies with "failed at
+# splitting arguments". The shell quotes these correctly, and nothing reaches
+# the repo:
 #
 #   export OP_CONNECT_TOKEN_WRITE='<token>'
-#   ansible-playbook playbooks/utility/provision-secrets.yaml \
-#     -e subject=global \
-#     -e git_user_name='<name>' \
-#     -e git_user_email='<email>'
+#   GIT_USER_NAME='<name>' GIT_USER_EMAIL='<email>' \
+#     ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=global
 #
 # Adding fields leaves the item's other fields alone, so this can run again
 # against an existing item safely.
@@ -17,5 +18,5 @@ provision_items:
     category: secure_note
     tags: [global, ansible]
     fields:
-      - { label: user name, type: string, value: "{{ git_user_name }}" }
-      - { label: user email, type: string, value: "{{ git_user_email }}" }
+      - { label: user name, type: string, value: "{{ lookup('env', 'GIT_USER_NAME') }}" }
+      - { label: user email, type: string, value: "{{ lookup('env', 'GIT_USER_EMAIL') }}" }

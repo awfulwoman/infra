@@ -20,7 +20,7 @@
 
 - name: Set SSH keys fact
   ansible.builtin.set_fact:
-    ubuntu_github_keys: "{{ ubuntu_github_keys_raw.content.splitlines() | select('match', '.+') | list }}"
+    ubuntu_github_keys: "{{ ubuntu_github_keys_raw.content.splitlines() | select('match', '^(ssh-ed25519|sk-ssh-ed25519)') | list }}"
 
 - name: Write cloud-init user-data
   ansible.builtin.template:

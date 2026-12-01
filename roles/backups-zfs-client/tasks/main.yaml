@@ -67,10 +67,46 @@
   loop: "{{ _datasets }}"
   when: _datasets | length > 0
 
+- name: Read the backup account and key from 1Password
+  ansible.builtin.set_fact:
+    backups_zfs_client_user: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }}"
+    backups_zfs_client_public_key: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups public key') }}"
+
 - name: Set authorized key and options
   become: true
   ansible.posix.authorized_key:
-    user: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups user') }}"
+    user: "{{ backups_zfs_client_user }}"
     state: present
-    key: "{{ lookup('onepassword_connect', 'Host - Backups', 'zfs backups public key') }}"
-    # key_options: 'restrict,command="restrict_commands.sh"'
+    key: "{{ backups_zfs_client_public_key }}"
+    # The account only runs non-interactive zfs commands, so disable
+    # forwarding, pty and ~/.ssh/rc. Deliberately not command="...":
+    # restrict_commands.sh still whitelists the retired syncoid command set
+    # and would reject the ls/zfs list/zfs holds calls made by
+    # zfs-pull-backups.py.
+    key_options: "restrict"
+
+- name: Warn when the managed backup key is not ed25519
+  ansible.builtin.debug:
+    msg: >-
+      The Host - Backups "zfs backups public key" entry is not ed25519
+      ({{ backups_zfs_client_public_key.split(' ')[0] }}). Rotate it in
+      1Password; legacy RSA keys are pruned once the managed key is ed25519.
+  when: backups_zfs_client_public_key is not match('^(ssh-ed25519|sk-ssh-ed25519)')
+
+- name: Check for legacy RSA keys in the backup account's authorized_keys
+  become: true
+  ansible.builtin.command:
+    cmd: "grep -cE '^[^#]*ssh-rsa[[:space:]]' {{ created_user.home }}/.ssh/authorized_keys"
+  register: backups_zfs_client_rsa_keys
+  changed_when: false
+  failed_when: false
+  when: backups_zfs_client_public_key is match('^(ssh-ed25519|sk-ssh-ed25519)')
+
+- name: Remove legacy RSA keys from the backup account's authorized_keys
+  become: true
+  ansible.builtin.command:
+    cmd: "sed -i -E '/^[^#]*ssh-rsa[[:space:]]/d' {{ created_user.home }}/.ssh/authorized_keys"
+  changed_when: true
+  when:
+    - backups_zfs_client_public_key is match('^(ssh-ed25519|sk-ssh-ed25519)')
+    - backups_zfs_client_rsa_keys.rc == 0

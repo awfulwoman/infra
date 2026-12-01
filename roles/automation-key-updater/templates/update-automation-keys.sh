@@ -20,10 +20,19 @@ mkdir -p "${TARGET_HOME}/.ssh"
 chmod 700 "${TARGET_HOME}/.ssh"
 
 # Fetch keys from GitHub
-GITHUB_KEYS=$(curl -fsSL "https://github.com/${GITHUB_USER}.keys" || {
+RAW_KEYS=$(curl -fsSL "https://github.com/${GITHUB_USER}.keys" || {
     echo "Failed to fetch keys from GitHub" >&2
     exit 1
 })
+
+# Fleet hosts only accept ed25519 keys. Ignore RSA/ECDSA entries even if the
+# GitHub account carries them. Certificates and FIDO security keys count.
+GITHUB_KEYS=$(printf '%s\n' "${RAW_KEYS}" | grep -E '^(ssh-ed25519|sk-ssh-ed25519)' || true)
+
+if [ -z "${GITHUB_KEYS}" ]; then
+    echo "No ed25519 keys found for ${GITHUB_USER}; leaving authorized_keys unchanged" >&2
+    exit 1
+fi
 
 # Ensure authorized_keys exists
 touch "${AUTHORIZED_KEYS}"

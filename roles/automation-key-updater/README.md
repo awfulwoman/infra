@@ -9,6 +9,9 @@ This role gives disaster recovery for SSH access. It syncs SSH keys from GitHub 
 ## Features
 
 - Fetches public keys from `https://github.com/<username>.keys`.
+- Installs ed25519 keys only (`ssh-ed25519` and `sk-ssh-ed25519`); RSA and
+  ECDSA entries on the GitHub account are ignored. If no ed25519 key is found,
+  the run fails and leaves `authorized_keys` untouched.
 - Runs immediately on deployment.
 - Schedules daily updates through cron, at 3:15 AM by default.
 - Uses markers to manage GitHub keys safely, without changes to other authorized_keys entries.

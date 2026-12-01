@@ -104,11 +104,14 @@ Provision or change them with:
 
 ```bash
 export OP_CONNECT_TOKEN_WRITE='<token>'
-ansible-playbook playbooks/utility/provision-secrets.yaml \
-  -e subject=global \
-  -e git_user_name='<name>' \
-  -e git_user_email='<email>'
+
+GIT_USER_NAME='<name>' GIT_USER_EMAIL='<email>' \
+  ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=global
 ```
+
+The values are read from the environment because `-e key=value` cannot carry an
+apostrophe: Ansible splits that form with shlex, so `Charlie O'Hara` opens a
+quote that never closes.
 
 The spec adds fields without touching the others, so it is safe against the
 existing item. The lookup raises if either field is missing, so a deploy fails

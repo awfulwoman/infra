@@ -1,0 +1,41 @@
+# Audit every managed host for RSA public keys in authorized_keys.
+#
+#   ansible-playbook playbooks/utility/audit-ssh-keys.yaml
+#
+# Read-only. Prints the file and line of each RSA entry (a public key, so safe
+# to log), the AuthorizedKeysFile paths sshd actually uses on that host, and the
+# sshd settings that decide whether an RSA key can still authenticate.
+- name: Audit authorized_keys for RSA public keys
+  hosts: infra
+  become: true
+  gather_facts: false
+
+  tasks:
+    - name: Find RSA entries in every user's authorized_keys
+      ansible.builtin.shell: |
+        set -u
+        for f in /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys; do
+          [ -f "$f" ] || continue
+          while IFS= read -r line; do
+            case "$line" in
+              '#'*) continue ;;
+              *ssh-rsa*) printf '%s|%s\n' "$f" "$line" ;;
+            esac
+          done < "$f"
+        done
+        exit 0
+      register: rsa_authorized_keys
+      changed_when: false
+
+    - name: Read effective sshd settings
+      ansible.builtin.command: sshd -T
+      register: sshd_effective
+      changed_when: false
+      failed_when: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg:
+          rsa_authorized_key_entries: "{{ rsa_authorized_keys.stdout_lines }}"
+          authorized_keys_files: "{{ sshd_effective.stdout_lines | select('match', '(?i)^authorizedkeysfile') | list }}"
+          rsa_signature_settings: "{{ sshd_effective.stdout_lines | select('match', '(?i)^(pubkeyacceptedalgorithms|hostkeyalgorithms)') | list }}"

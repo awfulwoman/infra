@@ -22,7 +22,8 @@
 
 - name: Clean up keys
   ansible.builtin.set_fact:
-    ssh_keys_list: "{{ ssh_keys.content | split('\n') | select() }}" # select removes blank items
+    # Only ed25519 (including certificates and FIDO keys), matching the fleet.
+    ssh_keys_list: "{{ ssh_keys.content | split('\n') | select() | select('match', '^(ssh-ed25519|sk-ssh-ed25519)') | list }}" # select removes blank items
 
 - name: Add SSH keys to ~/.ssh/authorized_keys
   ansible.builtin.lineinfile:
