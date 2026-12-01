@@ -54,5 +54,3 @@ I'm using Claude as progressive enhancement of skills. I will not use Claude unl
 And finally, this will be an unpopular view: Claude is an accessibility aid. I could not otherwise do the stuff I've done with it due to ADHD and dyslexia. Go look at the commit log before 20th December 2025 if you don't believe me.
 
 Anyway, laters.
-
-<!-- Container push test: this line verifies an agent can commit and push from the sandbox. Remove it whenever. -->
