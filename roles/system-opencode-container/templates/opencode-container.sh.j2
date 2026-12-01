@@ -11,7 +11,7 @@
 #   ~/.opencode-container      -> /app                  rw   (HOME: mise, sessions, cache)
 #   ~/.config/opencode         -> /app/.config/opencode ro   (config, plugins, rules)
 #   ~/.config/opencode         -> same absolute path    ro   (absolute paths in config)
-#   ~/.opencode-container/gh-token -> /run/opencode/gh-token ro (refreshed on the host)
+#   ~/.opencode-container/github   -> /run/opencode           ro   (refreshed on the host)
 #   <shim dir>                 -> /opt/opencode/bin     ro   (gh shim)
 #   <workspace>                -> /workspace            rw
 #
@@ -26,7 +26,14 @@ STATE_DIR={{ system_opencode_container_state_dir | quote }}
 CONFIG_DIR={{ system_opencode_container_config_dir | quote }}
 SHIM_DIR={{ system_opencode_container_shim_dir | quote }}
 MINT_HELPER={{ system_opencode_container_mint_helper | quote }}
-TOKEN_FILE="$STATE_DIR/gh-token"
+# The token lives in its own directory, and the directory (not the file) is
+# what gets mounted at /run/opencode. A bind mount of a single file pins that
+# file's inode, so replacing it with `mv` (the atomic write below) leaves the
+# container reading the old inode for its whole life: the token is minted once
+# at start-up, expires an hour later, and never refreshes. Mounting the
+# directory makes the rename visible, and `:ro` still makes it read-only.
+TOKEN_DIR="$STATE_DIR/github"
+TOKEN_FILE="$TOKEN_DIR/gh-token"
 REFRESH_SECONDS={{ system_opencode_container_github_token_refresh_seconds }}
 
 MEMORY_LIMIT="${MEMORY_LIMIT:-{{ system_opencode_container_memory }}}"
@@ -40,8 +47,8 @@ command -v "$ENGINE" >/dev/null 2>&1 || die "no container engine: $ENGINE"
 "$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1 \
   || die "image $IMAGE is missing; run the system-opencode-container Ansible role"
 
-mkdir -p "$STATE_DIR" "$STATE_DIR/.config/gh"
-chmod 700 "$STATE_DIR"
+mkdir -p "$STATE_DIR" "$TOKEN_DIR" "$STATE_DIR/.config/gh"
+chmod 700 "$STATE_DIR" "$TOKEN_DIR"
 
 ENV_ARGS=()
 HOST_ARGS=()
@@ -92,7 +99,7 @@ done
 mint_token() {
   [ -x "$MINT_HELPER" ] || return 1
   local tmp
-  tmp=$(mktemp "$STATE_DIR/.gh-token.XXXXXX") || return 1
+  tmp=$(mktemp "$TOKEN_DIR/.gh-token.XXXXXX") || return 1
   if ! "$MINT_HELPER" >"$tmp" 2>/dev/null; then rm -f "$tmp"; return 1; fi
   chmod 0600 "$tmp"
   mv -f "$tmp" "$TOKEN_FILE"
@@ -188,7 +195,7 @@ exec "$ENGINE" run --rm $RUN_FLAGS \
   -v "$STATE_DIR:/app:rw" \
   -v "$CONFIG_DIR:/app/.config/opencode:ro" \
   -v "$CONFIG_DIR:$CONFIG_DIR:ro" \
-  -v "$TOKEN_FILE:/run/opencode/gh-token:ro" \
+  -v "$TOKEN_DIR:/run/opencode:ro" \
   -v "$SHIM_DIR:/opt/opencode/bin:ro" \
   -v "$WORKSPACE:/workspace:rw" \
   "$IMAGE" "$@"

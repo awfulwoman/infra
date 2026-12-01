@@ -79,10 +79,17 @@ anything else is installed when asked for.
 
 `system-opencode` already mints a one-hour GitHub App installation token on the
 host. This role reuses that: the launcher mints a token into
-`~/.opencode-container/gh-token`, mounts it read-only at `/run/opencode/gh-token`,
-and refreshes it from the host for as long as the container runs. The credential
-helper and the `gh` shim read the file, so a running session picks up a fresh
-token without restarting.
+`~/.opencode-container/github/gh-token` and refreshes it from the host for as
+long as the container runs. The credential helper and the `gh` shim read the
+file each time they run, so a running session picks up a fresh token without
+restarting.
+
+The **directory** is what gets mounted, read-only, at `/run/opencode` — not the
+file. A bind mount of one file pins that file's inode, and the refresh writes
+atomically (`mktemp` plus `mv`), which replaces the inode. Mounted that way the
+container would keep reading the token minted at start-up, watch it expire an
+hour later, and never see a refresh. Mounting the directory makes the rename
+visible while `:ro` still keeps it read-only inside the container.
 
 The App private key never enters the container, and the container has no way to
 mint a token for itself.
