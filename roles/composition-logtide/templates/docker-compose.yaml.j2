@@ -1,7 +1,7 @@
 name: "{{ composition_name }}"
 services:
   postgres:
-    image: timescale/timescaledb:2.32.1-pg16
+    image: timescale/timescaledb:2.32.2-pg16
     container_name: logtide-postgres
     restart: unless-stopped
     env_file: .environment_vars
