@@ -188,14 +188,19 @@
   loop:
     - "{{ ansible_facts.user_dir }}/.local/bin/opencode-container"
     - "{{ ansible_facts.user_dir }}/.local/share/opencode-container"
+  become: true
   when:
     - composition_opencode_remove_legacy
     - _composition_opencode_new_db.stat.exists
 
+# A container that ran as root can leave root-owned files inside the state
+# directory, so the removal needs privilege even though everything the agent
+# wrote is the user's.
 - name: Remove the old container state directory
   ansible.builtin.file:
     path: "{{ ansible_facts.user_dir }}/.opencode-container"
     state: absent
+  become: true
   when:
     - composition_opencode_remove_legacy
     - _composition_opencode_new_db.stat.exists
