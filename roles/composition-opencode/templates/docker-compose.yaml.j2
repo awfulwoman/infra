@@ -3,7 +3,7 @@ name: "{{ composition_name }}"
 services:
   opencode:
     container_name: "{{ composition_name }}"
-    image: ghcr.io/awfulwoman/opencode-server:0.1.0
+    image: ghcr.io/awfulwoman/opencode-server:0.1.1
     restart: unless-stopped
     # Nothing is written outside /app, /workspace and /tmp.
     read_only: true
