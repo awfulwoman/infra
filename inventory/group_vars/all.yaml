@@ -48,7 +48,7 @@ domainname_infra: "{{ vault_domainname_ew }}"
 domainname_personal: "{{ vault_domainname_aw }}"
 
 # Identity git uses everywhere: the global config on a host (system-git) and
-# the agent container (system-opencode-container). It lives in the `Global -`
+# the agent server (composition-opencode). It lives in the `Global -`
 # group because it belongs to no host or app; see docs/1password-connect.md.
 # Both are lazy, so a run that never reads them never calls 1Password.
 global_git_user_name: "{{ lookup('onepassword_connect', 'Global - Git', 'user name') }}"

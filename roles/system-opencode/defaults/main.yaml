@@ -118,7 +118,7 @@ system_opencode_binary: "{{ (ansible_facts.user_dir ~ '/.local/share/mise/shims/
 system_opencode_nono_binary: "{{ (ansible_facts.user_dir ~ '/.local/share/mise/shims/nono') if ansible_facts['os_family'] == 'Debian' else '/opt/homebrew/bin/nono' }}"
 
 # Must sit earlier on PATH than the sandboxed binary (~/.local/bin does).
-system_opencode_wrapper_path: "{{ ansible_facts.user_dir }}/.local/bin/opencode"
+system_opencode_wrapper_path: "{{ ansible_facts.user_dir }}/.local/bin/opencode-local"
 
 # nono pack providing the base profile, and the local profile extending it.
 system_opencode_nono_pack: nolabs-ai/opencode

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# The opencode client. It renders and sends prompts; every tool runs in the
+# composition ({{ composition_opencode_server_url }}). For the break-glass path
+# that runs on this host under nono, use `opencode-local`.
+set -euo pipefail
+
+real={{ system_opencode_binary | default(ansible_facts.user_dir ~ '/.local/share/mise/shims/opencode') | quote }}
+env_file={{ composition_opencode_client_env_file | quote }}
+
+if [ -r "$env_file" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$env_file"
+  set +a
+fi
+
+: "${OPENCODE_SERVER:?OPENCODE_SERVER is unset; rerun the composition-opencode role}"
+
+# These must run against this machine, not the server: `serve` would be a
+# second server, the service commands manage the local background service, and
+# the rest are installers or local diagnostics.
+case "${1:-}" in
+  serve | service | upgrade | update | uninstall | debug | --version | -v | --help | -h)
+    exec "$real" "$@"
+    ;;
+esac
+
+exec "$real" --server "$OPENCODE_SERVER" "$@"

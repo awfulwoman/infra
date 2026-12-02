@@ -1,27 +1,20 @@
 #!/usr/bin/env bash
 # Managed by Ansible (system-opencode). Local edits are overwritten.
 #
-# The `opencode` command. Interactive sessions and one-shot runs are handed to
-# the container from system-opencode-container, which brings its own filesystem
-# boundary and auto-approves permissions. `serve` stays here: it is a systemd
-# unit that must bind a host port and is sandboxed by nono instead, because the
-# server owns tool execution and the container publishes no ports.
+# The `opencode-local` command: opencode on this host, inside a nono (Landlock)
+# sandbox. This is the break-glass path. The normal `opencode` command is a thin
+# remote client from composition-opencode that attaches to the long-lived server
+# and runs no tools here.
 #
-# If the container launcher is not installed, everything falls through to the
-# nono path below.
+# `serve` is the one exception: it is a systemd unit that binds a host port and
+# is sandboxed by nono rather than containerised. It is disabled on hosts where
+# the composition owns the port.
 #
 # This is a convenience, not enforcement: running the real binary directly
-# ({{ system_opencode_binary }}) is neither containerised nor sandboxed.
+# ({{ system_opencode_binary }}) is neither sandboxed nor containerised.
 set -euo pipefail
 
 real={{ system_opencode_binary | quote }}
-
-# Only `serve` is excluded. Checked before any of the environment work below so
-# the container path does not mint a token or load credentials twice.
-container_launcher={{ (ansible_facts.user_dir ~ '/.local/bin/opencode-container') | quote }}
-if [ "${1:-}" != serve ] && [ -x "$container_launcher" ]; then
-  exec "$container_launcher" "$@"
-fi
 
 {% if system_opencode_agentmemory %}
 # agentmemory URL and secret (0600 file written by Ansible), for the MCP shim

@@ -1,8 +1,0 @@
----
-dependencies:
-  # Owns the opencode config directory this role mounts read-only, and the
-  # GitHub App token minter the launcher calls.
-  - role: system-opencode
-  # Provides the mise version pinned for the host, and the toolchain conventions
-  # the container follows.
-  - role: system-mise

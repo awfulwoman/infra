@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# Sourced by docker compose as the container's environment. 0600: it holds the
+# server password and the MCP tokens.
+OPENCODE_SERVER_PASSWORD={{ composition_opencode_password | quote }}
+{% for name in composition_opencode_env_files %}
+{% if (composition_opencode_secrets_dir ~ '/' ~ name) is exists %}
+{{ lookup('file', composition_opencode_secrets_dir ~ '/' ~ name) }}
+{% endif %}
+{% endfor %}

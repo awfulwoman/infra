@@ -55,7 +55,7 @@
         group: "{{ system_opencode_group }}"
         mode: "0644"
 
-    - name: Install sandboxing opencode wrapper
+    - name: Install the local (nono) opencode wrapper
       ansible.builtin.template:
         src: opencode-wrapper.sh.j2
         dest: "{{ system_opencode_wrapper_path }}"
@@ -66,13 +66,14 @@
       # new tool paths) only takes effect after the service restarts.
       notify: Restart opencode serve
 
-    # Keep interactive `opencode` on the sandboxing wrapper whatever a tool
+    # `opencode` itself belongs to composition-opencode, the remote client. Keep
+    # the local, sandboxed path reachable as `opencode-local` whatever a tool
     # manager does to PATH: an alias wins over PATH order.
-    - name: Alias opencode to the sandboxing wrapper in interactive shells
+    - name: Alias opencode-local to the sandboxing wrapper in interactive shells
       ansible.builtin.lineinfile:
         path: "{{ ansible_facts.user_dir }}/.bashrc"
-        regexp: "^alias opencode="
-        line: "alias opencode={{ system_opencode_wrapper_path | quote }}"
+        regexp: "^alias opencode-local="
+        line: "alias opencode-local={{ system_opencode_wrapper_path | quote }}"
         create: true
         mode: "0644"
 

@@ -1,0 +1,74 @@
+# code: language=ansible
+composition_name: opencode
+
+# No DNS, no Traefik: the API is bound to the loopback and the Tailscale address
+# only. An agent with shell access does not belong behind a public hostname.
+composition_dns_subdomains: []
+
+# The image reference is written literally in docker-compose.yaml.j2 so
+# Renovate's docker-compose manager can bump it. Pin a released tag, never
+# :latest: an unattended upgrade restarts every session and migrates the
+# session database forward.
+
+# The one project the server mounts. Tools run here, so a session can only
+# touch what is under this path.
+composition_opencode_workspace: "{{ ansible_facts.user_dir }}/Code/awfulwoman"
+
+composition_opencode_port: 4096
+
+# The server requires this from every client. Same item the nono `serve` unit
+# used, so existing clients keep the same password.
+composition_opencode_password: >-
+  {{ lookup('onepassword_connect', 'App - OpenCode', 'serve password') }}
+
+# One container serves every session, so the cap is the whole fleet's budget,
+# not one session's. camina has ~8 GiB and ~4 cores.
+composition_opencode_memory: 6g
+composition_opencode_cpus: "3.5"
+
+# Shared opencode config, owned by system-opencode and mounted read-only. The
+# server-side permissions, plugins and MCP servers come from here.
+composition_opencode_config_dir: >-
+  {{ system_opencode_config_dir | default(ansible_facts.user_dir ~ '/.config/opencode') }}
+
+# Credential env files written by system-opencode. Rendered into one env file
+# for the composition; missing files are skipped, so a host without an
+# integration still works.
+composition_opencode_secrets_dir: >-
+  {{ system_opencode_secrets_dir | default(ansible_facts.user_dir ~ '/.config/opencode-secrets') }}
+composition_opencode_env_files:
+  - agentmemory.env
+  - gateway.env
+  - searxng.env
+  - ha-mcp.env
+
+# The session database and auth live here, on the compositions dataset. The
+# dataset carries the `critical` ZFS policy: hourly snapshots, a backup copy and
+# an off-site push. A version bump is one snapshot away from rollback.
+composition_opencode_data_dir: "{{ composition_config }}/data"
+
+# GitHub App token. Minted on the host by a timer; the private key never enters
+# the container.
+composition_opencode_github_app_id: >-
+  {{ lookup('onepassword_connect', 'External - GitHub', 'app id') }}
+composition_opencode_github_installation_id: >-
+  {{ lookup('onepassword_connect', 'External - GitHub', 'app installation id') }}
+composition_opencode_github_app_key_file: "{{ composition_root }}/github-app.pem"
+composition_opencode_github_token_file: "{{ composition_root }}/secrets/gh-token"
+composition_opencode_github_mint_helper: "{{ composition_root }}/mint-github-token.sh"
+composition_opencode_github_token_refresh_minutes: 45
+
+# Commit identity. The same `Global - Git` item the host and the old container
+# used, so an agent commits as the same person from either path.
+composition_opencode_git_user_name: "{{ global_git_user_name }}"
+composition_opencode_git_user_email: "{{ global_git_user_email }}"
+
+# The remote client installed as `opencode`. It only renders and sends
+# prompts; all tool execution happens in the composition.
+composition_opencode_client_path: "{{ ansible_facts.user_dir }}/.local/bin/opencode"
+composition_opencode_client_env_file: "{{ composition_config }}/client.env"
+composition_opencode_server_url: "http://{{ host_tailscale_ipv4 }}:{{ composition_opencode_port }}"
+
+# Remove what system-opencode-container left behind, once the new database
+# exists. Guarded so an un-migrated host is never deleted.
+composition_opencode_remove_legacy: true

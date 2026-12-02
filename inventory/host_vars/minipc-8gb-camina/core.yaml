@@ -88,6 +88,11 @@ zfs:
           # A daily scrape of ollama.com's public catalogue; rebuilt on start.
           ollama-pricing:
             policy: none
+          # The only copy of the agent session database and provider auth.
+          # Not recreatable, so it earns snapshots, a backup copy and the
+          # off-site push.
+          opencode:
+            policy: critical
       # Working checkouts on the control node, including the one Semaphore
       # mounts as its "infra (local)" repository.
       repos:
@@ -173,6 +178,9 @@ compositions:
   # Web SDR on the RTL-SDR dongle. Needs rtl_sdr_mode: openwebrx
   # (core.yaml, hardware-rtl-sdr).
   - openwebrx
+  # The opencode server every agent session attaches to. Binds the tailnet
+  # address only; no Traefik route.
+  - opencode
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
@@ -190,9 +198,10 @@ system_claude_agentmemory: true
 # Agent push to GitHub via a minted GitHub App installation token, so it never
 # reads a long-lived credential. See roles/system-opencode/README.md.
 system_opencode_github: true
-# Sandboxed `opencode serve` on the tailnet address, for OpenCode Mobile. The
-# password is in 1Password (App - OpenCode, serve password).
-system_opencode_serve: true
+# The composition (composition-opencode) serves every client on the tailnet
+# address and owns port 4096. This nono `serve` unit is the break-glass path:
+# flip it to true to run a second, sandboxed server on 4097 instead.
+system_opencode_serve: false
 # The wrapper execs mise shims for opencode and nono. The nono profile does not
 # grant mise's directories by default, so the sandbox must be allowed to read
 # them (it only reads; mise's state and cache are not needed in the sandbox).

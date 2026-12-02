@@ -1,0 +1,201 @@
+# code: language=ansible
+
+# ----------------------------
+# Preconditions
+# ----------------------------
+
+- name: Assert the workspace exists
+  ansible.builtin.assert:
+    that:
+      - composition_opencode_workspace is defined
+      - composition_opencode_workspace | length > 0
+      - composition_opencode_workspace is exists
+    fail_msg: >-
+      composition_opencode_workspace ({{ composition_opencode_workspace }}) must
+      exist: tools run in the container, so every project a session may touch
+      has to be mounted.
+
+# ----------------------------
+# State and secrets
+# ----------------------------
+
+- name: Ensure the session state directory exists
+  ansible.builtin.file:
+    path: "{{ composition_opencode_data_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+
+# Docker creates a missing bind-mount target as root, and this one sits inside
+# the data volume. Pre-create it so the shared config mounts over a directory
+# the container user owns and gh can still create /app/.config/gh.
+- name: Ensure the nested config mount point exists
+  ansible.builtin.file:
+    path: "{{ composition_opencode_data_dir }}/.config/opencode"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+- name: Ensure the token directory exists
+  ansible.builtin.file:
+    path: "{{ composition_opencode_github_token_file | dirname }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+
+- name: Deploy the GitHub App private key
+  ansible.builtin.copy:
+    content: "{{ lookup('onepassword_connect', 'External - GitHub', 'app private key') }}"
+    dest: "{{ composition_opencode_github_app_key_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart the GitHub token timer
+
+- name: Deploy the GitHub App token mint helper
+  ansible.builtin.template:
+    src: mint-github-token.sh.j2
+    dest: "{{ composition_opencode_github_mint_helper }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+  notify: Restart the GitHub token timer
+
+- name: Deploy the GitHub token systemd units
+  ansible.builtin.template:
+    src: "github-token.{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ composition_name }}-github-token.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - service
+    - timer
+  become: true
+  notify: Restart the GitHub token timer
+
+- name: Enable the GitHub token timer
+  ansible.builtin.systemd_service:
+    name: "{{ composition_name }}-github-token.timer"
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+# A token before the server's first tool call. The timer would fill this within
+# a minute; doing it now removes the race with the first session.
+- name: Check whether a token already exists
+  ansible.builtin.stat:
+    path: "{{ composition_opencode_github_token_file }}"
+  register: _composition_opencode_token
+
+- name: Mint the first token
+  ansible.builtin.command:
+    cmd: "systemctl start {{ composition_name }}-github-token.service"
+  become: true
+  when: not _composition_opencode_token.stat.exists
+  changed_when: true
+
+- name: Deploy the container git identity
+  ansible.builtin.template:
+    src: gitconfig.j2
+    dest: "{{ composition_opencode_data_dir }}/.gitconfig"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+# One env file for compose: the server password and the MCP credentials the
+# shared opencode config expects. 0600 because it holds both.
+- name: Render the composition environment
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart the opencode composition
+
+# ----------------------------
+# Start composition
+# ----------------------------
+
+- name: Create compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    # Pinned tag, so only fetch when the image is absent.
+    pull: missing
+    remove_orphans: true
+
+- name: Wait for the server to accept connections
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ composition_opencode_port }}"
+    timeout: 120
+
+# ----------------------------
+# Client
+# ----------------------------
+
+# The remote client's environment: where the server is, and its password. 0600,
+# because the wrapper sources it into the client's process.
+- name: Render the client environment
+  ansible.builtin.template:
+    src: client.env.j2
+    dest: "{{ composition_opencode_client_env_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Install the remote client as opencode
+  ansible.builtin.template:
+    src: opencode-remote.sh.j2
+    dest: "{{ composition_opencode_client_path }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+# ----------------------------
+# Legacy cleanup
+# ----------------------------
+
+# system-opencode-container's launcher, build tree and state directory. Only
+# after the new database exists: an un-migrated host must never lose its
+# sessions.
+- name: Check the migrated session database exists
+  ansible.builtin.stat:
+    path: "{{ composition_opencode_data_dir }}/.local/share/opencode/opencode.db"
+  register: _composition_opencode_new_db
+
+- name: Remove the old container launcher and build tree
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ ansible_facts.user_dir }}/.local/bin/opencode-container"
+    - "{{ ansible_facts.user_dir }}/.local/share/opencode-container"
+  when:
+    - composition_opencode_remove_legacy
+    - _composition_opencode_new_db.stat.exists
+
+- name: Remove the old container state directory
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.opencode-container"
+    state: absent
+  when:
+    - composition_opencode_remove_legacy
+    - _composition_opencode_new_db.stat.exists

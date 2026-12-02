@@ -1,0 +1,12 @@
+---
+- name: Restart the GitHub token timer
+  ansible.builtin.systemd_service:
+    name: "{{ composition_name }}-github-token.timer"
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: Restart the opencode composition
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: restarted

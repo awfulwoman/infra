@@ -1,0 +1,68 @@
+# code: language=ansible-jinja
+name: "{{ composition_name }}"
+services:
+  opencode:
+    container_name: "{{ composition_name }}"
+    image: ghcr.io/awfulwoman/opencode-server:0.1.0
+    restart: unless-stopped
+    # Nothing is written outside /app, /workspace and /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:exec,size=512m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    # The state volume and the workspace are owned by the host user; the image's
+    # default UID is the same, but saying it keeps the mount contract explicit.
+    user: "{{ ansible_facts['user_uid'] }}:{{ ansible_facts['user_gid'] }}"
+    # SQLite checkpoints on SIGTERM. Docker's default 10s SIGKILLs it mid-write.
+    stop_grace_period: 30s
+    command: ["serve", "--hostname", "0.0.0.0", "--port", "{{ composition_opencode_port }}"]
+    # Secrets come from a 0600 file: the server password and the MCP tokens.
+    env_file: "{{ composition_root }}/environment_vars"
+    environment:
+      OPENCODE_GITHUB_TOKEN_FILE: /run/opencode/gh-token
+      GH_CONFIG_DIR: /app/.config/gh
+      # The credential helper is baked into the image; git is pointed at it and
+      # at HTTPS instead of SSH, which has no key in this container.
+      GIT_CONFIG_COUNT: "2"
+      GIT_CONFIG_KEY_0: "credential.helper"
+      GIT_CONFIG_VALUE_0: "!/usr/local/libexec/opencode/git-credential-github"
+      GIT_CONFIG_KEY_1: "url.https://x-access-token@github.com/.insteadOf"
+      GIT_CONFIG_VALUE_1: "git@github.com:"
+      # The shared rules glob plus the container-specific brief baked into the
+      # image. Kept out of the shared config so the nono path does not inherit it.
+      OPENCODE_CONFIG_CONTENT: >-
+        {"instructions":["{{ composition_opencode_config_dir }}/rules/*.md","/usr/local/share/opencode/rules/*.md"]}
+    volumes:
+      # Sessions, auth, mise toolchains and caches. The only persistent state.
+      - "{{ composition_opencode_data_dir }}:/app"
+      # The shared config, read-only: the agent cannot rewrite its own
+      # permissions, plugins or MCP servers.
+      - "{{ composition_opencode_config_dir }}:/app/.config/opencode:ro"
+      - "{{ composition_opencode_workspace }}:/workspace"
+      # The token directory, not the file: the host replaces the file by rename,
+      # and a file bind mount would pin the inode and serve a stale token.
+      - "{{ composition_root }}/secrets:/run/opencode:ro"
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      # Loopback for clients on camina, the tailnet address for everyone else.
+      - "127.0.0.1:{{ composition_opencode_port }}:{{ composition_opencode_port }}"
+      - "{{ host_tailscale_ipv4 }}:{{ composition_opencode_port }}:{{ composition_opencode_port }}"
+    # Debian slim has bash, so probe the socket rather than fetching a URL: the
+    # API answers 401 without the password.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/{{ composition_opencode_port }}'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    mem_limit: "{{ composition_opencode_memory }}"
+    cpus: "{{ composition_opencode_cpus }}"
+    networks:
+      - "{{ default_docker_network }}"
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Refresh the GitHub App token for {{ composition_name }}
+
+[Timer]
+# A token exists before the server's first tool call, and is replaced well
+# before its hour is up.
+OnBootSec=1min
+OnUnitActiveSec={{ composition_opencode_github_token_refresh_minutes }}min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

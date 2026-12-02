@@ -66,10 +66,10 @@ next run.
 asks [Clef](https://ollama.com/library/clef), Cloudflare's "System One" decision
 model, whether a shell command is dangerous, and refuses it if so.
 
-It exists because the container runs opencode with `--auto`: nothing can answer
-a prompt, so a backstop has to be able to refuse on its own. `escalateTo: deny`
-makes every escalation a refusal; an `ask` would be approved automatically and
-mean nothing.
+It exists because a long-lived server cannot rely on a human answering a prompt:
+a session may have no client attached, and the default policy allows most
+actions. `escalateTo: deny` makes every escalation a refusal; an `ask` would
+wait for a client or be approved, and mean nothing.
 
 ```mermaid
 flowchart LR
@@ -86,7 +86,7 @@ The plugin is **vendored, not fetched**: the role clones it into
 `~/.config/opencode/auto-classifier` — beside `plugins/`, not inside it, because
 opencode auto-discovers every entry in `plugins/` and a copy there would load
 twice and fail on the duplicate. opencode's own `github:` installer does not work
-here either: it needs to write into the config directory, which the container
+here either: it needs to write into the config directory, which the server
 mounts read-only. Loading only needs read access, so the clone works on both
 sides. The server half has no runtime dependencies, which is why a vendor copy
 without `node_modules` is
@@ -166,16 +166,17 @@ in step with the composition's image tag, and update the checksums with it.
 
 ## Where `opencode` runs
 
-`~/.local/bin/opencode` is a wrapper, and an alias in `.bashrc` points the
-`opencode` command at it (the alias wins over PATH order, so a tool manager's
-shims cannot shadow it). Interactive sessions and `run` are handed to
-`system-opencode-container`; see that role's README.
+`opencode` itself is the remote client installed by `composition-opencode`: it
+attaches to the long-lived server and runs no tools on this host. The local,
+sandboxed path is installed here as `~/.local/bin/opencode-local`, with an alias
+in `.bashrc` (an alias wins over PATH order, so a tool manager's shims cannot
+shadow it). Use it when the composition is unavailable.
 
-`serve` is the exception and stays here, because it is a systemd unit that binds
-a host port and the container publishes none. If the container launcher is not
-installed, everything falls back to the sandbox below.
+`serve` stays here as the break-glass server: a systemd unit that binds a host
+port and runs under nono. It is disabled on hosts where the composition owns the
+port (`system_opencode_serve: false`).
 
-## Sandbox (nono, serve only)
+## Sandbox (nono, the local path)
 
 `nono` is installed by `system-mise` (`nono` in `system_mise_tools`) on Linux, or
 `system-homebrew` on macOS.
