@@ -5,3 +5,6 @@
     name: "{{ system_opencode_serve_unit }}"
     state: restarted
     daemon_reload: true
+  # The unit is removed when serve is off (the composition owns the port), so a
+  # wrapper change would otherwise fail the play trying to restart it.
+  when: system_opencode_serve
