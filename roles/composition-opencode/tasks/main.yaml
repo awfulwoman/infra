@@ -108,17 +108,38 @@
     group: "{{ ansible_user }}"
     mode: "0644"
 
-# One env file for compose: the server password and the MCP credentials the
-# shared opencode config expects. 0600 because it holds both.
-- name: Render the composition environment
+# The MCP credentials live in files written by system-opencode. Check them on
+# this host rather than through a lookup: the Ansible controller is the
+# Semaphore container, where those paths do not exist. Compose reads them
+# directly, so their contents never pass through the controller.
+- name: Check which MCP credential files exist
+  ansible.builtin.stat:
+    path: "{{ composition_opencode_secrets_dir }}/{{ item }}"
+  loop: "{{ composition_opencode_env_files }}"
+  register: _composition_opencode_env_stats
+
+- name: Collect the MCP credential files that exist
+  ansible.builtin.set_fact:
+    composition_opencode_env_files_present: >-
+      {{ _composition_opencode_env_stats.results
+         | selectattr('stat.exists')
+         | map(attribute='stat.path')
+         | list }}
+
+- name: Render the server password file
   ansible.builtin.template:
-    src: environment_vars.j2
-    dest: "{{ composition_root }}/environment_vars"
+    src: server.env.j2
+    dest: "{{ composition_root }}/server.env"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
   no_log: true
   notify: Restart the opencode composition
+
+- name: Remove the superseded combined environment file
+  ansible.builtin.file:
+    path: "{{ composition_root }}/environment_vars"
+    state: absent
 
 # ----------------------------
 # Start composition

@@ -19,8 +19,14 @@ services:
     # SQLite checkpoints on SIGTERM. Docker's default 10s SIGKILLs it mid-write.
     stop_grace_period: 30s
     command: ["serve", "--hostname", "0.0.0.0", "--port", "{{ composition_opencode_port }}"]
-    # Secrets come from a 0600 file: the server password and the MCP tokens.
-    env_file: "{{ composition_root }}/environment_vars"
+    # Secrets come from 0600 files: the server password here, and the MCP
+    # credentials from the host files rendered by system-opencode. Compose reads
+    # them on this host, so no secret content goes through the Ansible controller.
+    env_file:
+      - "{{ composition_root }}/server.env"
+{% for file in composition_opencode_env_files_present %}
+      - "{{ file }}"
+{% endfor %}
     environment:
       OPENCODE_GITHUB_TOKEN_FILE: /run/opencode/gh-token
       GH_CONFIG_DIR: /app/.config/gh
@@ -41,6 +47,9 @@ services:
       # The shared config, read-only: the agent cannot rewrite its own
       # permissions, plugins or MCP servers.
       - "{{ composition_opencode_config_dir }}:/app/.config/opencode:ro"
+      # The same directory at its real path: the shared config names some
+      # plugins by absolute path, so the container must resolve it.
+      - "{{ composition_opencode_config_dir }}:{{ composition_opencode_config_dir }}:ro"
       - "{{ composition_opencode_workspace }}:/workspace"
       # The token directory, not the file: the host replaces the file by rename,
       # and a file bind mount would pin the inode and serve a stale token.
