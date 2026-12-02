@@ -16,9 +16,10 @@ built and tested by GitHub Actions. The reference pin lives in
   Tailscale address only. No Traefik route: an agent with shell access does not
   belong behind a public hostname.
 - **Clients**: `opencode` on this host is a two-line wrapper that adds
-  `--server` and the password. It renders prompts; it runs no tools.
-  `opencode-local` is the break-glass path, the nono sandbox owned by
-  `system-opencode`.
+  `--server` and the password. It renders prompts; it runs no tools. When an
+  interactive session ends it prints the session id and a resume line, so a
+  conversation can be picked up by id. `opencode-local` is the break-glass
+  path, the nono sandbox owned by `system-opencode`.
 - **Sessions**: rows in `/app/.local/share/opencode/opencode.db`, on the
   compositions dataset. They survive every restart; work in flight does not.
 - **Token**: a host systemd timer mints a GitHub App installation token every
