@@ -24,7 +24,10 @@ built and tested by GitHub Actions. The reference pin lives in
   compositions dataset. They survive every restart; work in flight does not.
 - **Token**: a host systemd timer mints a GitHub App installation token every
   45 minutes into `secrets/gh-token`. The App private key never enters the
-  container, so a prompt-injected agent cannot read it.
+  container, so a prompt-injected agent cannot read it. The image, not this
+  role, is what puts the token to work: its `gh` wrapper and its system git
+  config read the file on every call, so `gh issue create` and `git push` keep
+  working across rotations with no environment to keep in step.
 
 ## Mounts
 
