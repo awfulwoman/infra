@@ -3,9 +3,9 @@ name: "{{ composition_name }}"
 services:
   opencode:
     container_name: "{{ composition_name }}"
-    image: ghcr.io/awfulwoman/opencode-server:0.1.1
+    image: ghcr.io/awfulwoman/opencode-server:0.1.2
     restart: unless-stopped
-    # Nothing is written outside /app, /workspace and /tmp.
+    # Nothing is written outside /app, the project mounts and /tmp.
     read_only: true
     tmpfs:
       - /tmp:exec,size=512m,mode=1777
@@ -13,12 +13,14 @@ services:
       - ALL
     security_opt:
       - "no-new-privileges:true"
-    # The state volume and the workspace are owned by the host user; the image's
-    # default UID is the same, but saying it keeps the mount contract explicit.
+    # The state volume and the project mounts are owned by the host user; thes
+    # image default UID is the same, but saying it keeps the contract explicit.
     user: "{{ ansible_facts['user_uid'] }}:{{ ansible_facts['user_gid'] }}"
     # SQLite checkpoints on SIGTERM. Docker's default 10s SIGKILLs it mid-write.
     stop_grace_period: 30s
     command: ["serve", "--hostname", "0.0.0.0", "--port", "{{ composition_opencode_port }}"]
+    # A new session starts in the primary project mount.
+    working_dir: "{{ composition_opencode_workdir }}"
     # Secrets come from 0600 files: the server password here, and the MCP
     # credentials from the host files rendered by system-opencode. Compose reads
     # them on this host, so no secret content goes through the Ansible controller.
@@ -50,7 +52,10 @@ services:
       # The same directory at its real path: the shared config names some
       # plugins by absolute path, so the container must resolve it.
       - "{{ composition_opencode_config_dir }}:{{ composition_opencode_config_dir }}:ro"
-      - "{{ composition_opencode_workspace }}:/workspace"
+{% for mount in composition_opencode_mounts %}
+      # Project mount: {{ mount.source }}
+      - "{{ mount.source }}:{{ mount.target }}"
+{% endfor %}
       # The token directory, not the file: the host replaces the file by rename,
       # and a file bind mount would pin the inode and serve a stale token.
       - "{{ composition_root }}/secrets:/run/opencode:ro"

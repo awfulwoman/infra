@@ -10,9 +10,13 @@ composition_dns_subdomains: []
 # :latest: an unattended upgrade restarts every session and migrates the
 # session database forward.
 
-# The one project the server mounts. Tools run here, so a session can only
-# touch what is under this path.
-composition_opencode_workspace: "{{ ansible_facts.user_dir }}/Code/awfulwoman"
+# Directories mounted read-write into the server. The first is the working
+# directory, so a new session starts there. Add more here: the composition is
+# the only place a mount can be added, because the agent cannot mount its own.
+composition_opencode_mounts:
+  - source: "{{ ansible_facts.user_dir }}/Code/awfulwoman"
+    target: /awfulwoman
+composition_opencode_workdir: "{{ composition_opencode_mounts[0].target }}"
 
 composition_opencode_port: 4096
 

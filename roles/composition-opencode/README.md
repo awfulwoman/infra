@@ -32,12 +32,17 @@ built and tested by GitHub Actions. The reference pin lives in
 |---|---|---|
 | `{{ composition_opencode_data_dir }}` | `/app` | rw — session db, auth, mise |
 | `{{ composition_opencode_config_dir }}` | `/app/.config/opencode` | ro |
-| `{{ composition_opencode_workspace }}` | `/workspace` | rw |
+| each `composition_opencode_mounts` source | its `target`, e.g. `/awfulwoman` | rw |
 | `{{ composition_root }}/secrets` | `/run/opencode` | ro |
 
 The secrets **directory** is mounted, not the token file: the host replaces the
 file by rename, and a file bind mount pins the inode, which is how the previous
 container served a token minted once at start-up and never again.
+
+Add another project by adding an entry to `composition_opencode_mounts`, for
+example `{source: "~/Code/employer", target: /employer}`. Only the composition
+can add one — inside the container the agent sees a fixed set of mounts — and
+the first entry is the working directory a new session starts in.
 
 ## No Docker in the container
 
@@ -51,7 +56,8 @@ builder is root on the host.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `composition_opencode_workspace` | `~/Code/awfulwoman` | the one project mounted at `/workspace` |
+| `composition_opencode_mounts` | `~/Code/awfulwoman` → `/awfulwoman` | read-write project mounts; the first is the working directory |
+| `composition_opencode_workdir` | first mount's target | the directory a new session starts in |
 | `composition_opencode_port` | `4096` | API port, bound to loopback and the tailnet address |
 | `composition_opencode_password` | `App - OpenCode` › serve password | required by every client |
 | `composition_opencode_memory` / `_cpus` | `6g` / `3.5` | one budget for every session |

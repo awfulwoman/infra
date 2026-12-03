@@ -4,16 +4,23 @@
 # Preconditions
 # ----------------------------
 
-- name: Assert the workspace exists
+- name: Check the mounted directories exist
+  ansible.builtin.stat:
+    path: "{{ item.source }}"
+  loop: "{{ composition_opencode_mounts }}"
+  register: _composition_opencode_mount_stats
+
+- name: Assert the mounts are usable
   ansible.builtin.assert:
     that:
-      - composition_opencode_workspace is defined
-      - composition_opencode_workspace | length > 0
-      - composition_opencode_workspace is exists
+      - composition_opencode_mounts | length > 0
+      - composition_opencode_mounts | map(attribute='target') | select('match', '^/') | list | length == composition_opencode_mounts | length
+      - composition_opencode_mounts | map(attribute='target') | unique | list | length == composition_opencode_mounts | length
+      - _composition_opencode_mount_stats.results | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir') | list | length == composition_opencode_mounts | length
     fail_msg: >-
-      composition_opencode_workspace ({{ composition_opencode_workspace }}) must
-      exist: tools run in the container, so every project a session may touch
-      has to be mounted.
+      Every composition_opencode_mounts entry needs an existing source directory
+      and an absolute, distinct target. The agent's tools run in the container,
+      so any project it may touch has to be mounted by the composition.
 
 # ----------------------------
 # State and secrets
