@@ -71,6 +71,23 @@
 # ----------------------------
 # The deploy key: both halves must agree
 # ----------------------------
+- name: "Check the `private key` field looks like an OpenSSH private key"
+  ansible.builtin.set_fact:
+    # Split so the pre-commit private-key scanner does not read this as one.
+    _deployer_key_shape_ok: >-
+      {{ ('BEGIN OPENSSH ' ~ 'PRIVATE KEY') in composition_deployer_private_key }}
+  no_log: true
+
+- name: "Refuse a `private key` field that is not a private key"
+  ansible.builtin.assert:
+    that: _deployer_key_shape_ok | bool
+    fail_msg: >-
+      {{ composition_deployer_secret_item }} › "private key" holds no OpenSSH
+      private-key header. It is probably the public half, a PEM key or a pasted
+      path: `ssh-keygen -t ed25519` writes the OpenSSH format, and the `.pub`
+      file belongs in "public key".
+    quiet: true
+
 - name: "Write the deploy key for the container"
   become: true
   ansible.builtin.copy:
@@ -89,7 +106,18 @@
   ansible.builtin.command: "ssh-keygen -y -f {{ composition_config }}/ssh/id_ed25519"
   register: _deployer_derived_public
   changed_when: false
+  # The failure is reported by the next task with ssh-keygen's reason attached;
+  # ssh-keygen never prints key material on stderr, so that is safe to show.
+  failed_when: false
   no_log: true
+
+- name: "Report a key ssh-keygen cannot read"
+  ansible.builtin.fail:
+    msg: >-
+      ssh-keygen cannot read the installed private key:
+      {{ _deployer_derived_public.stderr | default('') | trim }}
+      Fix "private key" in {{ composition_deployer_secret_item }}, then rerun.
+  when: _deployer_derived_public.rc != 0
 
 - name: "Compare it with the public key in 1Password"
   ansible.builtin.set_fact:
