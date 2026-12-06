@@ -37,8 +37,11 @@
       {% endraw %}
       echo "== kernel, last 7 days"
       journalctl -k --since "-7 days" --no-pager 2>&1 |
-        grep -iE 'out of memory|oom-kill|killed process|invoked oom|i/o error|zfs.*error|nvme.*error|ata.*error|segfault|general protection|traps:|kernel panic|postgres' |
-        tail -n 40 || true
+        grep -iE 'out of memory|oom-kill|killed process|invoked oom|segfault|general protection|traps:|kernel panic' |
+        tail -n 30 || true
+      journalctl -k --since "-7 days" --no-pager 2>&1 |
+        grep -iE 'i/o error|zfs.*error|nvme.*error|ata.*error|postgres' |
+        tail -n 20 || true
       echo "== syslog"
       grep -iE 'segfault|oom|killed process|postgres' /var/log/syslog 2>/dev/null | tail -n 20 || true
       echo "== postgres lifecycle lines, start of window"
