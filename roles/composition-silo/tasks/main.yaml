@@ -138,12 +138,14 @@
 # Start composition
 # ----------------------------
 
-# The image's PostgreSQL uses /config/.postgres.lock. A recreated container can
-# leave the lock owned by the previous UID; PostgreSQL then refuses to start
-# while the web server still answers and the image healthcheck still says
-# healthy. Remove a stopped or broken container, clear the stale lock, and let
-# Compose create a fresh one; all of Silo's state is in the bind-mounted
-# /config.
+# The image's PostgreSQL account is neither owner nor group of the bind-mounted
+# /config; it needs the "other" execute bit (0755) to traverse into
+# /config/postgres. With 0774 it keeps running on open descriptors and then
+# fails with "could not stat data directory: Permission denied" when it next
+# reinitializes, and the s6 restart fails on /config/.postgres.lock for the same
+# reason. 0755 matches what the image sets on every start. If a container is
+# found with PostgreSQL down anyway, replace it and clear the lock; all of
+# Silo's state is in the bind-mounted /config.
 - name: Read the Silo container state
   community.docker.docker_container_info:
     name: silo
