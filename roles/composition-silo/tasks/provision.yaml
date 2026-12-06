@@ -532,6 +532,10 @@
   changed_when: false
   when: _silo_hevc_make is defined and _silo_hevc_make.rc is defined
 
+- name: Import watch history into Silo
+  ansible.builtin.include_tasks: history-import.yaml
+  when: composition_silo_history_import | default(false) | bool
+
 - name: Read the Jellyfin compatibility state
   ansible.builtin.uri:
     url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/status"

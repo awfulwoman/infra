@@ -1,0 +1,269 @@
+# code: language=ansible
+
+# One-time migration of a Jellyfin user's watch history into Silo. This starts
+# the retained Jellyfin configuration in a temporary container, logs in as the
+# Jellyfin administrator, creates a Silo history-import source, maps the
+# external user to the matching Silo account/profile, runs the import, and
+# removes the temporary server. The imported history stays if the source and
+# mapping are removed.
+#
+# Enable with composition_silo_history_import: true. The Jellyfin root
+# credential is read from the 1Password item named in
+# composition_silo_history_import_jellyfin_item.
+
+- name: Import watch history into Silo
+  block:
+    - name: Remove a leftover temporary Jellyfin container
+      community.docker.docker_container:
+        name: jellyfin-import
+        state: absent
+        stop_timeout: 30
+      failed_when: false
+
+    - name: Start a temporary Jellyfin from the retained configuration
+      community.docker.docker_container:
+        name: jellyfin-import
+        image: "{{ composition_silo_history_import_jellyfin_image }}"
+        state: started
+        pull: false
+        restart_policy: "no"
+        networks:
+          - name: "{{ default_docker_network }}"
+        published_ports:
+          - "{{ composition_silo_history_import_jellyfin_port }}:8096"
+        env:
+          TZ: "Europe/Berlin"
+          PUID: "1000"
+          PGID: "1000"
+        volumes:
+          - "/{{ compositions_dataset }}/jellyfin/config/config:/config"
+          - "/{{ compositions_dataset }}/jellyfin/config/cache:/cache"
+          - "{{ shared_media_path }}:/data:ro"
+          - "/etc/localtime:/etc/localtime:ro"
+
+    - name: Wait for the temporary Jellyfin API
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/System/Info/Public"
+        status_code: 200
+      register: _jellyfin_ready
+      until: _jellyfin_ready.status | default(0) == 200
+      retries: 30
+      delay: 5
+      failed_when: false
+
+    - name: Fail when the temporary Jellyfin did not start
+      ansible.builtin.fail:
+        msg: >-
+          The temporary Jellyfin did not answer on port
+          {{ composition_silo_history_import_jellyfin_port }}. Check
+          `docker logs jellyfin-import`.
+      when: _jellyfin_ready.status | default(0) != 200
+
+    - name: Read the Jellyfin root credentials
+      ansible.builtin.set_fact:
+        _jellyfin_root_username: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'username') }}"
+        _jellyfin_root_password: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'password') }}"
+      no_log: true
+
+    - name: Log in to the temporary Jellyfin
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/Users/AuthenticateByName"
+        method: POST
+        headers:
+          X-Emby-Authorization: 'MediaBrowser Client="Ansible", Device="Silo Import", DeviceId="silo-import", Version="1.0"'
+        body_format: json
+        body:
+          Username: "{{ _jellyfin_root_username }}"
+          Pw: "{{ _jellyfin_root_password }}"
+        status_code: 200
+      register: _jellyfin_login
+      no_log: true
+
+    - name: Set the Jellyfin access token
+      ansible.builtin.set_fact:
+        _jellyfin_token: "{{ _jellyfin_login.json.AccessToken }}"
+      no_log: true
+
+    - name: Fail when Jellyfin returned no access token
+      ansible.builtin.fail:
+        msg: "The Jellyfin login did not return an access token."
+      when: _jellyfin_token is not defined
+
+    - name: Create the Silo Jellyfin history source
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-import-sources"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body:
+          name: "{{ composition_silo_history_import_source_name }}"
+          source_type: jellyfin
+          base_url: "http://jellyfin-import:8096"
+          admin_token: "{{ _jellyfin_token }}"
+          enabled: true
+          sort_order: 0
+        status_code: 201
+      register: _silo_import_source
+      no_log: true
+
+    - name: Discover the Jellyfin users through Silo
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-imports/sources/{{ _silo_import_source.json.id }}/users"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _jellyfin_users
+      no_log: true
+
+    - name: Find the Jellyfin user matching Charlie
+      ansible.builtin.set_fact:
+        _jellyfin_charlie: >-
+          {{ _jellyfin_users.json['items']
+             | selectattr('name', 'search', '(?i)charlie')
+             | list | first | default({}) }}
+
+    - name: Fail when the Jellyfin user is missing
+      ansible.builtin.fail:
+        msg: >-
+          No Jellyfin user matching charlie. Users found:
+          {{ _jellyfin_users.json['items'] | map(attribute='name') | list }}.
+      when: _jellyfin_charlie.id is not defined
+
+    - name: List the Silo accounts
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/users"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_accounts
+      no_log: true
+
+    - name: Find Charlie's Silo account
+      ansible.builtin.set_fact:
+        _silo_charlie: >-
+          {{ _silo_accounts.json['items']
+             | selectattr('username', 'equalto', composition_silo_history_import_user)
+             | list | first | default({}) }}
+
+    - name: Fail when Charlie's Silo account is missing
+      ansible.builtin.fail:
+        msg: >-
+          No Silo account named {{ composition_silo_history_import_user }}.
+          Accounts found:
+          {{ _silo_accounts.json['items'] | map(attribute='username') | list }}.
+      when: _silo_charlie.id is not defined
+
+    - name: List Charlie's Silo profiles
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/users/{{ _silo_charlie.id }}/profiles"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_charlie_profiles
+      no_log: true
+
+    - name: Choose Charlie's Silo profile
+      ansible.builtin.set_fact:
+        _silo_charlie_profile: >-
+          {{ ((_silo_charlie_profiles.json['items']
+               | selectattr('name', 'equalto', 'Charlie') | list)
+              + (_silo_charlie_profiles.json['items']
+               | selectattr('is_primary') | list)
+              + _silo_charlie_profiles.json['items'])
+             | first | default({}) }}
+
+    - name: Fail when Charlie's Silo profile is missing
+      ansible.builtin.fail:
+        msg: "Charlie's Silo account has no profile to receive the history."
+      when: _silo_charlie_profile.id is not defined
+
+    - name: Map the Jellyfin user to Charlie's Silo profile
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-imports/mappings"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body:
+          source_id: "{{ _silo_import_source.json.id }}"
+          external_user_id: "{{ _jellyfin_charlie.id }}"
+          external_user_name: "{{ _jellyfin_charlie.name }}"
+          silo_user_id: "{{ _silo_charlie.id }}"
+          silo_profile_id: "{{ _silo_charlie_profile.id }}"
+        status_code: 201
+      register: _silo_import_mapping
+      no_log: true
+
+    - name: Run the watch-history import
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-imports/mappings/{{ _silo_import_mapping.json.id }}/run"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body: {}
+        status_code: 202
+      register: _silo_import_run
+      no_log: true
+
+    - name: Wait for the watch-history import to finish
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-imports/runs/{{ _silo_import_run.json.id }}"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_import_status
+      until: _silo_import_status.json.terminal | default(false) | bool
+      retries: 60
+      delay: 5
+      failed_when: false
+      no_log: true
+
+    - name: Report the watch-history import
+      ansible.builtin.debug:
+        msg:
+          status: "{{ _silo_import_status.json.status | default('unknown') }}"
+          fetched: "{{ _silo_import_status.json.fetched | default(0) }}"
+          matched: "{{ _silo_import_status.json.matched | default(0) }}"
+          unmatched: "{{ _silo_import_status.json.unmatched | default(0) }}"
+          history_created: "{{ _silo_import_status.json.history_created | default(0) }}"
+          watchlist_added: "{{ _silo_import_status.json.watchlist_added | default(0) }}"
+          favorites_imported: "{{ _silo_import_status.json.favorites_imported | default(0) }}"
+          skipped: "{{ _silo_import_status.json.skipped | default(0) }}"
+          warnings: "{{ _silo_import_status.json.warnings | default([]) }}"
+          unmatched_samples: "{{ _silo_import_status.json.unmatched_samples | default([]) }}"
+          error: "{{ _silo_import_status.json.error_message | default('') }}"
+
+    - name: Fail when the watch-history import failed
+      ansible.builtin.fail:
+        msg: >-
+          History import did not complete: status
+          {{ _silo_import_status.json.status | default('unknown') }},
+          error {{ _silo_import_status.json.error_message | default('none') }}.
+      when: >-
+        (_silo_import_status.json.status | default('')) == 'failed'
+        or not (_silo_import_status.json.terminal | default(false) | bool)
+
+  always:
+    - name: Remove the temporary Silo history source
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/history-import-sources/{{ _silo_import_source.json.id }}"
+        method: DELETE
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+          If-Match: "*"
+        status_code: 204
+      when:
+        - _silo_import_source is defined
+        - _silo_import_source.json is defined
+        - _silo_import_source.json.id is defined
+      failed_when: false
+      no_log: true
+
+    - name: Remove the temporary Jellyfin container
+      community.docker.docker_container:
+        name: jellyfin-import
+        state: absent
+        stop_timeout: 30
+      failed_when: false

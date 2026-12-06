@@ -81,6 +81,17 @@ composition_silo_install_jellyfin_web: true
 # render group into the container when a device is found.
 composition_silo_hw_accel: auto
 
+# One-time watch-history import. When true, the role starts the retained
+# Jellyfin config in a temporary container, signs in with the root credential
+# from 1Password, maps the named Jellyfin user to the matching Silo profile and
+# runs the import. Turn it off again after the run.
+composition_silo_history_import: false
+composition_silo_history_import_user: charlie
+composition_silo_history_import_source_name: Jellyfin migration
+composition_silo_history_import_jellyfin_item: "Infra - Jellyfin (root)"
+composition_silo_history_import_jellyfin_image: jellyfin/jellyfin:12.4
+composition_silo_history_import_jellyfin_port: 18096
+
 # Household accounts created after the libraries. The password is read from
 # 1Password at deploy time and is never written to the host. Add entries for
 # more people; an existing username is left alone, including its password.

@@ -95,9 +95,18 @@ land between two steps.
 
 ## Import history from the retained Jellyfin data
 
-Jellyfin does not have to be serving users for this; its database is still in
-`/fastpool/compositions/jellyfin/config`. Start a temporary copy on a spare
-port, import from it, then remove it.
+The role can automate the one-time import. Set
+`composition_silo_history_import: true` in the host vars and deploy the Silo
+composition. For the default user `charlie`, it starts the retained Jellyfin
+configuration in a temporary container, signs in with the root credential from
+`Infra - Jellyfin (root)` in 1Password, creates the Silo source and mapping,
+runs the import, reports the counts, then removes the temporary container and
+source. The imported history stays. Set the flag back to `false` afterwards.
+
+The manual equivalent follows. Jellyfin does not have to be serving users for
+this; its database is still in
+`/fastpool/compositions/jellyfin/config/config`. Start a temporary copy on a
+spare port, import from it, then remove it.
 
 1. Start Jellyfin attached to the shared Docker network and published on
    `18096`:
@@ -108,8 +117,8 @@ port, import from it, then remove it.
      -p 18096:8096 \
      -e TZ=Europe/Berlin \
      -e PUID=1000 -e PGID=1000 \
-     -v /fastpool/compositions/jellyfin/config:/config \
-     -v /fastpool/compositions/jellyfin/cache:/cache \
+     -v /fastpool/compositions/jellyfin/config/config:/config \
+     -v /fastpool/compositions/jellyfin/config/cache:/cache \
      -v /slowpool/shared/media:/data \
      jellyfin/jellyfin:12.4
    ```
