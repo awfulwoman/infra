@@ -352,7 +352,7 @@
       - -u
       - silo
       - silo
-      - ffmpeg
+      - /usr/lib/jellyfin-ffmpeg/ffmpeg
       - -hide_banner
       - -loglevel
       - error
@@ -380,7 +380,7 @@
       - docker
       - exec
       - silo
-      - ffmpeg
+      - /usr/lib/jellyfin-ffmpeg/ffmpeg
       - -hide_banner
       - -loglevel
       - error
@@ -406,9 +406,13 @@
   ansible.builtin.debug:
     msg:
       silo_user_rc: "{{ _silo_qsv_test.rc | default('skipped') }}"
+      silo_user_msg: "{{ _silo_qsv_test.msg | default('') }}"
       silo_user_stderr: "{{ _silo_qsv_test.stderr | default('') }}"
+      silo_user_stdout: "{{ _silo_qsv_test.stdout | default('') }}"
       root_rc: "{{ _silo_qsv_root_test.rc | default('skipped') }}"
+      root_msg: "{{ _silo_qsv_root_test.msg | default('') }}"
       root_stderr: "{{ _silo_qsv_root_test.stderr | default('') }}"
+      root_stdout: "{{ _silo_qsv_root_test.stdout | default('') }}"
   when: _silo_qsv_test is defined or _silo_qsv_root_test is defined
 
 - name: Read the Jellyfin compatibility state
