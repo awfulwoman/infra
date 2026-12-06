@@ -127,7 +127,7 @@ spare port, import from it, then remove it.
    and create an API key under **Dashboard > API Keys**.
 
 3. In Silo, open **Admin > Users > History Import**, add a Jellyfin server at
-   `http://jellyfin-import:8096` with that API key, discover the users, map each
+   `http://192.168.1.116:18096` with that API key, discover the users, map each
    to a Silo account **and profile**, and run the imports.
 
    Each person can instead use **Settings > History Import** in Silo with their

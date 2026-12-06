@@ -88,6 +88,23 @@
           `docker logs jellyfin-import`.
       when: _jellyfin_ready.status | default(0) != 200
 
+    - name: Check the Jellyfin API key
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/Users"
+        headers:
+          X-Emby-Token: "{{ _jellyfin_token }}"
+        status_code: 200
+      register: _jellyfin_key_check
+      failed_when: false
+      no_log: true
+
+    - name: Fail when the retained Jellyfin API key is rejected
+      ansible.builtin.fail:
+        msg: >-
+          The retained Jellyfin API key was rejected (status
+          {{ _jellyfin_key_check.status | default('no response') }}).
+      when: _jellyfin_key_check.status | default(0) != 200
+
     - name: Create the Silo Jellyfin history source
       ansible.builtin.uri:
         url: "{{ _silo_api_base }}/api/v2/admin/history-import-sources"
@@ -98,7 +115,7 @@
         body:
           name: "{{ composition_silo_history_import_source_name }}"
           source_type: jellyfin
-          base_url: "http://jellyfin-import:8096"
+          base_url: "http://{{ host_ipv4 }}:{{ composition_silo_history_import_jellyfin_port }}"
           admin_token: "{{ _jellyfin_token }}"
           enabled: true
           sort_order: 0
