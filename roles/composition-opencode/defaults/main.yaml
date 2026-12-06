@@ -18,6 +18,13 @@ composition_opencode_mounts:
     target: /awfulwoman
 composition_opencode_workdir: "{{ composition_opencode_mounts[0].target }}"
 
+# The agents repo, mounted read-only at its host path. The agents repo's
+# install.py links skills and rules into the shared config directory with
+# absolute host paths, so the container only resolves those links when the repo
+# is reachable at the same path. The same tree stays writable at its project
+# mount.
+composition_opencode_agents_dir: "{{ ansible_facts.user_dir }}/Code/awfulwoman/agents"
+
 composition_opencode_port: 4096
 
 # The server requires this from every client. Same item the nono `serve` unit
