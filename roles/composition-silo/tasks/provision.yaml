@@ -1,0 +1,292 @@
+# code: language=ansible
+
+# Silo keeps its application data in PostgreSQL, not in a config file. This
+# file bootstraps the parts that can be created through the native API:
+# the first owner, an automation API key, libraries, and the Jellyfin Web
+# build. Server settings (public URL, compatibility endpoints) come from the
+# environment file, which Silo reads at startup.
+
+- name: Set the Silo API base
+  ansible.builtin.set_fact:
+    _silo_api_base: "http://127.0.0.1:{{ composition_silo_web_port }}"
+
+- name: Wait for Silo to become ready
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v1/ready"
+    status_code: 200
+  register: _silo_ready
+  until: _silo_ready.status | default(0) == 200
+  retries: 120
+  delay: 5
+  failed_when: false
+
+- name: Fail when Silo never becomes ready
+  ansible.builtin.fail:
+    msg: >-
+      Silo did not become ready on {{ _silo_api_base }}. Check
+      `docker compose logs silo` on the host.
+  when: _silo_ready.status | default(0) != 200
+
+- name: Read Silo's setup status
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/system/setup"
+    status_code: 200
+  register: _silo_setup_status
+
+- name: Bootstrap the first Silo administrator
+  when: _silo_setup_status.json.needs_setup
+  block:
+    - name: Check for the stored Silo admin password
+      ansible.builtin.stat:
+        path: "{{ composition_root }}/.admin-password"
+      register: _silo_admin_password_file
+
+    - name: Store the supplied Silo admin password
+      ansible.builtin.copy:
+        content: "{{ composition_silo_admin_password }}\n"
+        dest: "{{ composition_root }}/.admin-password"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      when: composition_silo_admin_password | length > 0
+      no_log: true
+
+    - name: Generate the Silo admin password
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=32, chars=['ascii_letters', 'digits']) }}\n"
+        dest: "{{ composition_root }}/.admin-password"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      when:
+        - composition_silo_admin_password | length == 0
+        - not _silo_admin_password_file.stat.exists
+      no_log: true
+
+    - name: Read the Silo admin password
+      ansible.builtin.slurp:
+        src: "{{ composition_root }}/.admin-password"
+      register: _silo_admin_password_content
+      no_log: true
+
+    - name: Set the Silo admin password
+      ansible.builtin.set_fact:
+        _silo_admin_password: "{{ _silo_admin_password_content.content | b64decode | trim }}"
+      no_log: true
+
+    - name: Create the first Silo administrator
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/auth/setup"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ composition_silo_admin_username }}"
+          email: "{{ composition_silo_admin_email }}"
+          password: "{{ _silo_admin_password }}"
+          create_default_profile: true
+          default_profile_name: "{{ composition_silo_admin_profile_name }}"
+        status_code: 201
+      register: _silo_setup_result
+      no_log: true
+
+    - name: Record the setup access token and owner id
+      ansible.builtin.set_fact:
+        _silo_access_token: "{{ _silo_setup_result.json.access_token }}"
+        _silo_admin_user_id: "{{ _silo_setup_result.json.user.id }}"
+      no_log: true
+
+- name: Check for the stored automation API key
+  ansible.builtin.stat:
+    path: "{{ composition_root }}/.admin-api-key"
+  register: _silo_api_key_file
+
+- name: Create the automation API key
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/api-keys"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _silo_access_token }}"
+    body_format: json
+    body:
+      user_id: "{{ _silo_admin_user_id }}"
+      label: ansible
+    status_code: 201
+  register: _silo_api_key_result
+  when:
+    - _silo_access_token is defined
+    - _silo_admin_user_id is defined
+    - not _silo_api_key_file.stat.exists
+  no_log: true
+
+- name: Store the automation API key
+  ansible.builtin.copy:
+    content: "{{ _silo_api_key_result.json.key }}\n"
+    dest: "{{ composition_root }}/.admin-api-key"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when:
+    - _silo_api_key_result is defined
+    - _silo_api_key_result.json is defined
+  no_log: true
+
+- name: Read the stored automation API key
+  ansible.builtin.slurp:
+    src: "{{ composition_root }}/.admin-api-key"
+  register: _silo_api_key_content
+  when: _silo_api_key_file.stat.exists
+  no_log: true
+
+- name: Use the configured Silo admin API key
+  ansible.builtin.set_fact:
+    _silo_bearer: "{{ composition_silo_admin_api_key }}"
+  when: composition_silo_admin_api_key | length > 0
+  no_log: true
+
+- name: Use the API key created during setup
+  ansible.builtin.set_fact:
+    _silo_bearer: "{{ _silo_api_key_result.json.key }}"
+  when:
+    - _silo_bearer is not defined
+    - _silo_api_key_result is defined
+    - _silo_api_key_result.json is defined
+  no_log: true
+
+- name: Use the stored API key
+  ansible.builtin.set_fact:
+    _silo_bearer: "{{ _silo_api_key_content.content | b64decode | trim }}"
+  when:
+    - _silo_bearer is not defined
+    - _silo_api_key_content is defined
+    - (_silo_api_key_content.content | b64decode | trim) | length > 0
+  no_log: true
+
+- name: Warn when Silo has no management credential
+  ansible.builtin.debug:
+    msg: >-
+      Silo already has an administrator, but Ansible has no API key for it.
+      Set composition_silo_admin_api_key, or create
+      {{ composition_root }}/.admin-api-key, to let the role manage libraries.
+  when: _silo_bearer is not defined
+
+- name: Mark the Silo setup wizard complete
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/settings/setup.completed"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+      If-Match: "*"
+    body_format: json
+    body:
+      value: "true"
+    status_code: [200, 204]
+  when: _silo_bearer is defined
+  no_log: true
+
+- name: List the existing Silo libraries
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/libraries"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_libraries
+  when: _silo_bearer is defined
+  no_log: true
+
+- name: Check the configured media folders on the host
+  ansible.builtin.stat:
+    path: "{{ item.host_path }}"
+  loop: "{{ composition_silo_libraries }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: _silo_library_paths
+  when: _silo_bearer is defined
+
+- name: List the media folders present on the host
+  ansible.builtin.find:
+    paths: "{{ shared_media_path }}"
+    file_type: directory
+    depth: 1
+  register: _silo_media_folders
+  when: _silo_bearer is defined
+
+- name: Create missing Silo libraries
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/libraries"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    body_format: json
+    body:
+      name: "{{ item.item.name }}"
+      type: "{{ item.item.type }}"
+      paths:
+        - "{{ item.item.path }}"
+    status_code: 201
+  loop: "{{ _silo_library_paths.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when:
+    - _silo_bearer is defined
+    - item.stat.exists
+    - item.item.name not in (_silo_libraries.json.items | map(attribute='name') | list)
+  register: _silo_library_creates
+  no_log: true
+
+- name: Report the Silo library state
+  ansible.builtin.debug:
+    msg: >-
+      Existing libraries:
+      {{ (_silo_libraries.json.items | map(attribute='name') | list)
+         if _silo_libraries is defined and _silo_libraries.json is defined else [] }}.
+      Created now:
+      {{ (_silo_library_creates.results | default([])
+          | selectattr('changed', 'defined') | selectattr('changed')
+          | map(attribute='item.item.name') | list) }}.
+      Media folders on the host:
+      {{ (_silo_media_folders.files | map(attribute='path') | map('basename') | list)
+         if _silo_media_folders is defined and _silo_media_folders.files is defined else [] }}.
+  when: _silo_bearer is defined
+
+- name: Read the Jellyfin compatibility state
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/status"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_compat
+  when: _silo_bearer is defined
+  no_log: true
+
+- name: Start the Jellyfin Web build when it is missing
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/web/install"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    body_format: json
+    body: {}
+    status_code: [200, 201, 202, 409]
+  when:
+    - _silo_bearer is defined
+    - composition_silo_install_jellyfin_web | bool
+    - (_silo_compat.json.web_state | default('missing')) in ['missing', 'failed']
+  no_log: true
+
+- name: Report the Jellyfin compatibility state
+  ansible.builtin.debug:
+    msg: >-
+      Jellyfin compatibility web state:
+      {{ _silo_compat.json.web_state | default('unknown') }}.
+      {% if (_silo_compat.json.web_state | default('')) in ['missing', 'failed'] %}
+      The build continues in the background; check the Compatibility page.
+      {% endif %}
+  when: _silo_bearer is defined and _silo_compat.json is defined
+
+- name: Report the Silo bootstrap files
+  ansible.builtin.debug:
+    msg: >-
+      Silo administrator: {{ composition_silo_admin_username }}.
+      The admin password is in {{ composition_root }}/.admin-password (0600);
+      the automation API key is in {{ composition_root }}/.admin-api-key (0600).
+  when: _silo_setup_result is defined or _silo_api_key_file.stat.exists

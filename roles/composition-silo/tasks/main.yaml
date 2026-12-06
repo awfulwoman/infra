@@ -114,3 +114,8 @@
     pull: missing
     remove_orphans: true
   notify: Restart Traefik
+
+# Silo has no configuration file for the owner, libraries or compatibility
+# settings. Bootstrap them through the API once the server answers.
+- name: Provision Silo
+  ansible.builtin.include_tasks: provision.yaml

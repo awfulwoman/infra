@@ -58,33 +58,37 @@ land between two steps.
      --tags composition -e target_composition=silo
    ```
 
-2. Open `http://192.168.1.116:8090` (the `silo.<domain>` record appears after
-   `infra-named` runs on bertha with the updated inventory). Complete
-   onboarding:
+2. The role creates the first administrator, the default profile, the
+   libraries whose folders exist, and the compatibility settings. Sign in as
+   `admin` with the password in
+   `/fastpool/compositions/silo/.admin-password`:
 
-   - Create the admin account, then an account for each person who needs their
-     own password. Add a profile for each separate viewing history; profiles
-     can share an account but keep their own watch state.
-   - Add movie/series libraries pointing at the same folders Jellyfin used
-     under `/data`, now under `/mnt/media` (for example `/mnt/media/movies`,
-     `/mnt/media/tv`).
-   - Add an **Audiobooks** library at `/mnt/media/audiobooks`.
-   - Under **Admin > Integrations > Compatibility**, turn on Jellyfin apps and
-     Audiobookshelf apps.
+   ```bash
+   ssh server-64gb-storage 'cat /fastpool/compositions/silo/.admin-password'
+   ```
+
+   The automation API key is in
+   `/fastpool/compositions/silo/.admin-api-key`. Create an account for each
+   other person who needs their own password; give each viewing history its
+   own profile.
+
+   The job log lists the host media folders and the libraries it created. The
+   defaults are `movies`, `tv`, `youtube`, `audiobooks` and `books` under
+   `shared_media_path`; adjust `composition_silo_libraries` in the host vars if
+   your layout differs.
 
 3. Check the addresses:
 
    - `https://silo.<domain>` — Silo web app.
-   - `https://jellyfin.<domain>` — Jellyfin-compatible endpoint. Install
-     **Jellyfin web player** under Admin > Integrations > Compatibility if a
-     browser should load the Jellyfin UI there. The build needs about 4.5 GB of
-     free memory and several minutes.
+   - `https://jellyfin.<domain>` — Jellyfin-compatible endpoint. The role
+     starts the **Jellyfin web player** build automatically; if it failed,
+     install or retry it under Admin > Integrations > Compatibility. The build
+     needs about 4.5 GB of free memory and several minutes.
    - `https://audiobookshelf.<domain>` — Audiobookshelf-compatible API for
      listening apps, not a web UI.
 
-4. In Silo, set **Address Jellyfin apps should use** to
-   `https://jellyfin.<domain>` and the local network address to
-   `http://192.168.1.116:8090`.
+   The public URL, local address and both compatibility endpoints are set from
+   the role's environment file; no admin-page changes are needed.
 
 ## Import history from the retained Jellyfin data
 

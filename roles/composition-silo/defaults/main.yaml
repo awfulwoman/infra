@@ -35,6 +35,46 @@ composition_silo_direct_udp_port: 8094
 #   composition_silo_secret_key: "{{ lookup('onepassword_connect', 'App - Silo', 'secret key') }}"
 composition_silo_secret_key: ""
 
+# First-run administrator. An empty password generates one and stores it at
+# <composition_root>/.admin-password (0600). Change it in the UI afterwards;
+# the file is only the bootstrap credential.
+composition_silo_admin_username: admin
+composition_silo_admin_email: "admin@{{ domainname_personal }}"
+composition_silo_admin_profile_name: Admin
+composition_silo_admin_password: ""
+
+# Long-lived admin API key used by later runs. Leave empty to use the key the
+# role creates on first setup at <composition_root>/.admin-api-key.
+composition_silo_admin_api_key: ""
+
+# Libraries created after first start. host_path is checked on the host; path
+# is the container path Silo stores. Missing host paths are skipped, and the
+# job log lists the folders that are present.
+composition_silo_libraries:
+  - name: Movies
+    type: movies
+    host_path: "{{ shared_media_path }}/movies"
+    path: /mnt/media/movies
+  - name: Series
+    type: series
+    host_path: "{{ shared_media_path }}/tv"
+    path: /mnt/media/tv
+  - name: YouTube
+    type: mixed
+    host_path: "{{ shared_media_path }}/youtube"
+    path: /mnt/media/youtube
+  - name: Audiobooks
+    type: audiobooks
+    host_path: "{{ shared_media_path }}/audiobooks"
+    path: /mnt/media/audiobooks
+  - name: Books
+    type: ebooks
+    host_path: "{{ shared_media_path }}/books"
+    path: /mnt/media/books
+
+# Start the Jellyfin Web build in the background when it is missing or failed.
+composition_silo_install_jellyfin_web: true
+
 # Silo replaces these compositions and takes their host ports and Traefik
 # Hosts. Stop their containers before starting Silo; their bind-mounted data
 # is kept, so a rollback can start them again. Set false only if they are

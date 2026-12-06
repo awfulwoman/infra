@@ -77,18 +77,44 @@ ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=silo
 composition_silo_secret_key: "{{ lookup('onepassword_connect', 'App - Silo', 'secret key') }}"
 ```
 
+## Configuration
+
+Silo has no configuration file for the owner, libraries or compatibility
+settings, but it exposes the native `/api/v2` API. After the container starts,
+the role:
+
+- sets `SILO_SERVER_NAME`, `SILO_PUBLIC_URL`, `SILO_LOCAL_URL`,
+  `SILO_JELLYFIN_ENABLED`, `SILO_JELLYFIN_PUBLIC_URL`,
+  `SILO_JELLYFIN_SERVER_NAME`, `SILO_AUDIOBOOKSHELF_ENABLED` and
+  `SILO_SIGNUP_ENABLED` in `.environment_vars`;
+- creates the first owner with `POST /api/v2/auth/setup` and marks the setup
+  wizard complete;
+- creates an admin API key for later runs;
+- creates the libraries in `composition_silo_libraries` whose host paths
+  exist;
+- starts the Jellyfin Web build when the compatibility status says it is
+  missing or failed.
+
+The generated admin password is in `{{ composition_root }}/.admin-password`
+and the automation API key in `{{ composition_root }}/.admin-api-key`, both
+mode `0600`. Copy both to 1Password. Sign in as `admin`, then change the
+password in the UI; later Ansible runs use the API key, not the password. If
+the key is revoked, set `composition_silo_admin_api_key` or replace the file.
+
+`composition_silo_libraries` defaults to `movies`, `tv`, `youtube`,
+`audiobooks` and `books` under `shared_media_path`. A missing folder is skipped,
+and the job log lists the folders that are actually present, so adjust the list
+if the layout differs.
+
+Household accounts and watch-history import still need choices the repository
+cannot make: the accounts' passwords, and the old Jellyfin credentials or API
+key. The API endpoints for both exist; the role does not hold those secrets.
+
 ## Image pin
 
 `composition_silo_image` is pinned to an ordered `build-N` tag because Silo is
 pre-1.0 and `latest` moves with every build. Bump it deliberately and read the
 release notes; database migrations run automatically on start.
-
-## Configuration is in the UI
-
-Silo has no configuration file for libraries, users or metadata providers.
-Onboarding, library creation, accounts and compatibility settings are done in
-the web app. Ansible owns the container, ports, secrets and DNS; it does not
-own Silo's application data.
 
 ## Migration and rollback
 
