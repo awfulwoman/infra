@@ -57,8 +57,8 @@ composition_silo_libraries:
     path: /mnt/media/movies
   - name: Series
     type: series
-    host_path: "{{ shared_media_path }}/tv"
-    path: /mnt/media/tv
+    host_path: "{{ shared_media_path }}/shows"
+    path: /mnt/media/shows
   - name: YouTube
     type: mixed
     host_path: "{{ shared_media_path }}/youtube"

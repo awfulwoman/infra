@@ -28,6 +28,28 @@
           {{ _silo_op_items.json | map(attribute='title')
              | select('search', '(?i)silo|jellyfin|media|charlie') | list }}
 
+    - name: Find the Charlie Jellyfin item
+      ansible.builtin.set_fact:
+        _silo_op_charlie: >-
+          {{ _silo_op_items.json
+             | selectattr('title', 'equalto', 'Infra - Jellyfin (charlie)')
+             | first }}
+
+    - name: Read the Charlie Jellyfin item
+      ansible.builtin.uri:
+        url: "{{ onepassword_connect_host }}/v1/vaults/{{ onepassword_connect_vault_id }}/items/{{ _silo_op_charlie.id }}"
+        headers:
+          Authorization: "Bearer {{ vault_onepassword_connect_infra_token_read }}"
+        status_code: 200
+      register: _silo_op_charlie_item
+      delegate_to: localhost
+      run_once: true
+      no_log: true
+
+    - name: Show the Charlie Jellyfin field labels
+      ansible.builtin.debug:
+        msg: "{{ _silo_op_charlie_item.json.fields | map(attribute='label') | list }}"
+
 - name: Set the Silo API base
   ansible.builtin.set_fact:
     _silo_api_base: "http://127.0.0.1:{{ composition_silo_web_port }}"
