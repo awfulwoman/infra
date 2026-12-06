@@ -69,6 +69,11 @@
 - name: Automation key updater (GitHub SSH keys)
   ansible.builtin.include_role:
     name: automation-key-updater
+    # `tags` on the include selects the include; only `apply` puts the tags on
+    # the tasks it inserts, which is what `--tags automation-key-updater`
+    # needs to reach them.
+    apply:
+      tags: [automation, automation-key-updater]
   tags: [automation, automation-key-updater]
 
 - name: Ensure user has bash as default shell
