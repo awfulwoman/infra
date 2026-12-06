@@ -43,6 +43,40 @@
       docker logs --tail 500 silo 2>&1 |
         grep -iE 'postgres:|FATAL|PANIC|not properly shut down|automatic recovery|No space|out of memory|terminating' |
         tail -n 40 || true
+      echo "== s6 supervision"
+      docker exec silo /command/s6-svstat /run/service/svc-postgres 2>&1 || \
+        docker exec silo s6-svstat /run/service/svc-postgres 2>&1 || true
+      echo "== postgres processes"
+      docker exec silo ps -eo pid,ppid,stat,rss,etime,args 2>&1 |
+        grep -E 'postgres|s6-svscan|s6-supervise' | grep -v grep | head -n 20 || true
+      echo "== postmaster.pid"
+      docker exec silo cat /config/postgres/data/postmaster.pid 2>&1 | head -n 6 || true
+      echo "== auto-tuned settings"
+      docker exec silo grep -E \
+        'shared_buffers|work_mem|max_connections|effective_cache_size|max_wal_size|maintenance_work_mem' \
+        /config/postgres/data/postgresql.auto.conf 2>&1 || true
+      echo "== cgroup memory"
+      cid=$(docker ps -qf name=silo | head -n 1)
+      for base in "/sys/fs/cgroup/system.slice/docker-${cid}.scope" "/sys/fs/cgroup/docker/${cid}"; do
+        if [ -d "$base" ]; then
+          echo "cgroup $base"
+          cat "$base/memory.events" "$base/memory.peak" "$base/memory.max" 2>/dev/null || true
+        fi
+      done
+      echo "== pressure"
+      cat /proc/pressure/memory 2>/dev/null || true
+      echo "== system journal, last 2 days"
+      journalctl --since "-2 days" --no-pager 2>&1 |
+        grep -iE 'systemd-oomd|oom-kill|killed process|out of memory|postgres' | tail -n 40 || true
+      echo "== systemd-oomd"
+      systemctl is-active systemd-oomd 2>&1 || true
+      journalctl -u systemd-oomd --since "-2 days" --no-pager 2>&1 | tail -n 15 || true
+      echo "== try an in-place service recovery"
+      docker exec silo /command/s6-svc -u /run/service/svc-postgres 2>&1 || \
+        docker exec silo s6-svc -u /run/service/svc-postgres 2>&1 || true
+      sleep 10
+      curl -sS -m 5 -w '\nHTTP %{http_code}\n' \
+        http://127.0.0.1:{{ composition_silo_web_port }}/api/v1/ready 2>&1 || true
   register: _silo_diagnostics
   changed_when: false
   failed_when: false
