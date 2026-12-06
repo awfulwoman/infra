@@ -415,6 +415,123 @@
       root_stdout: "{{ _silo_qsv_root_test.stdout | default('') }}"
   when: (_silo_qsv_test.rc is defined) or (_silo_qsv_root_test.rc is defined)
 
+- name: Generate an HEVC test clip with Quick Sync
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -u
+      - silo
+      - silo
+      - /usr/lib/jellyfin-ffmpeg/ffmpeg
+      - -hide_banner
+      - -loglevel
+      - error
+      - -f
+      - lavfi
+      - -i
+      - "testsrc2=size=1280x720:rate=30"
+      - -t
+      - "3"
+      - -c:v
+      - hevc_qsv
+      - -pix_fmt
+      - nv12
+      - -f
+      - mp4
+      - /tmp/silo-hevc.mp4
+  register: _silo_hevc_make
+  changed_when: false
+  failed_when: false
+  when:
+    - composition_silo_transcode_test | default(false) | bool
+    - composition_silo_hw_accel_enabled | bool
+
+- name: Transcode HEVC to H.264 with Quick Sync
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -u
+      - silo
+      - silo
+      - /usr/lib/jellyfin-ffmpeg/ffmpeg
+      - -hide_banner
+      - -loglevel
+      - error
+      - -hwaccel
+      - qsv
+      - -c:v
+      - hevc_qsv
+      - -i
+      - /tmp/silo-hevc.mp4
+      - -t
+      - "3"
+      - -an
+      - -c:v
+      - h264_qsv
+      - -f
+      - mp4
+      - /tmp/silo-h264.mp4
+  register: _silo_hevc_transcode
+  changed_when: false
+  failed_when: false
+  when:
+    - composition_silo_transcode_test | default(false) | bool
+    - composition_silo_hw_accel_enabled | bool
+    - _silo_hevc_make.rc | default(1) == 0
+
+- name: Probe the HEVC and H.264 test outputs
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -u
+      - silo
+      - silo
+      - /usr/lib/jellyfin-ffmpeg/ffprobe
+      - -v
+      - error
+      - -select_streams
+      - v:0
+      - -show_entries
+      - stream=codec_name
+      - -of
+      - default=nw=1:nk=1
+      - "{{ item }}"
+  loop:
+    - /tmp/silo-hevc.mp4
+    - /tmp/silo-h264.mp4
+  register: _silo_hevc_probe
+  changed_when: false
+  failed_when: false
+  when:
+    - _silo_hevc_transcode is defined
+    - _silo_hevc_transcode.rc | default(1) == 0
+
+- name: Report the HEVC to H.264 test
+  ansible.builtin.debug:
+    msg:
+      hevc_make_rc: "{{ _silo_hevc_make.rc | default('skipped') }}"
+      hevc_make_stderr: "{{ _silo_hevc_make.stderr | default('') }}"
+      transcode_rc: "{{ _silo_hevc_transcode.rc | default('skipped') }}"
+      transcode_stderr: "{{ _silo_hevc_transcode.stderr | default('') }}"
+      codecs: "{{ _silo_hevc_probe.results | default([]) | map(attribute='stdout') | map('trim') | list }}"
+  when: _silo_hevc_make is defined and _silo_hevc_make.rc is defined
+
+- name: Remove the HEVC test files
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - silo
+      - rm
+      - -f
+      - /tmp/silo-hevc.mp4
+      - /tmp/silo-h264.mp4
+  changed_when: false
+  when: _silo_hevc_make is defined and _silo_hevc_make.rc is defined
+
 - name: Read the Jellyfin compatibility state
   ansible.builtin.uri:
     url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/status"
