@@ -185,6 +185,9 @@ compositions:
   # The opencode server every agent session attaches to. Binds the tailnet
   # address only; no Traefik route.
   - opencode
+  # ID-only deployments for agents: a reviewed catalog beside the playbooks,
+  # bound to loopback and the tailnet. See roles/composition-deployer.
+  - deployer
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
