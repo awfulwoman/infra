@@ -72,7 +72,7 @@
 
     - name: Wait for the temporary Jellyfin API
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/System/Info/Public"
+        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/health"
         status_code: 200
       register: _jellyfin_ready
       until: _jellyfin_ready.status | default(0) == 200
@@ -95,6 +95,9 @@
           X-Emby-Token: "{{ _jellyfin_token }}"
         status_code: 200
       register: _jellyfin_key_check
+      until: _jellyfin_key_check.status | default(0) == 200
+      retries: 30
+      delay: 5
       failed_when: false
       no_log: true
 
