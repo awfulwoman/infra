@@ -344,6 +344,73 @@
       transformations: "{{ _silo_hw_json.transformations | default([]) | map(attribute='name') | list }}"
   when: _silo_hw is defined
 
+- name: Run a Quick Sync encode as the Silo user
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -u
+      - silo
+      - silo
+      - ffmpeg
+      - -hide_banner
+      - -loglevel
+      - error
+      - -f
+      - lavfi
+      - -i
+      - "testsrc2=size=1280x720:rate=30"
+      - -t
+      - "5"
+      - -c:v
+      - h264_qsv
+      - -f
+      - "null"
+      - "-"
+  register: _silo_qsv_test
+  changed_when: false
+  failed_when: false
+  when:
+    - composition_silo_transcode_test | default(false) | bool
+    - composition_silo_hw_accel_enabled | bool
+
+- name: Run a Quick Sync encode as root
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - silo
+      - ffmpeg
+      - -hide_banner
+      - -loglevel
+      - error
+      - -f
+      - lavfi
+      - -i
+      - "testsrc2=size=1280x720:rate=30"
+      - -t
+      - "5"
+      - -c:v
+      - h264_qsv
+      - -f
+      - "null"
+      - "-"
+  register: _silo_qsv_root_test
+  changed_when: false
+  failed_when: false
+  when:
+    - composition_silo_transcode_test | default(false) | bool
+    - composition_silo_hw_accel_enabled | bool
+
+- name: Report the Quick Sync encode tests
+  ansible.builtin.debug:
+    msg:
+      silo_user_rc: "{{ _silo_qsv_test.rc | default('skipped') }}"
+      silo_user_stderr: "{{ _silo_qsv_test.stderr | default('') }}"
+      root_rc: "{{ _silo_qsv_root_test.rc | default('skipped') }}"
+      root_stderr: "{{ _silo_qsv_root_test.stderr | default('') }}"
+  when: _silo_qsv_test is defined or _silo_qsv_root_test is defined
+
 - name: Read the Jellyfin compatibility state
   ansible.builtin.uri:
     url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/status"

@@ -81,6 +81,10 @@ Set `composition_silo_hw_test: true` to have the job log print Silo's hardware
 inventory: the resolved backend, the verified backends and the transformation
 names it validated.
 
+Set `composition_silo_transcode_test: true` to run a five-second `h264_qsv`
+encode inside the container, once as the Silo user and once as root, and print
+the exit codes and stderr.
+
 ## Secrets
 
 `SECRET_KEY` encrypts the credentials Silo stores in its database and signs

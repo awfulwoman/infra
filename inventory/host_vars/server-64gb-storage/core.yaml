@@ -385,8 +385,8 @@ zfs_nfs_exports:
   - dataset: slowpool/shared/models
     options: "rw=100.64.0.0/10:192.168.1.0/24:192.168.122.0/24,anonuid=1000,anongid=1000,no_root_squash,all_squash"
 
-# Temporary: ask Silo's hardware inventory to probe the iGPU on the next deploy.
-composition_silo_hw_test: true
+# Temporary: run a 5-second H.264 QSV encode inside the Silo container.
+composition_silo_transcode_test: true
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
