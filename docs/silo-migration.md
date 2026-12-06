@@ -59,8 +59,12 @@ land between two steps.
    ```
 
 2. The role creates the first administrator, the default profile, the
-   libraries whose folders exist, and the compatibility settings. Sign in as
-   `admin` with the password in
+   libraries whose folders exist, and the accounts in
+   `composition_silo_users`. It creates `charlie` with the password already in
+   `Infra - Jellyfin (charlie)` in 1Password; add more entries for other people.
+   Each account gets its own default profile and sees all libraries.
+
+   Sign in as `admin` with the password in
    `/fastpool/compositions/silo/.admin-password`:
 
    ```bash
@@ -68,14 +72,13 @@ land between two steps.
    ```
 
    The automation API key is in
-   `/fastpool/compositions/silo/.admin-api-key`. Create an account for each
-   other person who needs their own password; give each viewing history its
-   own profile.
+   `/fastpool/compositions/silo/.admin-api-key`. Charlie's password is not
+   written to the host.
 
-   The job log lists the host media folders and the libraries it created. The
-   defaults are `movies`, `tv`, `youtube`, `audiobooks` and `books` under
-   `shared_media_path`; adjust `composition_silo_libraries` in the host vars if
-   your layout differs.
+   The job log lists the host media folders, the libraries it created and the
+   accounts that now exist. The library defaults are `movies`, `shows`,
+   `youtube`, `audiobooks` and `books` under `shared_media_path`; adjust
+   `composition_silo_libraries` in the host vars if your layout differs.
 
 3. Check the addresses:
 

@@ -2,53 +2,9 @@
 
 # Silo keeps its application data in PostgreSQL, not in a config file. This
 # file bootstraps the parts that can be created through the native API:
-# the first owner, an automation API key, libraries, and the Jellyfin Web
-# build. Server settings (public URL, compatibility endpoints) come from the
-# environment file, which Silo reads at startup.
-
-# Optional discovery aid: list item titles (never values) so an operator can
-# find the 1Password entry for a Silo user. Off unless explicitly enabled.
-- name: Inspect 1Password for Silo user items
-  when: composition_silo_inspect_1password | default(false) | bool
-  block:
-    - name: Read 1Password item titles
-      ansible.builtin.uri:
-        url: "{{ onepassword_connect_host }}/v1/vaults/{{ onepassword_connect_vault_id }}/items"
-        headers:
-          Authorization: "Bearer {{ vault_onepassword_connect_infra_token_read }}"
-        status_code: 200
-      register: _silo_op_items
-      delegate_to: localhost
-      run_once: true
-      no_log: true
-
-    - name: Show Silo, Jellyfin, media and Charlie item titles
-      ansible.builtin.debug:
-        msg: >-
-          {{ _silo_op_items.json | map(attribute='title')
-             | select('search', '(?i)silo|jellyfin|media|charlie') | list }}
-
-    - name: Find the Charlie Jellyfin item
-      ansible.builtin.set_fact:
-        _silo_op_charlie: >-
-          {{ _silo_op_items.json
-             | selectattr('title', 'equalto', 'Infra - Jellyfin (charlie)')
-             | first }}
-
-    - name: Read the Charlie Jellyfin item
-      ansible.builtin.uri:
-        url: "{{ onepassword_connect_host }}/v1/vaults/{{ onepassword_connect_vault_id }}/items/{{ _silo_op_charlie.id }}"
-        headers:
-          Authorization: "Bearer {{ vault_onepassword_connect_infra_token_read }}"
-        status_code: 200
-      register: _silo_op_charlie_item
-      delegate_to: localhost
-      run_once: true
-      no_log: true
-
-    - name: Show the Charlie Jellyfin field labels
-      ansible.builtin.debug:
-        msg: "{{ _silo_op_charlie_item.json.fields | map(attribute='label') | list }}"
+# the first owner, an automation API key, libraries, the configured users,
+# and the Jellyfin Web build. Server settings (public URL, compatibility
+# endpoints) come from the environment file, which Silo reads at startup.
 
 - name: Set the Silo API base
   ansible.builtin.set_fact:
@@ -295,6 +251,65 @@
       Media folders on the host:
       {{ (_silo_media_folders.files | map(attribute='path') | map('basename') | list)
          if _silo_media_folders is defined and _silo_media_folders.files is defined else [] }}.
+  when: _silo_bearer is defined
+
+- name: List the Silo users
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/users"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_users
+  when: _silo_bearer is defined
+  no_log: true
+
+- name: Set the existing Silo usernames
+  ansible.builtin.set_fact:
+    _silo_usernames: >-
+      {{ (_silo_users.json['items'] | map(attribute='username') | list)
+         if _silo_users is defined and _silo_users.json is defined else [] }}
+  when: _silo_bearer is defined
+
+- name: Create the configured Silo users
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/users"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    body_format: json
+    body:
+      username: "{{ item.username }}"
+      email: "{{ item.email }}"
+      password: "{{ item.password }}"
+      role: "{{ item.role | default('user') }}"
+      create_default_profile: true
+      default_profile_name: "{{ item.profile | default(item.username) }}"
+      library_ids: "{{ _silo_libraries_after.json['items'] | map(attribute='id') | list }}"
+    status_code: 201
+  loop: "{{ composition_silo_users }}"
+  loop_control:
+    label: "{{ item.username }}"
+  when:
+    - _silo_bearer is defined
+    - item.username not in (_silo_usernames | default([]))
+  no_log: true
+
+- name: Re-read the Silo users
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/users"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_users_after
+  when: _silo_bearer is defined
+  no_log: true
+
+- name: Report the Silo accounts
+  ansible.builtin.debug:
+    msg: >-
+      Silo accounts:
+      {{ (_silo_users_after.json['items'] | map(attribute='username') | list)
+         if _silo_users_after is defined and _silo_users_after.json is defined else [] }}.
   when: _silo_bearer is defined
 
 - name: Read the Jellyfin compatibility state

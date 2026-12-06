@@ -92,6 +92,8 @@ the role:
 - creates an admin API key for later runs;
 - creates the libraries in `composition_silo_libraries` whose host paths
   exist;
+- creates the accounts in `composition_silo_users` that do not exist yet,
+  with all libraries visible;
 - starts the Jellyfin Web build when the compatibility status says it is
   missing or failed.
 
@@ -101,14 +103,19 @@ mode `0600`. Copy both to 1Password. Sign in as `admin`, then change the
 password in the UI; later Ansible runs use the API key, not the password. If
 the key is revoked, set `composition_silo_admin_api_key` or replace the file.
 
-`composition_silo_libraries` defaults to `movies`, `tv`, `youtube`,
+`composition_silo_users` contains `charlie` by default, with the password read
+from the existing `Infra - Jellyfin (charlie)` item in 1Password. The password
+is sent to Silo and never written to the host. An existing username is left
+alone, including its password; add entries for other people, each with a
+literal `password` or a `onepassword_connect` lookup.
+
+`composition_silo_libraries` defaults to `movies`, `shows`, `youtube`,
 `audiobooks` and `books` under `shared_media_path`. A missing folder is skipped,
 and the job log lists the folders that are actually present, so adjust the list
 if the layout differs.
 
-Household accounts and watch-history import still need choices the repository
-cannot make: the accounts' passwords, and the old Jellyfin credentials or API
-key. The API endpoints for both exist; the role does not hold those secrets.
+Watch-history import still needs the old Jellyfin API key or credentials. The
+API endpoints exist; the role does not hold those secrets.
 
 ## Image pin
 

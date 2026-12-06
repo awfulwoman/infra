@@ -75,6 +75,16 @@ composition_silo_libraries:
 # Start the Jellyfin Web build in the background when it is missing or failed.
 composition_silo_install_jellyfin_web: true
 
+# Household accounts created after the libraries. The password is read from
+# 1Password at deploy time and is never written to the host. Add entries for
+# more people; an existing username is left alone, including its password.
+composition_silo_users:
+  - username: charlie
+    email: "charlie@{{ domainname_personal }}"
+    profile: Charlie
+    role: user
+    password: "{{ lookup('onepassword_connect', 'Infra - Jellyfin (charlie)', 'password') }}"
+
 # Silo replaces these compositions and takes their host ports and Traefik
 # Hosts. Stop their containers before starting Silo; their bind-mounted data
 # is kept, so a rollback can start them again. Set false only if they are
