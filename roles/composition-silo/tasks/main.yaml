@@ -156,6 +156,13 @@
   when: _silo_container.exists and _silo_container.container.State.Running
   failed_when: false
 
+- name: Diagnose the Silo database before replacing the container
+  ansible.builtin.include_tasks: diagnose.yaml
+  when: >-
+    composition_silo_diagnose | default(false)
+    or (_silo_pre_ready.status | default(0) != 200
+        and not ((_silo_pre_ready.json | default({})).postgres | default(true)))
+
 - name: Remove Silo's stopped, reconfigured or PostgreSQL-broken container
   community.docker.docker_container:
     name: silo

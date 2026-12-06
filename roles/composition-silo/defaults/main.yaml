@@ -92,6 +92,11 @@ composition_silo_history_import_jellyfin_item: "Infra - Jellyfin (root)"
 composition_silo_history_import_jellyfin_image: jellyfin/jellyfin:12.4
 composition_silo_history_import_jellyfin_port: 18096
 
+# Print read-only database/outage context from the host. Also runs
+# automatically when a running container reports postgres down, before the
+# container is replaced. See tasks/diagnose.yaml.
+composition_silo_diagnose: false
+
 # Household accounts created after the libraries. The password is read from
 # 1Password at deploy time and is never written to the host. Add entries for
 # more people; an existing username is left alone, including its password.

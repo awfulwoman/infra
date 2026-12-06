@@ -1,0 +1,52 @@
+# code: language=ansible
+
+# Read-only context for a Silo database outage. The image logs PostgreSQL to
+# stderr (logging_collector is off), so a crashed container's log is lost when
+# it is removed; the kernel log, the data directory size and the next start's
+# recovery messages survive and say why it stopped. Nothing here prints a
+# secret: kernel and health-check lines only, and the container log is filtered
+# to database lifecycle messages.
+
+- name: Collect the Silo database diagnostic context
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -o pipefail
+      echo "== readiness"
+      curl -sS -m 5 -w '\nHTTP %{http_code}\n' \
+        http://127.0.0.1:{{ composition_silo_web_port }}/api/v1/ready 2>&1 || true
+      echo "== memory"
+      free -m 2>&1 || true
+      echo "== disk"
+      df -h / "/{{ compositions_dataset }}" 2>&1 || true
+      echo "== inodes"
+      df -i "/{{ compositions_dataset }}" 2>&1 || true
+      echo "== zfs"
+      zpool list 2>&1 || true
+      zfs list -r -o name,used,avail,refer,mountpoint -H \
+        "{{ compositions_dataset }}" 2>&1 || true
+      echo "== data directory"
+      du -sh "/{{ compositions_dataset }}/silo/config/postgres/data" 2>&1 || true
+      du -sh "/{{ compositions_dataset }}/silo/config" 2>&1 || true
+      echo "== container"
+      {% raw %}
+      docker inspect silo --format 'running={{.State.Running}} oom={{.State.OOMKilled}} exit={{.State.ExitCode}}' 2>&1 || true
+      docker inspect silo --format 'restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}' 2>&1 || true
+      echo "== health log"
+      docker inspect silo --format '{{range .State.Health.Log}}{{.ExitCode}} {{.Output}}{{"\n"}}{{end}}' 2>&1 | tail -c 1500 || true
+      {% endraw %}
+      echo "== kernel, last 7 days"
+      journalctl -k --since "-7 days" --no-pager 2>&1 |
+        grep -iE 'out of memory|oom-kill|killed process|invoked oom|i/o error|zfs.*error|nvme.*error|ata.*error' |
+        tail -n 30 || true
+      echo "== postgres lifecycle lines"
+      docker logs --tail 500 silo 2>&1 |
+        grep -iE 'postgres:|FATAL|PANIC|not properly shut down|automatic recovery|No space|out of memory|terminating' |
+        tail -n 40 || true
+  register: _silo_diagnostics
+  changed_when: false
+  failed_when: false
+
+- name: Report the Silo database diagnostic context
+  ansible.builtin.debug:
+    var: _silo_diagnostics.stdout_lines
