@@ -69,6 +69,7 @@
 - name: Automation key updater (GitHub SSH keys)
   ansible.builtin.include_role:
     name: automation-key-updater
+  tags: [automation, automation-key-updater]
 
 - name: Ensure user has bash as default shell
   become: true
