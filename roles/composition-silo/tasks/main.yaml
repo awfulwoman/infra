@@ -110,8 +110,9 @@
 # The image's PostgreSQL uses /config/.postgres.lock. A recreated container can
 # leave the lock owned by the previous UID; PostgreSQL then refuses to start
 # while the web server still answers and the image healthcheck still says
-# healthy. Clear the stale lock, stopping a running-but-broken container first
-# so no live postmaster owns it.
+# healthy. Remove a stopped or broken container, clear the stale lock, and let
+# Compose create a fresh one; all of Silo's state is in the bind-mounted
+# /config.
 - name: Read the Silo container state
   community.docker.docker_container_info:
     name: silo
@@ -126,15 +127,15 @@
   when: _silo_container.exists and _silo_container.container.State.Running
   failed_when: false
 
-- name: Stop Silo when PostgreSQL is not ready
+- name: Remove Silo's stopped or PostgreSQL-broken container
   community.docker.docker_container:
     name: silo
-    state: stopped
+    state: absent
   when: >-
     _silo_container.exists
-    and _silo_container.container.State.Running
-    and _silo_pre_ready.status | default(0) != 200
-    and not (_silo_pre_ready.json.postgres | default(true))
+    and (not _silo_container.container.State.Running
+         or (_silo_pre_ready.status | default(0) != 200
+             and not (_silo_pre_ready.json.postgres | default(true))))
 
 - name: Remove the stale PostgreSQL lock
   ansible.builtin.file:
