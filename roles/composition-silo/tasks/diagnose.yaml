@@ -37,8 +37,10 @@
       {% endraw %}
       echo "== kernel, last 7 days"
       journalctl -k --since "-7 days" --no-pager 2>&1 |
-        grep -iE 'out of memory|oom-kill|killed process|invoked oom|i/o error|zfs.*error|nvme.*error|ata.*error' |
-        tail -n 30 || true
+        grep -iE 'out of memory|oom-kill|killed process|invoked oom|i/o error|zfs.*error|nvme.*error|ata.*error|segfault|general protection|traps:|kernel panic|postgres' |
+        tail -n 40 || true
+      echo "== syslog"
+      grep -iE 'segfault|oom|killed process|postgres' /var/log/syslog 2>/dev/null | tail -n 20 || true
       echo "== postgres lifecycle lines, start of window"
       docker logs --since 2h silo 2>&1 |
         grep -iE 'postgres:|FATAL|PANIC|not properly shut down|automatic recovery|No space|out of memory|terminating' |
@@ -61,8 +63,11 @@
       docker exec silo grep -E \
         'shared_buffers|work_mem|max_connections|effective_cache_size|max_wal_size|maintenance_work_mem' \
         /config/postgres/data/postgresql.auto.conf 2>&1 || true
+      echo "== io settings"
+      docker exec -u silo silo psql -At -d postgres -c \
+        "select name, setting from pg_settings where name like 'io_%'" 2>&1 || true
       echo "== cgroup memory"
-      cid=$(docker ps -qf name=silo | head -n 1)
+      cid=$(docker ps -q --no-trunc -f name=silo | head -n 1)
       for base in "/sys/fs/cgroup/system.slice/docker-${cid}.scope" "/sys/fs/cgroup/docker/${cid}"; do
         if [ -d "$base" ]; then
           echo "cgroup $base"
