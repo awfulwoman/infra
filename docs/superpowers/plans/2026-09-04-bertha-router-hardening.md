@@ -49,7 +49,7 @@ Only camina and malcolm run `automation-infra`, and camina has no playbook list 
 
 The bundle files belong to `awful`, and `ansible_user` is `awful` on bertha. The read needs no `become`. This keeps Task 1 independent of Task 3.
 
-Two alternatives were rejected. A bearer token adds a new secret to every consumer host and solves nothing that SSH does not already solve. Issue #275 (scoped Tailscale grants) is the correct long-term control. It is also a tailnet-wide policy change with real blast radius. This key does not need to wait for it.
+Two alternatives were rejected. A bearer token adds a new secret to every consumer host and solves nothing that SSH does not already solve. Issue `awfulwoman/meta#40` (scoped Tailscale grants) is the correct long-term control. It is also a tailnet-wide policy change with real blast radius. This key does not need to wait for it.
 
 ### Steps
 
@@ -335,4 +335,4 @@ The review found six more faults. They are lower severity, and each one is indep
 | 8 | No router sysctl hardening | `send_redirects=1`, `rp_filter=2`, `log_martians=0` |
 | 9 | Unused services and packages run on a router | ModemManager, udisks2, multipathd, fwupd. dhcpd also lacks `authoritative` |
 
-Issue #275 (scoped Tailscale grants) stays open and stays valuable. Task 1 removes the wildcard key from the tailnet, but every other service on the tailnet is still reachable by every device on it.
+Issue `awfulwoman/meta#40` (scoped Tailscale grants) stays open and stays valuable. Task 1 removes the wildcard key from the tailnet, but every other service on the tailnet is still reachable by every device on it.
