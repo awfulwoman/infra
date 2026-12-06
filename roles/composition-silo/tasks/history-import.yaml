@@ -21,16 +21,24 @@
       failed_when: false
 
     - name: Read an existing Jellyfin API key
-      community.general.sqlite:
-        path: "/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db"
-        query: "SELECT AccessToken FROM ApiKeys LIMIT 1;"
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import sqlite3
+            con = sqlite3.connect("/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db")
+            row = con.execute("SELECT AccessToken FROM ApiKeys LIMIT 1").fetchone()
+            print(row[0] if row else "")
       register: _jellyfin_keys
+      changed_when: false
+      failed_when: false
       no_log: true
 
     - name: Set the Jellyfin API key
       ansible.builtin.set_fact:
-        _jellyfin_token: "{{ _jellyfin_keys.results[0][0] }}"
-      when: _jellyfin_keys.results | length > 0
+        _jellyfin_token: "{{ _jellyfin_keys.stdout | trim }}"
+      when: _jellyfin_keys.stdout | trim | length > 0
       no_log: true
 
     - name: Fail when no Jellyfin API key is available
@@ -38,6 +46,7 @@
         msg: >-
           No API key exists in the retained Jellyfin database at
           /{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db.
+          {{ _jellyfin_keys.stderr | default('') }}
       when: _jellyfin_token is not defined
 
     - name: Start a temporary Jellyfin from the retained configuration
