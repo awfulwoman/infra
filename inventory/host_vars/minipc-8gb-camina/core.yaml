@@ -93,6 +93,10 @@ zfs:
           # off-site push.
           opencode:
             policy: critical
+          # Run history and artifacts: the audit trail of what was deployed
+          # when. The deploy clone beside them is recreatable.
+          deployer:
+            policy: high
       # Working checkouts on the control node, including the one Semaphore
       # mounts as its "infra (local)" repository.
       repos:

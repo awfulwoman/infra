@@ -1,0 +1,56 @@
+# Deployments the deployer may run, by ID.
+#
+# This file is the allowlist. A caller names an ID and nothing else: no
+# playbook, inventory, tags, extra vars or command line. The service loads it
+# once at start-up, so a change here takes effect when the composition is
+# redeployed, and nothing can be run that is not declared here.
+#
+# Each entry:
+#   id              lowercase slug, unique (the thing a caller names)
+#   summary         what it does, shown by GET /v1/deployments
+#   playbook        path relative to this repo's root; must exist
+#   hosts           the lock set, explicit host names (exactly one of
+#   hosts_group     hosts / hosts_group); runs that share a host are serialised
+#   tags            optional --tags
+#   limit           optional --limit, which must stay inside the lock set
+#   extra_vars      optional scalars only, never nested values
+#   timeout_seconds optional, 60..7200
+#
+# Group expansion uses the real inventory, so `hosts_group` is a group name and
+# resolves exactly as `ansible-playbook` would resolve it.
+version: 1
+inventory: inventory/
+timeout_seconds: 1800
+# A guard on concurrent work, not a queue: per-host serialisation is the rule,
+# so this only stops a burst of disjoint deployments from swamping the host.
+max_parallel: 4
+
+deployments:
+  - id: camina-opencode
+    summary: Deploy the opencode composition on camina
+    playbook: playbooks/hosts/minipc-8gb-camina/core.yaml
+    hosts: [minipc-8gb-camina]
+    tags: [composition]
+    extra_vars:
+      target_composition: opencode
+
+  - id: camina-core
+    summary: Deploy everything camina's core playbook covers
+    playbook: playbooks/hosts/minipc-8gb-camina/core.yaml
+    hosts: [minipc-8gb-camina]
+    timeout_seconds: 3600
+
+  # The smoke pair proves the path end to end without changing anything: the
+  # deploy key reaches the host, Ansible runs, and the output streams. They are
+  # on different hosts on purpose, so both can run at once.
+  - id: smoke-camina
+    summary: Harmless check that a deployment reaches camina and streams
+    playbook: playbooks/utility/deployer-smoke.yaml
+    hosts: [minipc-8gb-camina]
+    timeout_seconds: 300
+
+  - id: smoke-malcolm
+    summary: Harmless check that a deployment reaches the Mac mini and streams
+    playbook: playbooks/utility/deployer-smoke.yaml
+    hosts: [apple-macmini-m4-16gb-malcolm]
+    timeout_seconds: 300

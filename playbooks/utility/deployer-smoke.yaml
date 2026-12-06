@@ -1,0 +1,15 @@
+# A deployment that proves the path end to end without changing anything: the
+# deploy key reaches the host, Ansible runs, and the output streams. Declared in
+# deployments.yaml as smoke-camina and smoke-malcolm.
+- name: Deployer smoke test
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Read the host's kernel
+      ansible.builtin.command: uname -sr
+      register: deployer_smoke_uname
+      changed_when: false
+
+    - name: Report what the deployer reached
+      ansible.builtin.debug:
+        msg: "deployer reached {{ inventory_hostname }}: {{ deployer_smoke_uname.stdout }}"

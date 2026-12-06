@@ -1,0 +1,200 @@
+# code: language=ansible
+
+# ----------------------------
+# Core tasks
+# ----------------------------
+
+- name: "Create the state and secret directories"
+  become: true
+  ansible.builtin.file:
+    path: "{{ dir_item.path }}"
+    state: directory
+    owner: "{{ dir_item.owner }}"
+    group: "{{ dir_item.group }}"
+    mode: "{{ dir_item.mode }}"
+  loop_control:
+    loop_var: dir_item
+    label: "{{ dir_item.path }}"
+  loop:
+    # SQLite, run artifacts and the service's HOME. The only writable mount.
+    - { path: "{{ composition_root }}/state", owner: "{{ composition_deployer_uid }}", group: "{{ composition_deployer_gid }}", mode: "0700" }
+    # The private half of the deploy key.
+    - { path: "{{ composition_config }}/ssh", owner: "{{ composition_deployer_uid }}", group: "{{ composition_deployer_gid }}", mode: "0700" }
+
+# ----------------------------
+# The vault password: a copy, checked against the controller
+# ----------------------------
+# 1Password holds a copy so this role can provision the deployer's own file;
+# the controller's file remains the trust anchor. A rotation applied in one
+# place and not the other would leave the service unable to decrypt, so compare
+# before writing and fail naming both copies. The comparison itself is hidden
+# (`no_log`): the verdict is a boolean, the failure message names no value.
+
+- name: "Read the controller's vault password"
+  become: true
+  ansible.builtin.slurp:
+    src: "{{ ansible_vault_password_file }}"
+  register: _deployer_vault
+  no_log: true
+
+- name: "Compare it with the 1Password copy"
+  ansible.builtin.set_fact:
+    _deployer_vault_matches: >-
+      {{ ((_deployer_vault.content | b64decode) | trim)
+         == (composition_deployer_vault_password | trim) }}
+  no_log: true
+
+- name: "Refuse to deploy a vault password that has drifted"
+  ansible.builtin.assert:
+    that: _deployer_vault_matches | bool
+    fail_msg: >-
+      The vault password in 1Password ({{ composition_deployer_secret_item }} ›
+      "vault password") does not match {{ ansible_vault_password_file }} on
+      {{ inventory_hostname }}. The controller's file is the trust anchor: copy
+      it into 1Password, then rerun. Until then the deployer cannot decrypt the
+      inventory.
+    quiet: true
+
+- name: "Write the vault password for the container"
+  become: true
+  ansible.builtin.copy:
+    content: "{{ composition_deployer_vault_password }}\n"
+    dest: "{{ composition_config }}/vaultpassword"
+    owner: "{{ composition_deployer_uid }}"
+    group: "{{ composition_deployer_gid }}"
+    mode: "0400"
+  no_log: true
+  # Written even under --check so the comparison above has something to talk
+  # about on a host that has never run this role.
+  check_mode: false
+
+# ----------------------------
+# The deploy key: both halves must agree
+# ----------------------------
+- name: "Write the deploy key for the container"
+  become: true
+  ansible.builtin.copy:
+    content: "{{ composition_deployer_private_key }}\n"
+    dest: "{{ composition_config }}/ssh/id_ed25519"
+    owner: "{{ composition_deployer_uid }}"
+    group: "{{ composition_deployer_gid }}"
+    mode: "0400"
+  no_log: true
+  # As with the vault password: written even under --check, because the check
+  # below derives the public half from the installed file.
+  check_mode: false
+
+- name: "Derive the public half of the installed key"
+  become: true
+  ansible.builtin.command: "ssh-keygen -y -f {{ composition_config }}/ssh/id_ed25519"
+  register: _deployer_derived_public
+  changed_when: false
+  no_log: true
+
+- name: "Compare it with the public key in 1Password"
+  ansible.builtin.set_fact:
+    _deployer_key_matches: >-
+      {{ (_deployer_derived_public.stdout | trim).split()[:2] | join(' ')
+         == (composition_deployer_public_key | trim).split()[:2] | join(' ') }}
+  no_log: true
+
+- name: "Refuse to deploy a deploy key whose halves disagree"
+  ansible.builtin.assert:
+    that: _deployer_key_matches | bool
+    fail_msg: >-
+      The private key in {{ composition_deployer_secret_item }} does not
+      belong to its "public key" field (comments ignored). Replace both halves
+      together, or hosts will accept a key the container cannot use.
+    quiet: true
+
+# ----------------------------
+# The checkout: reviewed main, never the working copy
+# ----------------------------
+
+- name: "Read the service's health before touching the checkout"
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ composition_deployer_port }}/healthz"
+    return_content: true
+    status_code: [200, 503]
+  register: _deployer_health
+  failed_when: false
+  changed_when: false
+
+# The container mounts this directory read-only and a running playbook is
+# executing files from it. Updating it mid-run would change the playbook under
+# a deploy that has already recorded its SHA, so refuse instead of racing.
+- name: "Refuse to update the checkout under an active run"
+  ansible.builtin.assert:
+    that: >-
+      (_deployer_health.status | default(0)) != 200
+      or ((_deployer_health.json.queued | default(0))
+          + (_deployer_health.json.running | default(0))) == 0
+    fail_msg: >-
+      deployer has a queued or running deployment. Updating the checkout now
+      would change the playbook under it. Wait for the run to finish, then
+      rerun this role.
+    quiet: true
+
+- name: "Clone or update the deploy checkout"
+  ansible.builtin.git:
+    repo: "{{ composition_deployer_repo_url }}"
+    dest: "{{ composition_deployer_checkout_path }}"
+    version: main
+    depth: 1
+    single_branch: true
+    # Nothing is edited here; anything modified is damage to undo, not work.
+    force: true
+
+- name: "Read the checkout's permissions"
+  ansible.builtin.stat:
+    path: "{{ composition_deployer_checkout_path }}"
+  register: _deployer_checkout_stat
+
+# The container reads the clone as composition_deployer_uid, which is neither
+# its owner nor its group. Fail here rather than leaving the service to fail at
+# catalog load with a bare "permission denied".
+- name: "Refuse a checkout the container cannot read"
+  ansible.builtin.assert:
+    that:
+      - _deployer_checkout_stat.stat.isdir
+      - ((_deployer_checkout_stat.stat.mode | int(base=8)) % 8) in [5, 7]
+    fail_msg: >-
+      {{ composition_deployer_checkout_path }} is mode
+      {{ _deployer_checkout_stat.stat.mode }}: not readable and traversable by
+      "other", so the deployer container (uid {{ composition_deployer_uid }})
+      cannot read it. chmod o+rx the checkout.
+    quiet: true
+
+# ----------------------------
+# Configuration
+# ----------------------------
+
+- name: "Create compose file"
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: "Create .env file"
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+# ----------------------------
+# Start composition
+# ----------------------------
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    build: never
+    pull: missing
+    remove_orphans: true
+    wait: true
+    wait_timeout: 180

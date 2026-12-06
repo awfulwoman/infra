@@ -83,6 +83,11 @@ bind_records_a:
 
 # Ansible
 ansible_path: "/opt/ansible"
+# The fleet's login user, stated in the inventory rather than inferred from the
+# controller's ~/.ssh/config: the deployer container has no such file, and a
+# connection running as the wrong local user fails before it starts. A host
+# that needs another user (pikvm runs as root) overrides it in host_vars.
+ansible_user: awful
 ansible_log_path: "{{ ansible_path }}/logs"
 # ANSIBLE_LOG_PATH must name a file, not a directory — Ansible aborts logging
 # with a DEFAULT_LOG_PATH warning otherwise. ansible_log_path stays the

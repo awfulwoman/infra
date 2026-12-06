@@ -1,0 +1,48 @@
+# code: language=ansible
+name: "{{ composition_name }}"
+services:
+  deployer:
+    container_name: deployer
+    image: "{{ composition_deployer_image }}"
+    restart: unless-stopped
+    # tini -g is the image's entrypoint; Docker's own reaper above it means a
+    # badly failed API cannot leave a zombie holding the state volume.
+    init: true
+    env_file: .environment_vars
+    # The container is the boundary (§4.4): read-only root filesystem, no
+    # capabilities, no new privileges, one writable volume.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    # SIGTERM stops claiming and waits for the active run up to
+    # DEPLOYER_DRAIN_SECONDS, which must stay below this. Anything still
+    # running after it is killed with the container and recovered as errored.
+    stop_grace_period: "{{ composition_deployer_stop_grace_period }}s"
+    ports:
+      # Loopback for clients on camina, the tailnet address for everyone else.
+      # No public DNS name and no Traefik route (§5).
+      - "127.0.0.1:{{ composition_deployer_port }}:8080"
+      - "{{ host_tailscale_ipv4 }}:{{ composition_deployer_port }}:8080"
+    volumes:
+      # SQLite, run artifacts and the service's HOME. The only writable mount.
+      - "{{ composition_root }}/state:/var/lib/deployer"
+      # Reviewed main, cloned by the role: the catalog and the playbooks a run
+      # executes. Read-only, so a playbook cannot rewrite the next one.
+      - "{{ composition_deployer_checkout_path }}:/srv/infra:ro"
+      - "{{ composition_config }}/ssh/id_ed25519:/run/secrets/ssh/id_ed25519:ro"
+      # The path ansible.cfg names, at 0400 for the container's uid.
+      - "{{ composition_config }}/vaultpassword:{{ ansible_vault_password_file }}:ro"
+      - "{{ ansible_path }}/galaxy:{{ ansible_path }}/galaxy:ro"
+      - /etc/localtime:/etc/localtime:ro
+    tmpfs:
+      # Ansible's local tmp and its ssh control sockets. exec because a play
+      # using `connection: local` runs its module from here.
+      - /tmp:exec
+    networks:
+      - "{{ default_docker_network }}"
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

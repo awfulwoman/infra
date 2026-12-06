@@ -20,6 +20,46 @@
     group: "{{ 'wheel' if ansible_facts['os_family'] | default('Linux') == 'Darwin' else 'root' }}"
     mode: "0755"
 
+# ----------------------------
+# The deployer's public key
+# ----------------------------
+# It is not on the GitHub account: unlike a key there, it cannot authenticate to
+# GitHub at all, and it is a fleet-wide deploy credential. Read here, on the
+# controller, and handed to the host as a file the cron script installs.
+- name: Read the deployer's public key from 1Password
+  block:
+    - name: Look the deployer's public key up
+      ansible.builtin.set_fact:
+        automation_key_updater_deployer_key: >-
+          {{ lookup('onepassword_connect', automation_key_updater_deployer_item, 'public key') }}
+  rescue:
+    - name: Continue without the deployer key
+      ansible.builtin.debug:
+        msg: >-
+          Could not read {{ automation_key_updater_deployer_item }} › public
+          key from 1Password. Any deployer key already installed on this host
+          is left untouched; the GitHub keys below are still refreshed.
+
+- name: Ensure the deployer key directory exists
+  become: true
+  ansible.builtin.file:
+    path: "{{ automation_key_updater_deployer_key_path | dirname }}"
+    state: directory
+    owner: root
+    group: "{{ 'wheel' if ansible_facts['os_family'] | default('Linux') == 'Darwin' else 'root' }}"
+    mode: "0755"
+  when: automation_key_updater_deployer_key | default('') | length > 0
+
+- name: Install the deployer public key for the cron script
+  become: true
+  ansible.builtin.copy:
+    content: "{{ automation_key_updater_deployer_key }}\n"
+    dest: "{{ automation_key_updater_deployer_key_path }}"
+    owner: root
+    group: "{{ 'wheel' if ansible_facts['os_family'] | default('Linux') == 'Darwin' else 'root' }}"
+    mode: "0644"
+  when: automation_key_updater_deployer_key | default('') | length > 0
+
 - name: Ensure GitHub SSH keys are fetched immediately
   become: true
   ansible.builtin.command: "{{ automation_key_updater_script_path }}"

@@ -1,0 +1,23 @@
+TZ="Europe/Berlin"
+
+# Paths are the mounts declared in docker-compose.yaml.j2. The catalog defaults
+# to <checkout>/deployments.yaml but is named explicitly so a rename is visible.
+DEPLOYER_STATE_DIR="/var/lib/deployer"
+DEPLOYER_CHECKOUT="/srv/infra"
+DEPLOYER_CATALOG="/srv/infra/deployments.yaml"
+DEPLOYER_ANSIBLE_CONFIG="/srv/infra/ansible.cfg"
+DEPLOYER_ANSIBLE_KEY_FILE="/run/secrets/ssh/id_ed25519"
+DEPLOYER_ANSIBLE_TMP="/tmp/ansible"
+DEPLOYER_ANSIBLE_CONTROL_DIR="/tmp/ansible-cp"
+
+# How long a graceful shutdown waits for the active run. Below the compose
+# stop_grace_period, which is what Docker enforces.
+DEPLOYER_DRAIN_SECONDS="{{ composition_deployer_drain_seconds }}"
+
+# Two bearer tokens: read only watches (status, logs, events), deploy may start
+# and cancel. Both are secrets — Ansible output can contain values a playbook
+# failed to mark no_log. Generate them in 1Password with letters and digits
+# only: this is a Compose env file, so a `$`, `#` or quote in a value is read as
+# syntax rather than as part of the token.
+DEPLOYER_TOKEN_READ="{{ composition_deployer_token_read }}"
+DEPLOYER_TOKEN_DEPLOY="{{ composition_deployer_token_deploy }}"

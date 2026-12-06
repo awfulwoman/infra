@@ -11,3 +11,12 @@ automation_key_updater_cron_minute: "17"
 
 # Script installation path
 automation_key_updater_script_path: "/usr/local/bin/update-automation-keys"
+
+# The deployer's public key. Read on the controller and written to the host, so
+# no 1Password Connect token is needed on the host and the cron script keeps its
+# shape: the script installs a file, it does not fetch a secret.
+#
+# A host can be bootstrapped before that item exists, and that must not fail the
+# play — it just leaves any installed deployer key alone.
+automation_key_updater_deployer_item: "Global - Deployer"
+automation_key_updater_deployer_key_path: "/etc/automation-keys/deployer.pub"

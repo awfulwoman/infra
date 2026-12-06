@@ -1,0 +1,43 @@
+# code: language=ansible
+# The deployer runs pre-declared Ansible deployments by ID. Design:
+# meta/specs/ansible-deploy-api/01-design.md. The service itself is
+# awfulwoman/deployer.
+
+composition_name: deployer
+
+# No public DNS name (§5): loopback and the tailnet only, like opencode.
+composition_dns_subdomains: []
+
+# Pinned literally so Renovate can bump it. The image is built, tested and
+# pushed by deployer/.github/workflows/docker.yml on a v* tag.
+composition_deployer_image: ghcr.io/awfulwoman/deployer:v0.3.0
+
+# The image builds this user (Dockerfile ARG USER_UID). Everything the
+# container reads must be readable by it, and the state directory writable.
+composition_deployer_uid: "1000"
+composition_deployer_gid: "1000"
+
+composition_deployer_port: 8096
+
+# The deploy clone: reviewed main, cloned by this role and mounted read-only.
+# Deliberately not the working checkout — a run must execute the playbook
+# content that was pushed, and the run row records the SHA it started from.
+composition_deployer_checkout_path: "{{ composition_root }}/infra"
+composition_deployer_repo_url: "https://github.com/awfulwoman/infra.git"
+
+# One item holds everything the service needs. The private half is mounted for
+# Ansible; the public half is installed on hosts by automation-key-updater; the
+# vault password is a copy (the controller's file stays the trust anchor) and
+# the two bearer tokens are its own. See README.md for the fields.
+composition_deployer_secret_item: "Global - Deployer"
+composition_deployer_private_key: "{{ lookup('onepassword_connect', 'Global - Deployer', 'private key') }}"
+composition_deployer_public_key: "{{ lookup('onepassword_connect', 'Global - Deployer', 'public key') }}"
+composition_deployer_vault_password: "{{ lookup('onepassword_connect', 'Global - Deployer', 'vault password') }}"
+composition_deployer_token_read: "{{ lookup('onepassword_connect', 'Global - Deployer', 'read token') }}"
+composition_deployer_token_deploy: "{{ lookup('onepassword_connect', 'Global - Deployer', 'deploy token') }}"
+
+# On SIGTERM the service stops claiming and waits this long for the active run,
+# so redeploying the composition does not kill a deploy in flight. Docker kills
+# whatever is left after stop_grace_period, which must stay above it.
+composition_deployer_drain_seconds: 240
+composition_deployer_stop_grace_period: 260
