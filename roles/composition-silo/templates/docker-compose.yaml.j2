@@ -1,0 +1,73 @@
+# code: language=ansible
+name: "{{ composition_name }}"
+services:
+  silo:
+    container_name: silo
+    image: "{{ composition_silo_image }}"
+    restart: unless-stopped
+    # Silo finishes in-flight requests and shuts PostgreSQL down cleanly.
+    # Docker's default 10s would cut that short.
+    stop_grace_period: 2m
+    # Lets Silo tune BBR and the TCP send buffer for remote viewers. The image
+    # hands the capability to a short-lived helper and then drops it from the
+    # server process.
+    cap_add: [NET_ADMIN]
+    env_file: .environment_vars
+    environment:
+      # Container-side ports are fixed; the published ports in `ports:` are
+      # what the host exposes.
+      PORT: "8080"
+      JF_PORT: "8096"
+      ABS_PORT: "13378"
+      SILO_NET_DIRECT_UDP_PORT: "{{ composition_silo_direct_udp_port }}"
+      ENABLE_REDIS: "true"
+    ports:
+      - "{{ composition_silo_web_port }}:8080"
+      - "{{ composition_silo_jellyfin_port }}:8096"
+      - "{{ composition_silo_audiobookshelf_port }}:13378"
+      # The engine advertises the UDP port it binds, so host and container
+      # ports must be equal.
+      - "{{ composition_silo_direct_udp_port }}:{{ composition_silo_direct_udp_port }}/udp"
+    labels:
+      - "traefik.enable=true"
+
+      # Silo web app, native API and native apps.
+      - "traefik.http.routers.silo.rule=Host(`{{ composition_silo_web_host }}`)"
+      - "traefik.http.routers.silo.service=silo"
+      - "traefik.http.routers.silo.tls=true"
+      - "traefik.http.services.silo.loadbalancer.server.port=8080"
+
+      # The Jellyfin-compatible endpoint, including the Jellyfin web player
+      # once it is installed. This keeps existing jellyfin.<domain> client
+      # configurations working unchanged.
+      - "traefik.http.routers.silo-jellyfin.rule=Host(`{{ composition_silo_jellyfin_host }}`)"
+      - "traefik.http.routers.silo-jellyfin.service=silo-jellyfin"
+      - "traefik.http.routers.silo-jellyfin.tls=true"
+      - "traefik.http.services.silo-jellyfin.loadbalancer.server.port=8096"
+
+      # The Audiobookshelf-compatible endpoint. It serves listening apps, not
+      # the Audiobookshelf web UI; use the Silo web app for browsing.
+      - "traefik.http.routers.silo-audiobookshelf.rule=Host(`{{ composition_silo_audiobookshelf_host }}`)"
+      - "traefik.http.routers.silo-audiobookshelf.service=silo-audiobookshelf"
+      - "traefik.http.routers.silo-audiobookshelf.tls=true"
+      - "traefik.http.services.silo-audiobookshelf.loadbalancer.server.port=13378"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.silo.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.silo-jellyfin.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.silo-audiobookshelf.tls.certresolver=letsencrypt"
+{% endif %}
+    volumes:
+      # Database, PostgreSQL, Redis, plugins and artwork.
+      - "{{ composition_config }}:/config"
+      # Movies, series, audiobooks and ebooks. Read-only: Silo never alters
+      # media files.
+      - "{{ shared_media_path }}:/mnt/media:ro"
+      - "{{ composition_root }}/transcode:/tmp/silo-transcode"
+      - "{{ composition_root }}/download-artifacts:/tmp/silo-download-artifacts"
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - "{{ default_docker_network }}"
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

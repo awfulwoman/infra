@@ -89,6 +89,11 @@ zfs:
           # already holds a version of it.
           gitea:
             policy: high
+          # Silo replaced jellyfin and audiobookshelf. Its config holds the
+          # accounts and the watch history imported from Jellyfin; the media
+          # itself stays on slowpool/shared/media.
+          silo:
+            policy: high
           audiobookshelf:
             policy: high
           syncthing:
@@ -390,9 +395,6 @@ zfs_nfs_exports:
 #     the single-label traefik-{host} default in #271, since a *.<domain>
 #     wildcard cert can't cover a multi-level name.)
 #   - mcp-openzim: its declared default was never registered here.
-# jellyfin-vue has NO override: it's declared by the jellyfin composition but
-# was missing from the old hand-written list — the exact drift #262 exists
-# to fix, so it's allowed to appear now that derivation is authoritative.
 # -------------------------------------------------------------------
 compositions:
   - zfs-api
@@ -410,11 +412,13 @@ compositions:
   - finances
   - gitea
   - gitea-runners
-  - jellyfin
+  # Silo is the media server. composition-jellyfin and
+  # composition-audiobookshelf stay in the repository and their data stays on
+  # disk for rollback, but neither is deployed.
+  - silo
   - immich
   - llm-inference-calculator
   - phanpy
-  - audiobookshelf
   - downloads
   - syncthing
   - karakeep

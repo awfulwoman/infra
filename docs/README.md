@@ -7,6 +7,7 @@ Architecture guides and reference material for this infrastructure.
 | Document | Description |
 |----------|-------------|
 | [compositions.md](compositions.md) | Docker Compose application roles and deployment |
+| [silo-migration.md](silo-migration.md) | Cutover from Jellyfin and Audiobookshelf to Silo, with rollback |
 | [hosts.md](hosts.md) | Fleet reference — machine names, types, and roles |
 | [networking.md](networking.md) | Network overview — LAN, tailnet, address plan, and the three DNS resolution paths |
 | [router.md](router.md) | Home router (bertha) — NAT, DHCP, DNS, firewall, and IPv6 stance |

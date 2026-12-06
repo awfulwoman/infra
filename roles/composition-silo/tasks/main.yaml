@@ -1,0 +1,116 @@
+# code: language=ansible
+
+# ----------------------------
+# Core tasks
+# ----------------------------
+
+- name: Check for the generated Silo secret key
+  ansible.builtin.stat:
+    path: "{{ composition_root }}/.secret_key"
+  register: _silo_secret_key_file
+  when: composition_silo_secret_key | length == 0
+
+- name: Generate the Silo secret key
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.password', '/dev/null', length=64, chars=['ascii_letters', 'digits']) }}\n"
+    dest: "{{ composition_root }}/.secret_key"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when:
+    - composition_silo_secret_key | length == 0
+    - not _silo_secret_key_file.stat.exists
+  no_log: true
+
+- name: Read the generated Silo secret key
+  ansible.builtin.slurp:
+    src: "{{ composition_root }}/.secret_key"
+  register: _silo_secret_key_content
+  when: composition_silo_secret_key | length == 0
+  no_log: true
+
+- name: Set the effective Silo secret key
+  ansible.builtin.set_fact:
+    _silo_effective_secret_key: >-
+      {{ composition_silo_secret_key
+         if composition_silo_secret_key | length > 0
+         else (_silo_secret_key_content.content | default('') | b64decode | trim) }}
+  no_log: true
+
+- name: "Create compose file"
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: "Create .env file"
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+
+# ----------------------------
+# Specific tasks
+# ----------------------------
+
+# /config holds Silo's database, PostgreSQL, Redis and local artwork. The
+# transcode and download directories are separate so a backup of /config stays
+# small; Silo recreates temporary transcode output but keeps prepared
+# downloads until their storage budget evicts them.
+- name: Create directories
+  ansible.builtin.file:
+    path: "{{ composition_root }}/{{ dir_item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0774"
+  loop_control:
+    loop_var: dir_item
+  loop:
+    - config
+    - transcode
+    - download-artifacts
+
+# ----------------------------
+# Retire the servers this one replaces
+# ----------------------------
+
+# The old projects own ports 8096 and 13378 and the same Traefik Hosts, so
+# their containers have to go before Silo starts. `docker compose down` keeps
+# each project's bind-mounted config and the media, so a rollback only needs
+# the old composition added back to the host's list.
+- name: Find the predecessor compose projects
+  ansible.builtin.stat:
+    path: "/{{ compositions_dataset }}/{{ item }}/docker-compose.yaml"
+  loop: "{{ composition_silo_predecessors }}"
+  register: _silo_predecessor_projects
+  when: composition_silo_retire_predecessors | bool
+
+- name: Stop the predecessor containers, keeping their data
+  community.docker.docker_compose_v2:
+    project_src: "/{{ compositions_dataset }}/{{ item.item }}"
+    state: absent
+    remove_orphans: true
+  loop: "{{ _silo_predecessor_projects.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - composition_silo_retire_predecessors | bool
+    - item.stat.exists
+
+# ----------------------------
+# Start composition
+# ----------------------------
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    pull: missing
+    remove_orphans: true
+  notify: Restart Traefik

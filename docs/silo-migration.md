@@ -1,0 +1,157 @@
+# Migrating storage's media servers to Silo
+
+Silo (`composition-silo`) replaces `composition-jellyfin` and
+`composition-audiobookshelf` on `server-64gb-storage`. The old roles and their
+data stay in place so the change can be reversed.
+
+The two hostnames do not change: `jellyfin.<domain>` and
+`audiobookshelf.<domain>` keep their DNS records and move to Silo's compatible
+endpoints. `silo.<domain>` is added for the web app.
+
+> **Push this before the next nightly run.** Semaphore deploys GitHub `main`,
+> not the local checkout. A cutover applied by hand and left unpushed is
+> reverted that night. Either push/merge the change first, or pause storage's
+> schedule (`active: false`) and deploy the semaphore composition until it is.
+
+## What moves, and what does not
+
+| Data | Moves? | Notes |
+| ---- | ------ | ----- |
+| Watched state, resume points, last-watched | Yes | Jellyfin history import, matched by IMDb/TMDB/TVDB |
+| Watchlist, favourites | Yes | Part of the same import |
+| Play counts | No | [Silo #3091](https://github.com/Silo-Server/silo-server/issues/3091); several plays collapse to one |
+| Accounts and passwords | No | Jellyfin's PBKDF2 hashes cannot become Silo's bcrypt hashes. Create Silo accounts and issue resets |
+| Library permissions | No | By design; re-grant access in Silo |
+| Ratings and collections | No | Not part of the history import |
+| Audiobookshelf listening progress | No | Silo has no Audiobookshelf history import. The old data is retained for rollback |
+| Media files | — | Not copied; Silo reads the same `shared_media_path` |
+
+Silo builds its own catalog with TMDB/TVDB metadata. It does not inherit
+Jellyfin's metadata database, so check the unmatched list after the first scan
+and fix matches before re-running an import.
+
+## Before starting
+
+No secret has to be provisioned by hand: the role generates `SECRET_KEY` on
+first run and keeps it at `/fastpool/compositions/silo/.secret_key`, inside the
+same `high`-policy dataset as the database. If you would rather hold it in
+1Password, create `App - Silo` with
+`ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=silo` and
+set `composition_silo_secret_key` to the `onepassword_connect` lookup in the
+host vars.
+
+Optionally take a ZFS snapshot of the two old composition datasets. The cutover
+only removes containers, so their bind-mounted data survives either way.
+
+## Cut over
+
+The old containers own ports 8096 and 13378 and the same Traefik Hosts, so they
+must be removed before Silo starts. Do the whole sequence in one window; the
+nightly Semaphore run deploys whatever is in `compositions:` and can otherwise
+land between two steps.
+
+1. Deploy Silo. The role stops the old Jellyfin and Audiobookshelf containers
+   first; their config, databases and the media are kept for rollback:
+
+   ```bash
+   ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml \
+     --tags composition -e target_composition=silo
+   ```
+
+2. Open `http://192.168.1.116:8090` (the `silo.<domain>` record appears after
+   `infra-named` runs on bertha with the updated inventory). Complete
+   onboarding:
+
+   - Create the admin account, then an account for each person who needs their
+     own password. Add a profile for each separate viewing history; profiles
+     can share an account but keep their own watch state.
+   - Add movie/series libraries pointing at the same folders Jellyfin used
+     under `/data`, now under `/mnt/media` (for example `/mnt/media/movies`,
+     `/mnt/media/tv`).
+   - Add an **Audiobooks** library at `/mnt/media/audiobooks`.
+   - Under **Admin > Integrations > Compatibility**, turn on Jellyfin apps and
+     Audiobookshelf apps.
+
+3. Check the addresses:
+
+   - `https://silo.<domain>` — Silo web app.
+   - `https://jellyfin.<domain>` — Jellyfin-compatible endpoint. Install
+     **Jellyfin web player** under Admin > Integrations > Compatibility if a
+     browser should load the Jellyfin UI there. The build needs about 4.5 GB of
+     free memory and several minutes.
+   - `https://audiobookshelf.<domain>` — Audiobookshelf-compatible API for
+     listening apps, not a web UI.
+
+4. In Silo, set **Address Jellyfin apps should use** to
+   `https://jellyfin.<domain>` and the local network address to
+   `http://192.168.1.116:8090`.
+
+## Import history from the retained Jellyfin data
+
+Jellyfin does not have to be serving users for this; its database is still in
+`/fastpool/compositions/jellyfin/config`. Start a temporary copy on a spare
+port, import from it, then remove it.
+
+1. Start Jellyfin attached to the shared Docker network and published on
+   `18096`:
+
+   ```bash
+   docker run -d --rm --name jellyfin-import \
+     --network guineanet \
+     -p 18096:8096 \
+     -e TZ=Europe/Berlin \
+     -e PUID=1000 -e PGID=1000 \
+     -v /fastpool/compositions/jellyfin/config:/config \
+     -v /fastpool/compositions/jellyfin/cache:/cache \
+     -v /slowpool/shared/media:/data \
+     jellyfin/jellyfin:12.4
+   ```
+
+2. Open `http://192.168.1.116:18096`, sign in as the Jellyfin administrator,
+   and create an API key under **Dashboard > API Keys**.
+
+3. In Silo, open **Admin > Users > History Import**, add a Jellyfin server at
+   `http://jellyfin-import:8096` with that API key, discover the users, map each
+   to a Silo account **and profile**, and run the imports.
+
+   Each person can instead use **Settings > History Import** in Silo with their
+   own Jellyfin credentials against the same address.
+
+4. Check a few titles' watched state and resume point, and review the unmatched
+   count. Fix metadata matches and re-run if needed.
+
+5. Remove the temporary server; the data stays on disk:
+
+   ```bash
+   docker rm -f jellyfin-import
+   ```
+
+## Jellyseerr
+
+Jellyseerr connects to the old Jellyfin server. Re-point it at
+`https://jellyfin.<domain>` with a Silo API key. Silo's
+[Seerr notes](https://siloserver.org/docs/third-party-access#seerr) explain its
+limits: it can connect, but Silo does not report a Jellyfin administrator.
+
+## Rollback
+
+The old roles, compose files, config, databases and media are untouched.
+
+1. Stop Silo so it releases ports 8096/13378 and its Traefik routers:
+
+   ```bash
+   ssh server-64gb-storage 'cd /fastpool/compositions/silo && docker compose down'
+   ```
+
+2. In the host's `compositions:` list, replace `silo` with `jellyfin` and
+   `audiobookshelf`, then deploy:
+
+   ```bash
+   ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition
+   ```
+
+3. `jellyfin.<domain>` and `audiobookshelf.<domain>` resolve exactly as before,
+   because the DNS labels never changed.
+
+Silo's data stays at `/fastpool/compositions/silo`. Adding `silo` back to the
+list later starts it with the history it already imported.

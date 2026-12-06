@@ -1,5 +1,9 @@
 # Jellyfin
 
+> Retired on `server-64gb-storage` in favour of `composition-silo`. The role
+> and its data are kept so a rollback can start the old project; see
+> [docs/silo-migration.md](../../docs/silo-migration.md).
+
 [Jellyfin](https://jellyfin.org) is a free and open-source media server for streaming films, TV shows, music, and photos. It provides a web interface, mobile apps, and smart TV clients, and handles transcoding, metadata fetching, and user management.
 
 The role serves media from the shared media path (`{{ shared_media_path }}`). Set this path per host — typically an NFS or ZFS share.

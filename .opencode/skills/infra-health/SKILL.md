@@ -64,7 +64,8 @@ Most cnames map 1:1 (subdomain = composition_name). Non-obvious exceptions:
 |-----------------|-----------------|-------|
 | ha | homeassistant | HA alias |
 | esphome | homeassistant | ESPHome runs inside HA compose |
-| jellyfin-vue | jellyfin | Second frontend for same stack |
+| jellyfin | silo | Name retained from the retired Jellyfin composition |
+| audiobookshelf | silo | Name retained from the retired Audiobookshelf composition |
 | firefly-importer | finances | Same compose project as firefly |
 | traefik.* | reverseproxy | Traefik dashboard |
 | whoami.* | reverseproxy | Whoami test service |

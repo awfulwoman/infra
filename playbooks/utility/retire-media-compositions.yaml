@@ -1,0 +1,42 @@
+---
+# Manual equivalent of the predecessor retirement that composition-silo
+# performs on deploy. Use it to retire the old projects without deploying Silo,
+# or when composition_silo_retire_predecessors is false.
+#
+# `docker compose down` removes each project's containers and network, but
+# keeps its bind-mounted config and the media. Rollback therefore only needs
+# the old compositions to be added back to the host's `compositions:` list.
+# Idempotent; safe to rerun.
+#
+# Jellyfin owns 8096 and Audiobookshelf owns 13378 until they are removed.
+- name: Retire the media server compositions
+  hosts: server-64gb-storage
+  gather_facts: false
+  vars:
+    # composition-common's default; not set in this host's inventory.
+    compositions_dataset: fastpool/compositions
+    retired_compositions:
+      - jellyfin
+      - audiobookshelf
+  tasks:
+    - name: Check for the old compose projects
+      ansible.builtin.stat:
+        path: "/{{ compositions_dataset }}/{{ item }}/docker-compose.yaml"
+      loop: "{{ retired_compositions }}"
+      register: _retired_projects
+
+    - name: Stop and remove the old containers, keeping config and media
+      community.docker.docker_compose_v2:
+        project_src: "/{{ compositions_dataset }}/{{ item.item }}"
+        state: absent
+        remove_orphans: true
+      loop: "{{ _retired_projects.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists
+
+    - name: Report the retained data paths
+      ansible.builtin.debug:
+        msg: >-
+          Retained for rollback: /{{ compositions_dataset }}/jellyfin and
+          /{{ compositions_dataset }}/audiobookshelf. Media is untouched.

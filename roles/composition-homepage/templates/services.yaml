@@ -30,19 +30,12 @@
       container: mosquitto
 
 - Media:
-  - Jellyfin:
-      icon: sh-jellyfin.png
-      href: "https://jellyfin.{{ domainname_infra }}"
-      description: Video Streaming
+  - Silo:
+      icon: mdi-movie-open
+      href: "https://silo.{{ domainname_infra }}"
+      description: Movies, series and audiobooks
       server: storage-docker
-      container: jellyfin
-
-  - Audiobookshelf:
-      icon: sh-audiobookshelf.png
-      href: "https://audiobookshelf.{{ domainname_infra }}"
-      description: Audiobook Streaming
-      server: storage-docker
-      container: audiobookshelf
+      container: silo
 
   - Immich:
       icon: sh-immich.png

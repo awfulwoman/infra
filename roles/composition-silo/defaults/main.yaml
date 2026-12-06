@@ -1,0 +1,45 @@
+# Composition name (used by composition-common dependency)
+composition_name: silo
+
+# Silo takes over the media and audiobook names that composition-jellyfin and
+# composition-audiobookshelf served. The DNS records stay identical; only the
+# Traefik backend behind them moves, so existing app configurations keep
+# working. jellyfin.<domain> serves the Jellyfin-compatible API (and the
+# Jellyfin web player, once installed), audiobookshelf.<domain> the
+# Audiobookshelf-compatible API.
+composition_dns_subdomains:
+  - silo
+  - jellyfin
+  - audiobookshelf
+
+composition_silo_web_host: "{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
+composition_silo_jellyfin_host: "{{ composition_dns_subdomains[1] }}.{{ domainname_infra }}"
+composition_silo_audiobookshelf_host: "{{ composition_dns_subdomains[2] }}.{{ domainname_infra }}"
+
+# Silo is pre-1.0 and `latest` moves with every build. Pin an ordered build
+# tag and bump it deliberately, after reading the release notes.
+composition_silo_image: ghcr.io/silo-server/silo-server:build-3332
+
+# Host ports. 8096 and 13378 are the ports Jellyfin and Audiobookshelf
+# published before the migration, so clients configured against
+# <host>:<port> rather than the DNS name keep working. Override them only if
+# something else owns those ports.
+composition_silo_web_port: 8090
+composition_silo_jellyfin_port: 8096
+composition_silo_audiobookshelf_port: 13378
+composition_silo_direct_udp_port: 8094
+
+# SECRET_KEY source. Empty generates one on the host on first run and keeps it
+# at <composition_root>/.secret_key (mode 0600, inside the high-policy
+# dataset). Set this to a lookup to source it elsewhere, for example:
+#   composition_silo_secret_key: "{{ lookup('onepassword_connect', 'App - Silo', 'secret key') }}"
+composition_silo_secret_key: ""
+
+# Silo replaces these compositions and takes their host ports and Traefik
+# Hosts. Stop their containers before starting Silo; their bind-mounted data
+# is kept, so a rollback can start them again. Set false only if they are
+# deliberately run beside Silo on other ports.
+composition_silo_retire_predecessors: true
+composition_silo_predecessors:
+  - jellyfin
+  - audiobookshelf

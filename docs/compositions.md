@@ -25,7 +25,9 @@ A self-hosted media ecosystem for photo management, video streaming, and automat
 
 | Role                      | Description                                               |
 | ------------------------- | --------------------------------------------------------- |
-| `composition-jellyfin`    | Media server for movies, TV shows, and music              |
+| `composition-silo`        | Media server for films, series and audiobooks (replaces Jellyfin and Audiobookshelf) |
+| `composition-jellyfin`    | Retired on storage; role and data retained for rollback   |
+| `composition-audiobookshelf` | Retired on storage; role and data retained for rollback |
 | `composition-immich`      | High performance self-hosted photo and video management   |
 | `composition-downloads`   | The \*arr stack for media automation                      |
 | `composition-tubesync`    | Automated YouTube channel archival to local media library |

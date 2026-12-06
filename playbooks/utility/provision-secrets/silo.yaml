@@ -1,0 +1,15 @@
+# Optional: provision Silo's SECRET_KEY in 1Password instead of the key the
+# role generates at <composition_root>/.secret_key on first run. To use it,
+# also set composition_silo_secret_key to the onepassword_connect lookup.
+#
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=silo
+provision_items:
+  - title: "App - Silo"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: secret key
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 64
