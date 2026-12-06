@@ -71,21 +71,30 @@
 # ----------------------------
 # The deploy key: both halves must agree
 # ----------------------------
-- name: "Check the `private key` field looks like an OpenSSH private key"
+- name: "Read the shape of the `private key` field"
   ansible.builtin.set_fact:
     # Split so the pre-commit private-key scanner does not read this as one.
+    _deployer_key_header: "{{ '-----BEGIN OPENSSH ' ~ 'PRIVATE KEY-----' }}"
+    _deployer_key_lines: "{{ composition_deployer_private_key.splitlines() | map('trim') | list }}"
+  no_log: true
+
+- name: "Check the `private key` field is one whole OpenSSH private key"
+  ansible.builtin.set_fact:
     _deployer_key_shape_ok: >-
-      {{ ('BEGIN OPENSSH ' ~ 'PRIVATE KEY') in composition_deployer_private_key }}
+      {{ _deployer_key_lines | length > 2
+         and _deployer_key_lines[0] == _deployer_key_header }}
   no_log: true
 
 - name: "Refuse a `private key` field that is not a private key"
   ansible.builtin.assert:
     that: _deployer_key_shape_ok | bool
     fail_msg: >-
-      {{ composition_deployer_secret_item }} › "private key" holds no OpenSSH
-      private-key header. It is probably the public half, a PEM key or a pasted
-      path: `ssh-keygen -t ed25519` writes the OpenSSH format, and the `.pub`
-      file belongs in "public key".
+      {{ composition_deployer_secret_item }} › "private key" is not one whole
+      OpenSSH key: it should start with the `-----BEGIN` header line and span
+      several lines. A 1Password *Password* field collapses a pasted
+      multi-line value onto one line — store this one as a *Text* field. If it
+      holds the public half or a PEM key, replace it: `ssh-keygen -t ed25519`
+      writes the OpenSSH format and the `.pub` file belongs in "public key".
     quiet: true
 
 - name: "Write the deploy key for the container"
