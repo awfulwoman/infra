@@ -7,8 +7,8 @@
 >
 > **Status:** Plan only. Nothing here has been implemented.
 >
-> **Tracking:** `awfulwoman/infra#275` — "Tailscale ACL: replace default
-> allow-all with scoped grants".
+> **Tracking:** `awfulwoman/meta#40` — "Tailscale ACL: replace default allow-all
+> with scoped grants" (moved from `awfulwoman/infra#275` on 2026-12-06).
 
 **Goal:** If `vps-hetzner-public01` is compromised — root on the host, every
 container, every secret it holds — the attacker cannot initiate a connection to
@@ -17,7 +17,8 @@ node or a subnet route, and holds no credential that grants access elsewhere.
 The rest of the tailnet keeps working: Ansible, Gatus, DNS, log shipping that
 remains, user access, and the nightly Semaphore runs.
 
-**Source:** `infra#275`; inventory taken from this repository on 2026-12-06.
+**Source:** `awfulwoman/meta#40`; inventory taken from this repository on
+2026-12-06.
 The live policy was last recorded in the issue as a single catch-all:
 
 ```json
@@ -29,15 +30,15 @@ Semaphore, Docker, `iptables`/`nftables`.
 
 ---
 
-## Why #275 is on the critical path
+## Why meta#40 is on the critical path
 
 Tailscale grants are additive: a packet is allowed if *any* grant allows it.
 There is no deny rule. You cannot add "public01 may not reach X" beside the
 catch-all. To exclude one node, the catch-all has to go, and everything that
-currently relies on it has to be enumerated. That is #275.
+currently relies on it has to be enumerated. That is meta#40.
 
 The same change gives the estate its first real internal boundary. The
-acceptance criteria in #275 (inventory first, `tag:infra` for infra-only
+acceptance criteria in meta#40 (inventory first, `tag:infra` for infra-only
 services, fetch-and-diff before every push) are the prerequisites for this
 plan, not a separate project.
 
@@ -416,7 +417,7 @@ internal wildcard is no longer on the edge.
   replies and edge self-traffic.
 - [ ] **5.4 Documentation.** Add a "public01 is an edge host" section to
   `docs/networking.md`: the tag, the guarantee, the test commands, and what to
-  do on compromise. Comment on #275 with the before/after policy and the
+  do on compromise. Comment on meta#40 with the before/after policy and the
   verification output.
 
 ## Compromise runbook (write this down before it is needed)
