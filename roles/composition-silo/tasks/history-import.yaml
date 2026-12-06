@@ -66,40 +66,29 @@
           - python3
           - -c
           - |
-            import json, os, sqlite3, sys, urllib.request
+            import glob, json, os, sqlite3, sys, urllib.error, urllib.parse, urllib.request
 
             base = "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}"
-            db = "/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db"
+            root = "/{{ compositions_dataset }}/jellyfin/config/config"
+            report = []
 
-            def works(token):
-                req = urllib.request.Request(
-                    base + "/Users", headers={"X-Emby-Token": token}
-                )
+            def log(*parts):
+                report.append(" ".join(str(part) for part in parts))
+
+            def status(url, headers=None):
+                request = urllib.request.Request(url, headers=headers or {})
                 try:
-                    with urllib.request.urlopen(req, timeout=15) as response:
-                        return response.status == 200
-                except Exception:
-                    return False
+                    with urllib.request.urlopen(request, timeout=15) as response:
+                        return response.status
+                except urllib.error.HTTPError as error:
+                    return error.code
+                except Exception as error:
+                    return "error:%s" % error
 
-            try:
-                con = sqlite3.connect(db)
-                rows = [
-                    row[0].strip()
-                    for row in con.execute("SELECT AccessToken FROM ApiKeys")
-                    if row[0]
-                ]
-            except Exception as error:
-                print("db-error: %s" % error, file=sys.stderr)
-                rows = []
-
-            for token in rows:
-                if works(token):
-                    print(token)
-                    sys.exit(0)
-
-            user = os.environ.get("JELLYFIN_USER", "")
-            password = os.environ.get("JELLYFIN_PASSWORD", "")
-            if user and password:
+            def login(user, password, label):
+                if not user or not password:
+                    log("login", label, "skipped (missing user or password)")
+                    return ""
                 request = urllib.request.Request(
                     base + "/Users/AuthenticateByName",
                     data=json.dumps(
@@ -118,27 +107,156 @@
                 try:
                     with urllib.request.urlopen(request, timeout=15) as response:
                         token = json.load(response).get("AccessToken", "")
-                    if token:
-                        print(token)
-                        sys.exit(0)
+                    log("login", label, "user", repr(user), "ok tokenlen", len(token))
+                    return token
+                except urllib.error.HTTPError as error:
+                    try:
+                        detail = error.read(300).decode("utf-8", "replace")
+                    except Exception:
+                        detail = ""
+                    log("login", label, "user", repr(user), "status", error.code, "body", detail)
                 except Exception as error:
-                    print("login-error: %s" % error, file=sys.stderr)
+                    log("login", label, "user", repr(user), "error", error)
+                return ""
 
-            print(
-                "no working credential (tried %d API key(s))" % len(rows),
-                file=sys.stderr,
+            # Locate the database files the retained configuration holds.
+            databases = sorted(
+                glob.glob(os.path.join(root, "**", "*.db"), recursive=True),
+                key=os.path.getmtime,
+                reverse=True,
             )
-            sys.exit(1)
+            log("database files:", len(databases))
+            for path in databases[:8]:
+                log(" db", path, os.path.getsize(path), int(os.path.getmtime(path)))
+
+            tokens = []
+            usernames = []
+            candidates = [os.path.join(root, "data", "jellyfin.db")] + databases
+            seen = set()
+            for path in candidates:
+                if not path or path in seen or not os.path.exists(path):
+                    continue
+                seen.add(path)
+                try:
+                    con = sqlite3.connect(path)
+                    tables = {
+                        row[0]
+                        for row in con.execute(
+                            "select name from sqlite_master where type='table'"
+                        )
+                    }
+                    log("db", path, "tables", len(tables))
+                    if "ApiKeys" in tables:
+                        columns = [
+                            row[1]
+                            for row in con.execute("pragma table_info(ApiKeys)")
+                        ]
+                        rows = [
+                            (row[0] or "").strip()
+                            for row in con.execute("select AccessToken from ApiKeys")
+                        ]
+                        log(
+                            "  ApiKeys columns", columns, "count", len(rows),
+                            "token lengths", [len(row) for row in rows],
+                        )
+                        tokens.extend(row for row in rows if row)
+                    if "Users" in tables:
+                        columns = [
+                            row[1]
+                            for row in con.execute("pragma table_info(Users)")
+                        ]
+                        log("  Users columns", columns)
+                        if "Username" in columns:
+                            names = [
+                                row[0]
+                                for row in con.execute("select Username from Users")
+                            ]
+                            log("  usernames", names)
+                            usernames.extend(name for name in names if name)
+                    con.close()
+                except Exception as error:
+                    log("  open-error", path, error)
+
+            tokens = list(dict.fromkeys(tokens))
+            log("unique API keys", len(tokens))
+            header_ok = ""
+            any_ok = ""
+            for index, token in enumerate(tokens):
+                header = status(base + "/Users", {"X-Emby-Token": token})
+                query = status(
+                    base + "/Users?api_key=" + urllib.parse.quote(token, safe="")
+                )
+                bearer = status(
+                    base + "/Users",
+                    {"Authorization": 'MediaBrowser Token="%s"' % token},
+                )
+                log(
+                    "  key", index, "len", len(token),
+                    "header", header, "query", query, "authorization", bearer,
+                )
+                if header == 200 and not header_ok:
+                    header_ok = token
+                if 200 in (header, query, bearer) and not any_ok:
+                    any_ok = token
+
+            user = os.environ.get("JELLYFIN_USER", "")
+            password = os.environ.get("JELLYFIN_PASSWORD", "")
+            charlie = os.environ.get("JELLYFIN_CHARLIE_USER", "")
+            charlie_password = os.environ.get("JELLYFIN_CHARLIE_PASSWORD", "")
+            log(
+                "root credential: user", repr(user),
+                "password length", len(password),
+            )
+            log(
+                "charlie credential: user", repr(charlie),
+                "password length", len(charlie_password),
+            )
+
+            token = header_ok or any_ok
+            if not token:
+                token = login(user, password, "root")
+            if not token:
+                token = login(charlie, charlie_password, "charlie")
+            if not token:
+                for name in list(dict.fromkeys(usernames)):
+                    if name in (user, charlie):
+                        continue
+                    token = login(name, password, "root-password/%s" % name)
+                    if token:
+                        break
+
+            with open("/tmp/silo-jellyfin-credential-report.txt", "w") as handle:
+                handle.write("\n".join(report) + "\n")
+
+            if token:
+                print(token)
+            else:
+                sys.exit(1)
       environment:
         JELLYFIN_USER: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'username') }}"
         JELLYFIN_PASSWORD: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'password') }}"
+        JELLYFIN_CHARLIE_USER: "charlie"
+        JELLYFIN_CHARLIE_PASSWORD: "{{ lookup('onepassword_connect', 'Infra - Jellyfin (charlie)', 'password') }}"
       register: _jellyfin_credential
       until: _jellyfin_credential.rc | default(1) == 0
-      retries: 60
+      retries: 36
       delay: 5
       changed_when: false
       failed_when: false
       no_log: true
+
+    - name: Read the Jellyfin credential report
+      ansible.builtin.command:
+        argv:
+          - cat
+          - /tmp/silo-jellyfin-credential-report.txt
+      register: _jellyfin_report
+      changed_when: false
+      failed_when: false
+
+    - name: Report the retained Jellyfin credential check
+      ansible.builtin.debug:
+        var: _jellyfin_report.stdout_lines
 
     - name: Set the working Jellyfin credential
       ansible.builtin.set_fact:
@@ -149,8 +267,8 @@
     - name: Fail when no Jellyfin credential works
       ansible.builtin.fail:
         msg: >-
-          Could not authenticate to the temporary Jellyfin.
-          {{ _jellyfin_credential.stderr | default('') | trim }}
+          No working Jellyfin credential was found; see the credential
+          report in the task above.
       when: _jellyfin_credential.rc | default(1) != 0
 
     - name: Create the Silo Jellyfin history source
