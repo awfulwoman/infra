@@ -43,6 +43,10 @@ GATEWAY_SEMAPHORE__BASE_URL={{ composition_gateway_semaphore_base_url }}
 GATEWAY_SEMAPHORE__TOKEN={{ composition_gateway_semaphore_token }}
 {% endif %}
 
+GATEWAY_DEPLOYER__BASE_URL={{ composition_gateway_deployer_base_url }}
+GATEWAY_DEPLOYER__READ_TOKEN={{ composition_gateway_deployer_read_token }}
+GATEWAY_DEPLOYER__DEPLOY_TOKEN={{ composition_gateway_deployer_deploy_token }}
+
 GATEWAY_SERVER__HOST=0.0.0.0
 GATEWAY_SERVER__PORT=4000
 {% set _auth_pairs = [] %}

@@ -87,12 +87,21 @@ composition_gateway_reminders_server_base_url: "http://{{ composition_gateway_ma
 composition_gateway_reminders_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Reminders Server', 'gateway token') }}"
 
 # Ansible Semaphore UI on camina — the tools inspect projects, task templates,
-# task runs and their logs, and start or stop runs. The token is a Semaphore API
-# token minted under Admin → API Tokens (Bearer), not the admin password and not
-# the `fleet_key` SSH key the semaphore role itself stores. Left empty until it
-# is vaulted; the tools then report "not configured" instead of failing startup.
+# task runs and their logs. Read-only since the deployer took over running:
+# a Semaphore task takes a template id plus arbitrary arguments, which is the
+# capability the deployer's ID-only catalog removes. The token is a Semaphore
+# API token minted under Admin → API Tokens (Bearer), not the admin password
+# and not the `fleet_key` SSH key the semaphore role itself stores.
 composition_gateway_semaphore_base_url: "https://semaphore.{{ domainname_infra }}"
 composition_gateway_semaphore_token: "{{ lookup('onepassword_connect', 'App - Semaphore', 'gateway api token') }}"
+
+# The deployer on camina — the gateway is the trusted actor, so it holds both
+# bearer tokens and an agent only ever calls the tools. The read token watches
+# (status, logs, events); the deploy token starts and cancels. Same item the
+# composition-deployer role reads, so rotation is one edit.
+composition_gateway_deployer_base_url: "http://{{ host_tailscale_ipv4 }}:8096"
+composition_gateway_deployer_read_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'read token') }}"
+composition_gateway_deployer_deploy_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'deploy token') }}"
 
 # Bearer tokens the server enforces on /mcp, one per calling client. Rendered into
 # GATEWAY_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names the caller
