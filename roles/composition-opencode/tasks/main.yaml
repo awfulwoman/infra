@@ -22,21 +22,6 @@
       and an absolute, distinct target. The agent's tools run in the container,
       so any project it may touch has to be mounted by the composition.
 
-- name: Check the agents repo exists
-  ansible.builtin.stat:
-    path: "{{ composition_opencode_agents_dir }}"
-  register: _composition_opencode_agents_stat
-
-- name: Assert the agents repo can be mounted at its host path
-  ansible.builtin.assert:
-    that:
-      - _composition_opencode_agents_stat.stat.isdir | default(false)
-    fail_msg: >-
-      {{ composition_opencode_agents_dir }} is missing. install.py links the
-      agents skills and rules into the shared config directory by absolute
-      path, and the container only resolves those links when the repo is
-      reachable at the same path.
-
 # ----------------------------
 # State and secrets
 # ----------------------------

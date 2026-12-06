@@ -52,11 +52,6 @@ services:
       # The same directory at its real path: the shared config names some
       # plugins by absolute path, so the container must resolve it.
       - "{{ composition_opencode_config_dir }}:{{ composition_opencode_config_dir }}:ro"
-      # The agents repo at its real path: install.py links the skills under
-      # skills/ and the user rules into that config directory by absolute path,
-      # so those links only resolve in here when the repo is reachable at the
-      # same path. Read-only; the project mount already exposes it writable.
-      - "{{ composition_opencode_agents_dir }}:{{ composition_opencode_agents_dir }}:ro"
 {% for mount in composition_opencode_mounts %}
       # Project mount: {{ mount.source }}
       - "{{ mount.source }}:{{ mount.target }}"

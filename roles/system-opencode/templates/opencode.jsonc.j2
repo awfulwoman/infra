@@ -6,7 +6,7 @@
   "model": {{ system_opencode_model | to_json }},
 {% endif %}
 {% if system_opencode_rules_dir %}
-  // Loaded after the discovered AGENTS.md files. The rules directory is linked
+  // Loaded after the discovered AGENTS.md files. The rules directory is filled
   // by the agents repo's install.py; this entry is what makes opencode read it.
   "instructions": {{ [system_opencode_rules_dir ~ '/*.md'] | to_json }},
 {% endif %}
