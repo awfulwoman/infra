@@ -10,7 +10,7 @@ composition_dns_subdomains: []
 
 # Pinned literally so Renovate can bump it. The image is built, tested and
 # pushed by deployer/.github/workflows/docker.yml on a v* tag.
-composition_deployer_image: ghcr.io/awfulwoman/deployer:v0.3.0
+composition_deployer_image: ghcr.io/awfulwoman/deployer:v0.3.1
 
 # The image builds this user (Dockerfile ARG USER_UID). Everything the
 # container reads must be readable by it, and the state directory writable.
