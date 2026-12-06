@@ -58,6 +58,12 @@ Jellyfin does not have to stay running.
 Audiobooks sit at `/mnt/media/audiobooks`; Silo uses the same read-only mount
 for every media type.
 
+The role clears a stale `/config/.postgres.lock` before starting Silo. A
+recreated container can leave the lock owned by the previous UID; PostgreSQL
+then refuses to start even though the web server is up and the image
+healthcheck says healthy. If Silo is running with PostgreSQL down, the role
+stops it, clears the lock and starts it again.
+
 ## Secrets
 
 `SECRET_KEY` encrypts the credentials Silo stores in its database and signs

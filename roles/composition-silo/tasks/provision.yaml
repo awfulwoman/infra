@@ -6,10 +6,6 @@
 # and the Jellyfin Web build. Server settings (public URL, compatibility
 # endpoints) come from the environment file, which Silo reads at startup.
 
-- name: Diagnose Silo when requested
-  ansible.builtin.include_tasks: diagnose.yaml
-  when: composition_silo_diagnose | default(false) | bool
-
 - name: Set the Silo API base
   ansible.builtin.set_fact:
     _silo_api_base: "http://127.0.0.1:{{ composition_silo_web_port }}"
