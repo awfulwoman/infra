@@ -20,6 +20,26 @@
         stop_timeout: 30
       failed_when: false
 
+    - name: Read an existing Jellyfin API key
+      community.general.sqlite:
+        path: "/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db"
+        query: "SELECT AccessToken FROM ApiKeys LIMIT 1;"
+      register: _jellyfin_keys
+      no_log: true
+
+    - name: Set the Jellyfin API key
+      ansible.builtin.set_fact:
+        _jellyfin_token: "{{ _jellyfin_keys.results[0][0] }}"
+      when: _jellyfin_keys.results | length > 0
+      no_log: true
+
+    - name: Fail when no Jellyfin API key is available
+      ansible.builtin.fail:
+        msg: >-
+          No API key exists in the retained Jellyfin database at
+          /{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db.
+      when: _jellyfin_token is not defined
+
     - name: Start a temporary Jellyfin from the retained configuration
       community.docker.docker_container:
         name: jellyfin-import
@@ -58,36 +78,6 @@
           {{ composition_silo_history_import_jellyfin_port }}. Check
           `docker logs jellyfin-import`.
       when: _jellyfin_ready.status | default(0) != 200
-
-    - name: Read the Jellyfin root credentials
-      ansible.builtin.set_fact:
-        _jellyfin_root_username: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'username') }}"
-        _jellyfin_root_password: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'password') }}"
-      no_log: true
-
-    - name: Log in to the temporary Jellyfin
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/Users/AuthenticateByName"
-        method: POST
-        headers:
-          X-Emby-Authorization: 'MediaBrowser Client="Ansible", Device="Silo Import", DeviceId="silo-import", Version="1.0"'
-        body_format: json
-        body:
-          Username: "{{ _jellyfin_root_username }}"
-          Pw: "{{ _jellyfin_root_password }}"
-        status_code: 200
-      register: _jellyfin_login
-      no_log: true
-
-    - name: Set the Jellyfin access token
-      ansible.builtin.set_fact:
-        _jellyfin_token: "{{ _jellyfin_login.json.AccessToken }}"
-      no_log: true
-
-    - name: Fail when Jellyfin returned no access token
-      ansible.builtin.fail:
-        msg: "The Jellyfin login did not return an access token."
-      when: _jellyfin_token is not defined
 
     - name: Create the Silo Jellyfin history source
       ansible.builtin.uri:

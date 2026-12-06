@@ -148,11 +148,11 @@ API endpoints exist; the role does not hold those secrets.
 
 Set `composition_silo_history_import: true` to run a one-time Jellyfin import
 for `composition_silo_history_import_user` (`charlie` by default). The role
-starts the retained Jellyfin configuration in a temporary container, signs in
-with the root credential from `Infra - Jellyfin (root)` in 1Password, creates
-the Silo source and mapping, runs the import and reports the counts. It then
-removes the temporary container and source; the imported history stays. Set the
-flag back to `false` after the run.
+reads an existing Jellyfin API key from the retained database, starts that
+configuration in a temporary container, creates the Silo source and mapping,
+runs the import and reports the counts. It then removes the temporary container
+and source; the imported history stays. Set the flag back to `false` after the
+run.
 
 The retained Jellyfin config is at
 `/fastpool/compositions/jellyfin/config/config` (the old role nested it under
