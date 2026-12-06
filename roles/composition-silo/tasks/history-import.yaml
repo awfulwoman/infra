@@ -133,6 +133,9 @@
         JELLYFIN_USER: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'username') }}"
         JELLYFIN_PASSWORD: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'password') }}"
       register: _jellyfin_credential
+      until: _jellyfin_credential.rc | default(1) == 0
+      retries: 60
+      delay: 5
       changed_when: false
       failed_when: false
       no_log: true
