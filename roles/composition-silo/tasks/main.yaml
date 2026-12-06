@@ -4,6 +4,33 @@
 # Core tasks
 # ----------------------------
 
+- name: Check for a DRI render device
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /dev/dri/renderD128
+    - /dev/dri/renderD129
+  register: _silo_render_devices
+
+- name: Set the render device and hardware acceleration flag
+  ansible.builtin.set_fact:
+    composition_silo_render_device: >-
+      {{ (_silo_render_devices.results | selectattr('stat.exists')
+         | map(attribute='item') | list | first) | default('') }}
+    composition_silo_render_gid: >-
+      {{ (_silo_render_devices.results | selectattr('stat.exists')
+         | map(attribute='stat.gid') | list | first) | default('') }}
+    composition_silo_hw_accel_enabled: >-
+      {{ (composition_silo_hw_accel | default('auto')) != 'none'
+         and (_silo_render_devices.results | selectattr('stat.exists') | list | length > 0) }}
+
+- name: Report the CPU and hardware acceleration detection
+  ansible.builtin.debug:
+    msg: >-
+      CPU: {{ ansible_facts['processor'] | default('unknown') }}.
+      DRI render device: {{ composition_silo_render_device | default('none', true) }}.
+      Hardware transcoding: {{ 'enabled' if composition_silo_hw_accel_enabled | bool else 'software only' }}.
+
 - name: Check for the generated Silo secret key
   ansible.builtin.stat:
     path: "{{ composition_root }}/.secret_key"
@@ -44,6 +71,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0644"
+  register: _silo_compose_template
 
 - name: "Create .env file"
   ansible.builtin.template:
@@ -52,6 +80,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
+  register: _silo_env_template
   no_log: true
 
 # ----------------------------
@@ -127,13 +156,16 @@
   when: _silo_container.exists and _silo_container.container.State.Running
   failed_when: false
 
-- name: Remove Silo's stopped or PostgreSQL-broken container
+- name: Remove Silo's stopped, reconfigured or PostgreSQL-broken container
   community.docker.docker_container:
     name: silo
     state: absent
+    stop_timeout: 120
   when: >-
     _silo_container.exists
     and (not _silo_container.container.State.Running
+         or _silo_compose_template.changed
+         or _silo_env_template.changed
          or (_silo_pre_ready.status | default(0) != 200
              and not (_silo_pre_ready.json.postgres | default(true))))
 
@@ -144,6 +176,8 @@
   when: >-
     not _silo_container.exists
     or not _silo_container.container.State.Running
+    or _silo_compose_template.changed
+    or _silo_env_template.changed
     or (_silo_pre_ready.status | default(0) != 200
         and not (_silo_pre_ready.json.postgres | default(true)))
 

@@ -75,6 +75,12 @@ composition_silo_libraries:
 # Start the Jellyfin Web build in the background when it is missing or failed.
 composition_silo_install_jellyfin_web: true
 
+# Hardware transcoding. `auto` uses Quick Sync/VA-API when a /dev/dri render
+# node is present; `qsv` forces Intel Quick Sync, `vaapi` Intel/AMD VA-API, and
+# `none` keeps software transcoding only. The role passes /dev/dri and its
+# render group into the container when a device is found.
+composition_silo_hw_accel: auto
+
 # Household accounts created after the libraries. The password is read from
 # 1Password at deploy time and is never written to the host. Add entries for
 # more people; an existing username is left alone, including its password.

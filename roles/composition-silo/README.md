@@ -64,6 +64,19 @@ then refuses to start even though the web server is up and the image
 healthcheck says healthy. If Silo is running with PostgreSQL down, the role
 stops it, clears the lock and starts it again.
 
+## Hardware transcoding
+
+On each run the role checks `/dev/dri/renderD128` and `renderD129`. If a render
+node exists, it passes `/dev/dri` and that node's group into the container and
+sets `SILO_HW_ACCEL` to `auto` with `SILO_HW_DEVICE` pointing at the node. The
+job log prints the detected CPU, render device and whether hardware
+transcoding is enabled.
+
+Set `composition_silo_hw_accel` to `qsv` for Intel Quick Sync, `vaapi` for
+Intel/AMD VA-API, or `none` to force software transcoding. Without a render
+node the role stays software-only; the iGPU must be enabled in the host's
+firmware and its driver loaded for `/dev/dri` to appear.
+
 ## Secrets
 
 `SECRET_KEY` encrypts the credentials Silo stores in its database and signs

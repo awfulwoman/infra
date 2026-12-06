@@ -12,6 +12,14 @@ services:
     # hands the capability to a short-lived helper and then drops it from the
     # server process.
     cap_add: [NET_ADMIN]
+{% if composition_silo_hw_accel_enabled | default(false) | bool %}
+    # Intel Quick Sync / VA-API. The render device's group is passed as well,
+    # so the account running Silo can open it.
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "{{ composition_silo_render_gid }}"
+{% endif %}
     env_file: .environment_vars
     environment:
       # Container-side ports are fixed; the published ports in `ports:` are
