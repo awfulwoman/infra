@@ -26,6 +26,7 @@
       zfs list -r -o name,used,avail,refer,mountpoint -H \
         "{{ compositions_dataset }}" 2>&1 || true
       echo "== data directory"
+      stat -c '%a %U:%G %n' "/{{ compositions_dataset }}/silo/config" 2>&1 || true
       du -sh "/{{ compositions_dataset }}/silo/config/postgres/data" 2>&1 || true
       du -sh "/{{ compositions_dataset }}/silo/config" 2>&1 || true
       echo "== container"
