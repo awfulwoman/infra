@@ -312,6 +312,38 @@
          if _silo_users_after is defined and _silo_users_after.json is defined else [] }}.
   when: _silo_bearer is defined
 
+- name: Read Silo's hardware acceleration inventory
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/system/hw-accel"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+    timeout: 60
+  register: _silo_hw
+  when:
+    - _silo_bearer is defined
+    - composition_silo_hw_test | default(false) | bool
+  failed_when: false
+  no_log: true
+
+- name: Set the hardware acceleration inventory
+  ansible.builtin.set_fact:
+    _silo_hw_json: "{{ _silo_hw.json | default({}) }}"
+  when: _silo_hw is defined
+
+- name: Report Silo's hardware acceleration inventory
+  ansible.builtin.debug:
+    msg:
+      status: "{{ _silo_hw.status | default('no response') }}"
+      resolved: "{{ _silo_hw_json.resolved | default('unknown') }}"
+      intel_detected: "{{ _silo_hw_json.intel_detected | default(false) }}"
+      render_devices: "{{ _silo_hw_json.render_devices | default([]) }}"
+      render_device_details: "{{ _silo_hw_json.render_device_details | default([]) }}"
+      backends: "{{ _silo_hw_json.detected_backends | default([]) | map(attribute='backend') | list }}"
+      verified_backends: "{{ _silo_hw_json.detected_backends | default([]) | selectattr('verified') | map(attribute='backend') | list }}"
+      transformations: "{{ _silo_hw_json.transformations | default([]) | map(attribute='name') | list }}"
+  when: _silo_hw is defined
+
 - name: Read the Jellyfin compatibility state
   ansible.builtin.uri:
     url: "{{ _silo_api_base }}/api/v2/admin/jellyfin-compat/status"

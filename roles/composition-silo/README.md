@@ -77,6 +77,10 @@ Intel/AMD VA-API, or `none` to force software transcoding. Without a render
 node the role stays software-only; the iGPU must be enabled in the host's
 firmware and its driver loaded for `/dev/dri` to appear.
 
+Set `composition_silo_hw_test: true` to have the job log print Silo's hardware
+inventory: the resolved backend, the verified backends and the transformation
+names it validated.
+
 ## Secrets
 
 `SECRET_KEY` encrypts the credentials Silo stores in its database and signs
