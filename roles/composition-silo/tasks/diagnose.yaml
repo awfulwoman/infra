@@ -39,10 +39,16 @@
       journalctl -k --since "-7 days" --no-pager 2>&1 |
         grep -iE 'out of memory|oom-kill|killed process|invoked oom|i/o error|zfs.*error|nvme.*error|ata.*error' |
         tail -n 30 || true
-      echo "== postgres lifecycle lines"
-      docker logs --tail 500 silo 2>&1 |
+      echo "== postgres lifecycle lines, start of window"
+      docker logs --since 2h silo 2>&1 |
         grep -iE 'postgres:|FATAL|PANIC|not properly shut down|automatic recovery|No space|out of memory|terminating' |
-        tail -n 40 || true
+        head -n 40 || true
+      echo "== postgres lifecycle lines, end of window"
+      docker logs --since 2h silo 2>&1 |
+        grep -iE 'postgres:|FATAL|PANIC|not properly shut down|automatic recovery|No space|out of memory|terminating' |
+        tail -n 30 || true
+      echo "== log volume"
+      docker logs --since 2h silo 2>&1 | wc -l || true
       echo "== s6 supervision"
       docker exec silo /command/s6-svstat /run/service/svc-postgres 2>&1 || \
         docker exec silo s6-svstat /run/service/svc-postgres 2>&1 || true
