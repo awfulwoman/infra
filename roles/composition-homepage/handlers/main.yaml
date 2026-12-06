@@ -1,0 +1,8 @@
+# code: language=ansible
+
+# Homepage reads /app/config at startup; a rendered template that changes does
+# not reach the running container until it restarts.
+- name: Restart Homepage
+  community.docker.docker_container:
+    name: homepage
+    state: restarted

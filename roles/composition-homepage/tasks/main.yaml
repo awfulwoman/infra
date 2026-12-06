@@ -75,6 +75,7 @@
     - widgets
     - docker
     - kubernetes
+  notify: Restart Homepage
 
 - name: "Copy over CSS"
   become: true
@@ -84,6 +85,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0774"
+  notify: Restart Homepage
 
 - name: "Copy over JS"
   become: true
@@ -93,6 +95,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0774"
+  notify: Restart Homepage
 
 # ----------------------------
 # Start composition
