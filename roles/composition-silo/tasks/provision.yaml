@@ -329,7 +329,7 @@
 - name: Set the hardware acceleration inventory
   ansible.builtin.set_fact:
     _silo_hw_json: "{{ _silo_hw.json | default({}) }}"
-  when: _silo_hw is defined
+  when: _silo_hw is defined and _silo_hw.json is defined
 
 - name: Report Silo's hardware acceleration inventory
   ansible.builtin.debug:
@@ -342,7 +342,7 @@
       backends: "{{ _silo_hw_json.detected_backends | default([]) | map(attribute='backend') | list }}"
       verified_backends: "{{ _silo_hw_json.detected_backends | default([]) | selectattr('verified') | map(attribute='backend') | list }}"
       transformations: "{{ _silo_hw_json.transformations | default([]) | map(attribute='name') | list }}"
-  when: _silo_hw is defined
+  when: _silo_hw is defined and _silo_hw.json is defined
 
 - name: Run a Quick Sync encode as the Silo user
   ansible.builtin.command:
@@ -413,7 +413,7 @@
       root_msg: "{{ _silo_qsv_root_test.msg | default('') }}"
       root_stderr: "{{ _silo_qsv_root_test.stderr | default('') }}"
       root_stdout: "{{ _silo_qsv_root_test.stdout | default('') }}"
-  when: _silo_qsv_test is defined or _silo_qsv_root_test is defined
+  when: (_silo_qsv_test.rc is defined) or (_silo_qsv_root_test.rc is defined)
 
 - name: Read the Jellyfin compatibility state
   ansible.builtin.uri:
