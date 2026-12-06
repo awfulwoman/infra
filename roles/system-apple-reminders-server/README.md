@@ -131,7 +131,7 @@ Alerting is done by Gatus (`composition-gatus`, endpoint `apple-reminders-server
 
 | Variable | Default | Description |
 |---|---|---|
-| `system_apple_reminders_server_repo_dir` | `~/Code/awfulwoman/apple-reminders-server` | Repo checkout to run from |
+| `system_apple_reminders_server_repo_dir` | `~/.local/share/apple-reminders-server` | Role-owned runtime checkout (holds the venv the LaunchAgent executes) |
 | `system_apple_reminders_server_port` | `4100` | Local port the service listens on |
 | `system_apple_reminders_server_bearer_tokens` | 1Password `App - Apple Reminders Server` › `gateway token` | Shared secret. Also set as `composition_gateway_reminders_server_bearer_token` |
 | `system_apple_reminders_server_default_list` | `Reminders` | List (EKCalendar) used when a reminder names none |
@@ -159,8 +159,8 @@ roles at all.
 ssh malcolm
 launchctl print gui/$(id -u)/com.awfulwoman.apple-reminders-server
 launchctl print gui/$(id -u)/com.awfulwoman.apple-reminders-server-watchdog
-tail -f ~/Code/awfulwoman/apple-reminders-server/logs/apple-reminders-server.log
-tail -f ~/Code/awfulwoman/apple-reminders-server/logs/watchdog.log
+tail -f ~/.local/share/apple-reminders-server/logs/apple-reminders-server.log
+tail -f ~/.local/share/apple-reminders-server/logs/watchdog.log
 
 # force a restart (e.g. after replacing meta.db)
 launchctl kickstart -k gui/$(id -u)/com.awfulwoman.apple-reminders-server

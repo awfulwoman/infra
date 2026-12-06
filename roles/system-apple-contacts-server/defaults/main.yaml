@@ -3,7 +3,11 @@ system_apple_contacts_server_repo: awfulwoman/apple-contacts-server
 system_apple_contacts_server_git_host: github.com
 system_apple_contacts_server_repo_version: HEAD
 system_apple_contacts_server_repo_update: true
-system_apple_contacts_server_repo_dir: "{{ ansible_facts.user_dir }}/Code/awfulwoman/apple-contacts-server"
+# A role-owned runtime directory, not a dev checkout: the LaunchAgent executes
+# the venv inside this path, so clearing a ~/Code tree must not take the service
+# with it. TCC is unaffected by the move because sign_runtime.sh signs the
+# resolved shared CPython, not this path.
+system_apple_contacts_server_repo_dir: "{{ ansible_facts.user_dir }}/.local/share/apple-contacts-server"
 system_apple_contacts_server_plist_label: com.awfulwoman.apple-contacts-server
 
 # 0.0.0.0 so composition-gateway (a different host) can connect. Binding one

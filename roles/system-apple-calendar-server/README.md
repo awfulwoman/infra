@@ -66,7 +66,7 @@ recur after `uv sync` or Python upgrades.
 
 | Variable | Default | Description |
 |---|---|---|
-| `system_apple_calendar_server_repo_dir` | `~/Code/awfulwoman/apple-calendar-server` | Repo checkout to run from (cloned by this role) |
+| `system_apple_calendar_server_repo_dir` | `~/.local/share/apple-calendar-server` | Role-owned runtime checkout (holds the venv the LaunchAgent executes) |
 | `system_apple_calendar_server_port` | `4101` | Local port the service listens on |
 | `system_apple_calendar_server_bearer_tokens` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret. Add this vault key before you run the role |
 | `system_apple_calendar_server_default_calendar` | `Calendar` | Calendar (EKCalendar) used when an event names none |
@@ -87,5 +87,5 @@ There is no public DNS and no Traefik. Wiring the Gateway side
 ```bash
 ssh malcolm
 launchctl print gui/$(id -u)/com.awfulwoman.apple-calendar-server
-tail -f ~/Code/awfulwoman/apple-calendar-server/logs/apple-calendar-server.log
+tail -f ~/.local/share/apple-calendar-server/logs/apple-calendar-server.log
 ```
