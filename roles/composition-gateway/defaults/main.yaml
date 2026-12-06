@@ -99,7 +99,12 @@ composition_gateway_semaphore_token: "{{ lookup('onepassword_connect', 'App - Se
 # bearer tokens and an agent only ever calls the tools. The read token watches
 # (status, logs, events); the deploy token starts and cancels. Same item the
 # composition-deployer role reads, so rotation is one edit.
-composition_gateway_deployer_base_url: "http://{{ host_tailscale_ipv4 }}:8096"
+#
+# Addressed by camina's tailnet address, not its name: the deployer binds
+# loopback and the tailnet only, and the gateway runs on storage, so the LAN
+# address its own DNS answer would give is not listening.
+composition_gateway_deployer_host: "{{ hostvars['minipc-8gb-camina'].host_tailscale_ipv4 }}"
+composition_gateway_deployer_base_url: "http://{{ composition_gateway_deployer_host }}:8096"
 composition_gateway_deployer_read_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'read token') }}"
 composition_gateway_deployer_deploy_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'deploy token') }}"
 
