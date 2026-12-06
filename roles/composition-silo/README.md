@@ -58,11 +58,16 @@ Jellyfin does not have to stay running.
 Audiobooks sit at `/mnt/media/audiobooks`; Silo uses the same read-only mount
 for every media type.
 
-The role clears a stale `/config/.postgres.lock` before starting Silo. A
-recreated container can leave the lock owned by the previous UID; PostgreSQL
-then refuses to start even though the web server is up and the image
-healthcheck says healthy. If Silo is running with PostgreSQL down, the role
-stops it, clears the lock and starts it again.
+`{{ composition_config }}` must keep the execute bit for “others”. The
+container’s PostgreSQL account is neither the owner nor the group of the
+bind-mounted `/config`, so without it the server cannot traverse into
+`/config/postgres`. It keeps running on open descriptors, then fails with
+`could not stat data directory: Permission denied` the next time it
+reinitializes, and the s6 restart fails on `/config/.postgres.lock` for the same
+reason. The image sets `/config` to `0755 root:root` on every start;
+`composition_silo_config_mode` keeps the role at `0755` so it never removes that
+bit. The role still clears a stale `/config/.postgres.lock` before starting as a
+safety net.
 
 ## Hardware transcoding
 

@@ -2,3 +2,8 @@ dependencies:
   - role: composition-common
     vars:
       composition_name: silo
+      # The image sets /config to 0755 root:root on every start. Its PostgreSQL
+      # account is neither owner nor group, so it needs the execute bit for
+      # "others" to traverse the bind mount; 0774 removes that bit and the
+      # database dies the next time it reinitializes.
+      composition_config_mode: "0755"

@@ -5,6 +5,13 @@ compositions_dataset: fastpool/compositions
 # This is typically set in the composition-* role's defaults/main.yaml
 # composition_name: <name>
 
+# Permissions of the composition's config directory. Keep the execute bit for
+# "others": a container service account is not the owner or group, and without
+# it it cannot traverse the bind mount (Silo's PostgreSQL lost its data
+# directory this way). A composition whose image sets a different mode can
+# override this.
+composition_config_mode: "0774"
+
 # These are calculated automatically based on composition_name
 # composition_root: "/{{ compositions_dataset }}/{{ composition_name }}"
 # composition_config: "/{{ compositions_dataset }}/{{ composition_name }}/config"

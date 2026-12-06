@@ -97,7 +97,9 @@
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0774"
+    # 0755, not 0774: the image's PostgreSQL account is "other" and needs the
+    # execute bit to traverse /config into /config/postgres/data.
+    mode: "{{ composition_silo_config_mode | default('0755') }}"
   loop_control:
     loop_var: dir_item
   loop:

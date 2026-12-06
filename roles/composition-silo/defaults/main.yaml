@@ -16,6 +16,13 @@ composition_silo_web_host: "{{ composition_dns_subdomains[0] }}.{{ domainname_in
 composition_silo_jellyfin_host: "{{ composition_dns_subdomains[1] }}.{{ domainname_infra }}"
 composition_silo_audiobookshelf_host: "{{ composition_dns_subdomains[2] }}.{{ domainname_infra }}"
 
+# Mode of /config and its sibling directories. Must include the "other"
+# execute bit: the image's PostgreSQL account is neither owner nor group and
+# needs it to traverse into /config/postgres/data. The image resets /config to
+# 0755 root:root on every start; 0774 (the composition-common default) makes the
+# database fail with "could not stat data directory: Permission denied".
+composition_silo_config_mode: "0755"
+
 # Silo is pre-1.0 and `latest` moves with every build. Pin an ordered build
 # tag and bump it deliberately, after reading the release notes.
 composition_silo_image: ghcr.io/silo-server/silo-server:build-3332
