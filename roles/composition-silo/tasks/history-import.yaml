@@ -217,13 +217,6 @@
                 token = login(user, password, "root")
             if not token:
                 token = login(charlie, charlie_password, "charlie")
-            if not token:
-                for name in list(dict.fromkeys(usernames)):
-                    if name in (user, charlie):
-                        continue
-                    token = login(name, password, "root-password/%s" % name)
-                    if token:
-                        break
 
             with open("/tmp/silo-jellyfin-credential-report.txt", "w") as handle:
                 handle.write("\n".join(report) + "\n")

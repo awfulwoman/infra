@@ -104,6 +104,14 @@ container, creates the Silo source and mapping, runs the import, reports the
 counts, then removes the temporary container and source. The imported history
 stays. Set the flag back to `false` afterwards.
 
+Charlie's import ran on 2026-12-06: 2,378 source records, 2,276 matched, 2,273
+history rows created and 3 favourites, with 102 unmatched. Of those, 95 were
+shows Silo could not identify by TMDB/IMDb/TVDB ID (the `rspsupply` YouTube
+entries), 4 were episodes absent from the Silo library, 2 had no episode
+number in Jellyfin, and 1 had no matching library item. Re-scan the libraries
+and re-run if those matter. The flag is off, so the nightly run does not repeat
+the import.
+
 The manual equivalent follows. Jellyfin does not have to be serving users for
 this; its database is still in
 `/fastpool/compositions/jellyfin/config/config`. Start a temporary copy on a

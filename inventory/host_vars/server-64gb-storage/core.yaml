@@ -385,8 +385,10 @@ zfs_nfs_exports:
   - dataset: slowpool/shared/models
     options: "rw=100.64.0.0/10:192.168.1.0/24:192.168.122.0/24,anonuid=1000,anongid=1000,no_root_squash,all_squash"
 
-# Temporary: import Charlie's Jellyfin watch history into Silo.
-composition_silo_history_import: true
+# One-time: import Charlie's Jellyfin watch history into Silo. Done on
+# 2026-12-06 (2,273 history rows); leave this false so the nightly run does
+# not re-import.
+composition_silo_history_import: false
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
