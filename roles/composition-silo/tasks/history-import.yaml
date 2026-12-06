@@ -1,11 +1,12 @@
 # code: language=ansible
 
 # One-time migration of a Jellyfin user's watch history into Silo. This starts
-# the retained Jellyfin configuration in a temporary container, logs in as the
-# Jellyfin administrator, creates a Silo history-import source, maps the
-# external user to the matching Silo account/profile, runs the import, and
-# removes the temporary server. The imported history stays if the source and
-# mapping are removed.
+# the retained Jellyfin configuration in a temporary container, finds a working
+# credential (an API key already in the retained database, else the root login
+# from 1Password), creates a Silo history-import source, maps the external user
+# to the matching Silo account/profile, runs the import, and removes the
+# temporary server. The imported history stays if the source and mapping are
+# removed.
 #
 # Enable with composition_silo_history_import: true. The Jellyfin root
 # credential is read from the 1Password item named in
@@ -19,35 +20,6 @@
         state: absent
         stop_timeout: 30
       failed_when: false
-
-    - name: Read an existing Jellyfin API key
-      ansible.builtin.command:
-        argv:
-          - python3
-          - -c
-          - |
-            import sqlite3
-            con = sqlite3.connect("/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db")
-            row = con.execute("SELECT AccessToken FROM ApiKeys LIMIT 1").fetchone()
-            print(row[0] if row else "")
-      register: _jellyfin_keys
-      changed_when: false
-      failed_when: false
-      no_log: true
-
-    - name: Set the Jellyfin API key
-      ansible.builtin.set_fact:
-        _jellyfin_token: "{{ _jellyfin_keys.stdout | trim }}"
-      when: _jellyfin_keys.stdout | trim | length > 0
-      no_log: true
-
-    - name: Fail when no Jellyfin API key is available
-      ansible.builtin.fail:
-        msg: >-
-          No API key exists in the retained Jellyfin database at
-          /{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db.
-          {{ _jellyfin_keys.stderr | default('') }}
-      when: _jellyfin_token is not defined
 
     - name: Start a temporary Jellyfin from the retained configuration
       community.docker.docker_container:
@@ -88,25 +60,95 @@
           `docker logs jellyfin-import`.
       when: _jellyfin_ready.status | default(0) != 200
 
-    - name: Check the Jellyfin API key
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}/Users"
-        headers:
-          X-Emby-Token: "{{ _jellyfin_token }}"
-        status_code: 200
-      register: _jellyfin_key_check
-      until: _jellyfin_key_check.status | default(0) == 200
-      retries: 30
-      delay: 5
+    - name: Find a working Jellyfin credential
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, os, sqlite3, sys, urllib.request
+
+            base = "http://127.0.0.1:{{ composition_silo_history_import_jellyfin_port }}"
+            db = "/{{ compositions_dataset }}/jellyfin/config/config/data/jellyfin.db"
+
+            def works(token):
+                req = urllib.request.Request(
+                    base + "/Users", headers={"X-Emby-Token": token}
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as response:
+                        return response.status == 200
+                except Exception:
+                    return False
+
+            try:
+                con = sqlite3.connect(db)
+                rows = [
+                    row[0].strip()
+                    for row in con.execute("SELECT AccessToken FROM ApiKeys")
+                    if row[0]
+                ]
+            except Exception as error:
+                print("db-error: %s" % error, file=sys.stderr)
+                rows = []
+
+            for token in rows:
+                if works(token):
+                    print(token)
+                    sys.exit(0)
+
+            user = os.environ.get("JELLYFIN_USER", "")
+            password = os.environ.get("JELLYFIN_PASSWORD", "")
+            if user and password:
+                request = urllib.request.Request(
+                    base + "/Users/AuthenticateByName",
+                    data=json.dumps(
+                        {"Username": user, "Pw": password}
+                    ).encode(),
+                    headers={
+                        "Content-Type": "application/json",
+                        "X-Emby-Authorization": (
+                            'MediaBrowser Client="Ansible", '
+                            'Device="Silo Import", DeviceId="silo-import", '
+                            'Version="1.0"'
+                        ),
+                    },
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=15) as response:
+                        token = json.load(response).get("AccessToken", "")
+                    if token:
+                        print(token)
+                        sys.exit(0)
+                except Exception as error:
+                    print("login-error: %s" % error, file=sys.stderr)
+
+            print(
+                "no working credential (tried %d API key(s))" % len(rows),
+                file=sys.stderr,
+            )
+            sys.exit(1)
+      environment:
+        JELLYFIN_USER: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'username') }}"
+        JELLYFIN_PASSWORD: "{{ lookup('onepassword_connect', composition_silo_history_import_jellyfin_item, 'password') }}"
+      register: _jellyfin_credential
+      changed_when: false
       failed_when: false
       no_log: true
 
-    - name: Fail when the retained Jellyfin API key is rejected
+    - name: Set the working Jellyfin credential
+      ansible.builtin.set_fact:
+        _jellyfin_token: "{{ _jellyfin_credential.stdout | trim }}"
+      when: _jellyfin_credential.rc | default(1) == 0
+      no_log: true
+
+    - name: Fail when no Jellyfin credential works
       ansible.builtin.fail:
         msg: >-
-          The retained Jellyfin API key was rejected (status
-          {{ _jellyfin_key_check.status | default('no response') }}).
-      when: _jellyfin_key_check.status | default(0) != 200
+          Could not authenticate to the temporary Jellyfin.
+          {{ _jellyfin_credential.stderr | default('') | trim }}
+      when: _jellyfin_credential.rc | default(1) != 0
 
     - name: Create the Silo Jellyfin history source
       ansible.builtin.uri:

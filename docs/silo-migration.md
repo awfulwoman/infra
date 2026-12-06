@@ -97,8 +97,9 @@ land between two steps.
 
 The role can automate the one-time import. Set
 `composition_silo_history_import: true` in the host vars and deploy the Silo
-composition. For the default user `charlie`, it reads an existing Jellyfin API
-key from the retained database, starts that configuration in a temporary
+composition. For the default user `charlie`, it finds a working credential from
+the retained Jellyfin database's existing API keys (falling back to the root
+login in `Infra - Jellyfin (root)`), starts that configuration in a temporary
 container, creates the Silo source and mapping, runs the import, reports the
 counts, then removes the temporary container and source. The imported history
 stays. Set the flag back to `false` afterwards.
