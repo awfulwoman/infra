@@ -90,6 +90,59 @@
     state: directory
     mode: "0755"
 
+# A cleanup that removes .git but leaves the directory (or leaves a partial
+# copy) makes the git clone below fail with "destination path ... already
+# exists and is not an empty directory", which wedges every deploy of this
+# role. Move such a directory aside, preserving it for inspection, so the clone
+# can create a clean checkout.
+- name: "Stat the repo directory"
+  ansible.builtin.stat:
+    path: "{{ system_apple_reminders_server_repo_dir }}"
+  register: reminders_repo_dir
+
+- name: "Stat the repo checkout"
+  ansible.builtin.stat:
+    path: "{{ system_apple_reminders_server_repo_dir }}/.git"
+  register: reminders_repo_git
+
+- name: "Preserve a non-git repo directory"
+  when:
+    - reminders_repo_dir.stat.exists
+    - not reminders_repo_git.stat.exists
+  block:
+    - name: "List the non-git repo directory"
+      ansible.builtin.command:
+        cmd: ls -la "{{ system_apple_reminders_server_repo_dir }}"
+      register: reminders_repo_ls
+      changed_when: false
+
+    - name: "Show the non-git repo directory"
+      ansible.builtin.debug:
+        msg: "{{ reminders_repo_ls.stdout_lines }}"
+
+    - name: "Stat the preserved service error log"
+      ansible.builtin.stat:
+        path: "{{ system_apple_reminders_server_repo_dir }}/logs/apple-reminders-server.err"
+      register: reminders_repo_errlog
+
+    - name: "Read the last lines of the preserved service error log"
+      ansible.builtin.command:
+        cmd: tail -n 30 "{{ system_apple_reminders_server_repo_dir }}/logs/apple-reminders-server.err"
+      register: reminders_repo_errtail
+      changed_when: false
+      when: reminders_repo_errlog.stat.exists
+
+    - name: "Show the last lines of the preserved service error log"
+      ansible.builtin.debug:
+        msg: "{{ reminders_repo_errtail.stdout_lines | default([]) }}"
+
+    - name: "Move the non-git repo directory aside"
+      ansible.builtin.command:
+        cmd: >-
+          mv "{{ system_apple_reminders_server_repo_dir }}"
+          "{{ system_apple_reminders_server_repo_dir }}.broken-{{ ansible_facts.date_time.iso8601_basic_short }}"
+      changed_when: true
+
 - name: "Clone/update apple-reminders-server repo"
   ansible.builtin.git:
     repo: "git@{{ system_apple_reminders_server_git_host }}:{{ system_apple_reminders_server_repo }}.git"
