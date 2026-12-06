@@ -172,6 +172,14 @@
       rerun this role.
     quiet: true
 
+- name: "Read the catalog's checksum before updating the checkout"
+  ansible.builtin.stat:
+    path: "{{ composition_deployer_checkout_path }}/deployments.yaml"
+    checksum_algorithm: sha256
+    get_checksum: true
+  register: _deployer_catalog_before
+  failed_when: false
+
 - name: "Clone or update the deploy checkout"
   ansible.builtin.git:
     repo: "{{ composition_deployer_repo_url }}"
@@ -181,6 +189,26 @@
     single_branch: true
     # Nothing is edited here; anything modified is damage to undo, not work.
     force: true
+
+# The catalog is read once at start-up, so a changed one needs a restart. The
+# catalog file's checksum, not the commit: an unrelated push should not restart
+# a service that may be running a deploy. A restart is safe anyway — SIGTERM
+# stops claiming and waits for the active run (DEPLOYER_DRAIN_SECONDS).
+- name: "Read the catalog's checksum after updating the checkout"
+  ansible.builtin.stat:
+    path: "{{ composition_deployer_checkout_path }}/deployments.yaml"
+    checksum_algorithm: sha256
+    get_checksum: true
+  register: _deployer_catalog_after
+
+- name: "Note whether the running service holds an older catalog"
+  ansible.builtin.set_fact:
+    _deployer_catalog_changed: >-
+      {{ ((_deployer_catalog_before.stat.checksum | default(''))
+          != (_deployer_catalog_after.stat.checksum | default('')))
+         or ((_deployer_health.status | default(0)) == 200
+             and (_deployer_health.json.catalog_hash | default(''))
+                 != (_deployer_catalog_after.stat.checksum | default(''))) }}
 
 - name: "Read the checkout's permissions"
   ansible.builtin.stat:
@@ -235,3 +263,18 @@
     remove_orphans: true
     wait: true
     wait_timeout: 180
+
+# Compose only recreates a container whose config changed, and the catalog is
+# not part of that config: without this, a catalog change would sit in the
+# checkout unread until something else restarted the service.
+- name: "Restart the service so it loads the catalog it was given"
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    services:
+      - deployer
+    state: restarted
+    wait: true
+    wait_timeout: 180
+  when:
+    - _deployer_catalog_changed | bool
+    - (_deployer_health.status | default(0)) == 200
