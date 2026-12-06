@@ -215,7 +215,7 @@ system_opencode_sandbox_read:
 # Per-user tools, installed by system-mise. Pin exact versions so a host run is
 # reproducible; aqua's opencode asset is the prebuilt binary, not the npm one.
 system_mise_tools:
-  "aqua:anomalyco/opencode": "2.3.2"
+  "aqua:anomalyco/opencode": "2.4.5"
   nono: "0.82.0"
   pre-commit: "4.7.0"
   gh: "2.105.0"
