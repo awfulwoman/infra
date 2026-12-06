@@ -180,15 +180,33 @@
   register: _deployer_catalog_before
   failed_when: false
 
-- name: "Clone or update the deploy checkout"
-  ansible.builtin.git:
-    repo: "{{ composition_deployer_repo_url }}"
-    dest: "{{ composition_deployer_checkout_path }}"
-    version: main
-    depth: 1
-    single_branch: true
-    # Nothing is edited here; anything modified is damage to undo, not work.
-    force: true
+- name: "Read whether the deploy checkout is a git clone"
+  ansible.builtin.stat:
+    path: "{{ composition_deployer_checkout_path }}/.git"
+  register: _deployer_git
+
+- name: "Clone the deploy checkout"
+  ansible.builtin.command:
+    cmd: >-
+      git clone --depth 1 --single-branch --branch main
+      {{ composition_deployer_repo_url }} {{ composition_deployer_checkout_path }}
+  when: not _deployer_git.stat.exists
+
+# `ansible.builtin.git` with `depth: 1` does not advance an existing shallow
+# clone: probed, and two role runs left HEAD at the commit the clone was created
+# from, which would have pinned every run to stale main. The fetch and reset are
+# explicit instead, and "changed" comes from git's own words. Nothing is edited
+# here, so a reset discards damage rather than work.
+- name: "Fetch main into the deploy checkout"
+  ansible.builtin.command:
+    cmd: "git -C {{ composition_deployer_checkout_path }} fetch --depth 1 --force origin main"
+  changed_when: false
+
+- name: "Reset the deploy checkout to the fetched commit"
+  ansible.builtin.command:
+    cmd: "git -C {{ composition_deployer_checkout_path }} reset --hard FETCH_HEAD"
+  register: _deployer_reset
+  changed_when: "'HEAD is now at' in _deployer_reset.stdout"
 
 # The catalog is read once at start-up, so a changed one needs a restart. The
 # catalog file's checksum, not the commit: an unrelated push should not restart
