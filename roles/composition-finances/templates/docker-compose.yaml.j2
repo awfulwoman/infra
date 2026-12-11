@@ -51,7 +51,7 @@ services:
 
   cron:
     container_name: firefly_iii_cron
-    image: alpine:3.24.4
+    image: alpine:3.25.0
     restart: unless-stopped
     command: sh -c "echo \"0 3 * * * wget -qO- http://app:8983/api/v1/cron/{{ lookup('onepassword_connect', 'App - Firefly III', 'cron token') }}\" | crontab - && crond -f -L /dev/stdout"
     networks:
