@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Managed by Ansible (system-opencode). Local edits are overwritten.
 #
-# The `opencode-local` command: opencode on this host, inside a nono (Landlock)
-# sandbox. This is the break-glass path. The normal `opencode` command is a thin
-# remote client from composition-opencode that attaches to the long-lived server
+# The `opencode-local` command: opencode on this host, run directly. This is the
+# break-glass path. The normal `opencode` command is a thin remote client from
+# composition-opencode that attaches to the long-lived server in the container
 # and runs no tools here.
+#
+# Nothing on this path is sandboxed or containerised: the session has this user's
+# own access to the disk and the network, so the permission rules in
+# opencode.jsonc are the only thing that stops a command running unasked. Put
+# unsupervised work in the container, which is the boundary.
 #
 # `serve` is the one exception: it is a systemd unit that binds a host port and
 # is sandboxed by nono rather than containerised. It is disabled on hosts where
 # the composition owns the port.
-#
-# This is a convenience, not enforcement: running the real binary directly
-# ({{ system_opencode_binary }}) is neither sandboxed nor containerised.
 set -euo pipefail
 
 real={{ system_opencode_binary | quote }}
@@ -140,12 +142,15 @@ fi
 
 {% endif %}
 case "${1:-}" in
-  # Administrative commands: no --standalone support, run unsandboxed.
+  # These manage this machine rather than run a session, and take no
+  # --standalone.
   serve|auth|acp|service|upgrade|update|uninstall|models|stats|session|plugin|mcp|debug|api|--help|-h|--version|-v)
     exec "$real" "$@"
     ;;
 esac
 
-exec {{ system_opencode_nono_binary | quote }} run \
-  --profile {{ system_opencode_nono_profile | quote }} \
-  -- "$real" --standalone "$@"
+# --standalone keeps each run a private process tree that dies with the terminal.
+# Without it opencode uses the long-lived background service, which keeps the
+# environment and configuration from its first start, and whose stored config on
+# camina listens on the tailnet. See README.
+exec "$real" --standalone "$@"

@@ -102,14 +102,15 @@ system_opencode_config_dir: "{{ ansible_facts.user_dir }}/.config/opencode"
 # never read.
 system_opencode_rules_dir: "{{ system_opencode_config_dir }}/rules"
 # Secret files (tokens, the GitHub App key) live here, a sibling of the config
-# dir. The nono profile grants ~/.config/opencode but not this directory, so
-# the agent cannot read them by default.
+# dir. The container mounts only the config dir, so it cannot see this one.
 system_opencode_secrets_dir: "{{ ansible_facts.user_dir }}/.config/opencode-secrets"
 system_opencode_group: "{{ ansible_user }}"
 
 # --- nono sandbox ---------------------------------------------------------
-# opencode runs inside a nono (Landlock) sandbox via a wrapper in
-# system_opencode_wrapper_path. See README.
+# nono (Landlock) is used only by the break-glass `serve` unit below. The local
+# `opencode-local` command runs the binary directly, with no sandbox: it is for a
+# human at a terminal, and the container is the boundary for anything unattended.
+# See README.
 system_opencode_sandbox: true
 
 # Real opencode binary the wrapper executes. mise shim on Debian (system-mise),
@@ -325,10 +326,11 @@ system_opencode_ha_mcp_env_file: "{{ system_opencode_secrets_dir }}/ha-mcp.env"
 # Lets the agent push to the awfulwoman repos and drive `gh` without ever
 # reading a long-lived credential. A helper mints a 1-hour GitHub App
 # installation token from a vaulted App private key; git and gh use that.
-# The App key lives OUTSIDE every sandbox allow path (a sibling directory,
-# not ~/.config/opencode), so the agent cannot read it by default — nono
-# cannot deny a file inside an allowed directory. Disabled until the App
-# exists and 1Password `External - GitHub` › `app private key` is set.
+# The App key lives in the secrets directory rather than the config dir, so the
+# container (which mounts only the config dir) cannot read it. The unsandboxed
+# `opencode-local` can, which is one reason it is for a human at a terminal.
+# Disabled until the App exists and 1Password `External - GitHub` › `app private key`
+# is set.
 system_opencode_github: false
 system_opencode_github_app_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app id') }}"
 system_opencode_github_installation_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app installation id') }}"

@@ -167,18 +167,35 @@ in step with the composition's image tag, and update the checksums with it.
 ## Where `opencode` runs
 
 `opencode` itself is the remote client installed by `composition-opencode`: it
-attaches to the long-lived server and runs no tools on this host. The local,
-sandboxed path is installed here as `~/.local/bin/opencode-local`, with an alias
-in `.bashrc` (an alias wins over PATH order, so a tool manager's shims cannot
-shadow it). Use it when the composition is unavailable.
+attaches to the long-lived server and runs no tools on this host. The local path
+is installed here as `~/.local/bin/opencode-local`, with an alias in `.bashrc`
+(an alias wins over PATH order, so a tool manager's shims cannot shadow it). Use
+it when the composition is unavailable.
+
+That path is **not** sandboxed. It runs the binary directly, with this user's own
+access to the disk and the network, so the permission rules in `opencode.jsonc`
+are the only thing between the agent and the rest of the machine — including
+`~/.config/opencode-secrets`, which the App key and the MCP tokens live in. It is
+for a human at a terminal who can answer those rules; anything unattended belongs
+in the container, which is the boundary.
+
+`--standalone` stays on this path. Without it, opencode hands the session to the
+long-lived background service (`opencode service`) instead of a private server.
+That service keeps the environment and the configuration from its first start, so
+a new `opencode.jsonc` or plugin does not reach it until `opencode service
+restart`, and a session that outlives the client outlives the token refresher.
+On camina the stored service config also listens on the Tailscale address
+(`opencode service get` reports the tailnet IP with `remoteAccepted: true`), which
+would put an unsandboxed agent server on the tailnet.
 
 `serve` stays here as the break-glass server: a systemd unit that binds a host
 port and runs under nono. It is disabled on hosts where the composition owns the
 port (`system_opencode_serve: false`).
 
-## Sandbox (nono, the local path)
+## Sandbox (nono, the `serve` unit)
 
-`nono` is installed by `system-mise` (`nono` in `system_mise_tools`) on Linux, or
+nono is used only by that `serve` unit; `opencode-local` does not go through it.
+It is installed by `system-mise` (`nono` in `system_mise_tools`) on Linux, or
 `system-homebrew` on macOS.
 
 - `nono pull nolabs-ai/opencode` installs the base pack
@@ -186,21 +203,15 @@ port (`system_opencode_serve: false`).
   `system_opencode_sandbox_allow` (read+write, default `$HOME/Code`),
   `_read` and `_deny`. The current directory is always granted. Network is
   unrestricted.
-- The wrapper runs `nono run --profile opencode-local -- opencode --standalone`
-  for `serve`, which the server owns
+- The wrapper runs `nono run --profile opencode-local --allow-cwd --listen-port
+  <port> -- opencode serve` for `serve`, so every tool call the server makes
+  inherits the sandbox
 - The wrapper also sets `OPENCODE_CLI_CONFIG_CONTENT` from `system_opencode_cli_config`
   (default: `app.exit` without `ctrl+c`). opencode merges it over `cli.json`, which
   the TUI rewrites, so Ansible owns only these keys
 
-`--standalone` matters: opencode v2 normally hands work to a background server
-that nono cannot contain. The wrapper is a convenience, not enforcement: the
-unsandboxed binary can still be run directly.
-
-The pack disables project-level `opencode.json`, `AGENTS.md` and plugins
-(`OPENCODE_DISABLE_PROJECT_CONFIG=1`). Only global config applies.
-
 Check with `nono profile show opencode-local` and, inside a session,
-`nono why`. Set `system_opencode_sandbox: false` to skip all of this.
+`nono why`. Set `system_opencode_sandbox: false` to skip installing the profile.
 
 ## Variables
 
@@ -256,22 +267,23 @@ Variables: `system_opencode_ha_mcp` (on/off), `_url`, `_env_file`.
 
 Lets the agent push to the awfulwoman repos and drive `gh` without ever
 reading a long-lived credential. A GitHub App installation token (1 hour) is
-minted on demand; git and gh use it, and the App's private key is denied to the
-sandbox.
+minted on demand; git and gh use it.
 
 - `~/.config/opencode-secrets/github-app.pem` holds the App private key (mode
-  0600, from 1Password `External - GitHub` › `app private key`). It lives *outside* every sandbox
-  allow path (a sibling of `~/.config/opencode`), so the agent cannot read it
-  by default — nono cannot deny a file inside an allowed directory.
+  0600, from 1Password `External - GitHub` › `app private key`). It sits in a
+  sibling of `~/.config/opencode`, and the container mounts only the config
+  directory, so a containerised agent cannot read it. The unsandboxed
+  `opencode-local` can, and there only the permission rules stand in the way, so
+  keep credential work in the container.
 - `mint-github-token.sh` signs a JWT with that key and POSTs to
-  `api.github.com` for an installation token. The wrapper runs it (outside the
-  sandbox) and writes the result to `~/.config/opencode/gh-token` (mode 0600).
+  `api.github.com` for an installation token. The wrapper runs it and writes the
+  result to `~/.config/opencode/gh-token` (mode 0600).
 - The token file, not `GH_TOKEN`, is what readers use. A running session cannot
   have its environment updated, so exporting a token once would leave every
   child holding a value that dies after an hour. Instead the wrapper starts a
   background refresher that re-mints before then (45 minutes, leaving margin),
   and it exits when the session does: it watches the wrapper's own PID, which
-  `exec` keeps as the sandboxed process, and checks the process start time and
+  `exec` keeps as the session process, and checks the process start time and
   command name so a recycled PID cannot keep it alive. Nothing is minted while
   no session runs; the file's last token expires on its own within the hour and
   is left in place rather than deleted, so a running playbook cannot break a
@@ -283,11 +295,9 @@ sandbox.
   `~/.config/opencode/bin` to `PATH` for the session. The shim re-reads the
   token file on every invocation, and passes straight through when
   `OPENCODE_GITHUB_TOKEN_FILE` is unset, so the user's own `gh` is unaffected.
-- `gh` reads its config from `~/.config/gh`, but that directory is not in the
-  sandbox allow-list (its `hosts.yml` holds the long-lived OAuth token). The
-  wrapper instead sets `GH_CONFIG_DIR` to `~/.config/opencode/gh` (r+w in the
-  sandbox), so `gh` creates a minimal config there and authenticates with
-  the token alone, never touching the user's `~/.config/gh`.
+- `gh` would otherwise read `~/.config/gh/hosts.yml`, the user's long-lived OAuth
+  login. The wrapper sets `GH_CONFIG_DIR` to `~/.config/opencode/gh` instead, so
+  `gh` authenticates with the minted token alone and never touches that login.
 - Git is pointed at HTTPS via `url.*.insteadOf` in the wrapper, so the agent
   pushes over HTTPS with `x-access-token` + the minted token; the SSH remotes
   are left untouched for manual use.
@@ -324,8 +334,7 @@ agent makes inherits the sandbox. Without the flag, the wrapper still runs
   process, and so its agent, can see the variable.
 - One server is one sandbox: it grants the profile's paths plus
   `system_opencode_serve_workdir`. Repos outside them are denied.
-- Per-repo `opencode.json`, `AGENTS.md` and plugins are disabled by the nono
-  pack. Terminals (persistent PTY) were not verified to stay inside the sandbox.
+- Terminals (persistent PTY) were not verified to stay inside the sandbox.
 
 To enable, set `system_opencode_serve: true` in the host's vars. To rotate the
 password, change the field in 1Password (make a value with `openssl rand -hex 32`) and deploy.

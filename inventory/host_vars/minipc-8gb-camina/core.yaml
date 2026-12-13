@@ -209,9 +209,10 @@ system_opencode_github: true
 # address and owns port 4096. This nono `serve` unit is the break-glass path:
 # flip it to true to run a second, sandboxed server on 4097 instead.
 system_opencode_serve: false
-# The wrapper execs mise shims for opencode and nono. The nono profile does not
-# grant mise's directories by default, so the sandbox must be allowed to read
+# The `serve` unit execs mise shims for opencode and nono. The nono profile does
+# not grant mise's directories by default, so the sandbox must be allowed to read
 # them (it only reads; mise's state and cache are not needed in the sandbox).
+# `opencode-local` needs none of this: it runs the binary directly.
 system_opencode_sandbox_read:
   - "{{ ansible_facts.user_dir }}/.config/mise"
   - "{{ ansible_facts.user_dir }}/.local/share/mise"
