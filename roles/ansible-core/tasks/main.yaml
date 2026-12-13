@@ -37,12 +37,31 @@
     dest: "{{ ansible_path }}/requirements.yaml"
     mode: "0644"
 
-- name: Install Ansible Galaxy dependencies
+# `ansible-galaxy install` reads only the `roles:` key of a requirements file.
+# Collections need `ansible-galaxy collection install`, and without it they never
+# reach ansible_collections_path. The controller happens to work anyway because
+# Debian's ansible package ships its collections in dist-packages, but anything
+# that sees only this path — the deployer mounts it into its container — cannot
+# resolve them.
+- name: Install Ansible Galaxy roles
   when: ansible_path is defined
   ansible.builtin.command:
     cmd: ansible-galaxy install -r {{ ansible_path }}/requirements.yaml
   environment:
     PATH: "/opt/homebrew/bin:/usr/local/bin:{{ ansible_facts['env']['PATH'] }}"
     ANSIBLE_ROLES_PATH: "{{ ansible_roles_path }}"
+    ANSIBLE_COLLECTIONS_PATH: "{{ ansible_collections_path }}"
+  changed_when: false
+
+# No --upgrade: a collection that is already installed stays as it is, so this
+# only fills gaps, and a version pinned in the requirements file is what a fresh
+# host gets. changed_when is false for the same reason as the roles task above:
+# ansible-galaxy always reports a change.
+- name: Install Ansible Galaxy collections
+  when: ansible_path is defined
+  ansible.builtin.command:
+    cmd: ansible-galaxy collection install -r {{ ansible_path }}/requirements.yaml
+  environment:
+    PATH: "/opt/homebrew/bin:/usr/local/bin:{{ ansible_facts['env']['PATH'] }}"
     ANSIBLE_COLLECTIONS_PATH: "{{ ansible_collections_path }}"
   changed_when: false
