@@ -3,8 +3,9 @@
 Configures the [opencode](https://opencode.ai) CLI to use Ollama on malcolm.
 
 opencode itself is installed by `system-mise` (`system_mise_tools`) on Linux and
-by `system-homebrew` (`system_homebrew_formulae`) on macOS. This role only
-writes its user config, `~/.config/opencode/opencode.json`.
+by `system-homebrew` (`system_homebrew_formulae`) on macOS. This role writes its
+user config, `~/.config/opencode/opencode.jsonc`, plus the `opencode-local`
+wrapper, plugins and secret files described below.
 
 ## What it does
 
@@ -50,8 +51,9 @@ service is unreachable. Set `system_opencode_ollama_pricing: false` to remove it
 
 ## Quota display (opencode-quota)
 
-`system_opencode_plugins` loads `@slkiser/opencode-quota`, which shows Ollama
-Cloud session and weekly quota. It needs Node 22.13+ only for its terminal
+`system_opencode_plugins` loads `@slkiser/opencode-quota`, which shows the
+Ollama Cloud allowance: remaining balance in USD against the billing-period
+allowance, plus the reset time. It needs Node 22.13+ only for its terminal
 commands (`system-nvm` provides it). `system_opencode_quota_settings` writes the
 plugin's `settings.jsonc` with a custom provider that reads
 `<ollama url>/api/balance`. Malcolm's Ollama signs cloud requests with its own
