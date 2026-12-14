@@ -1,22 +1,31 @@
 # Memorybank
 
-Memorybank is a personal memory and note-taking application, deployed from images built and published to `ghcr.io/awfulwoman/memorybank-*`. It consists of a backend API service and a frontend web UI.
+Memorybank is a self-hosted expense-splitting application (Django backend, Vue 3 frontend). The role deploys it from images built and published by GitHub Actions to `ghcr.io/awfulwoman/memorybank-*`; nothing is checked out or built on the host.
 
-The backend stores its data in `{{ composition_config }}/db` and media uploads in `{{ composition_config }}/media`. The frontend is the only publicly routed service, exposed via Traefik at `memorybank.<domain>`.
+The backend stores its SQLite database in `{{ composition_config }}/db` and media uploads in `{{ composition_config }}/media`. The frontend is the only publicly routed service, exposed via Traefik at `memorybank.{{ domainname_infra }}`.
 
-## Key variables
+## Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `memorybank_repo_url` | `https://github.com/awfulwoman/memorybank.git` | Source repo (used if building locally) |
-| `memorybank_repo_version` | `main` | Branch/tag to use |
+| 1Password `App - Memorybank` › `django secret key` | *(1Password)* | Django `SECRET_KEY` for the backend |
 
-## Volumes
+`memorybank_repo_url` and `memorybank_repo_version` exist in defaults but are currently unused: the local build and clone tasks are commented out in favour of the published images.
+
+## Data
 
 | Path | Purpose |
 |------|---------|
-| `{{ composition_config }}/db` | Database files |
+| `{{ composition_config }}/db` | SQLite database files |
 | `{{ composition_config }}/media` | Uploaded media |
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=memorybank
+```
 
 ## DNS
 

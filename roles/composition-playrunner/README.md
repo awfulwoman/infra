@@ -6,8 +6,9 @@ under `playbooks/`, adds tags, allowlisted extra vars, a limit and check mode,
 and gets back a run it can stream and cancel. Tags, variables and limits are
 validated at submit; overlapping host sets are rejected with a 409 that names
 the blocker; each run executes from a git worktree pinned to the SHA it was
-accepted with. It replaces the deployer's ID-only catalog after the cutover
-(meta#41). Design: `meta/specs/playrunner/01-design.md`.
+accepted with. It replaced the deployer's ID-only catalog in the meta#41
+cutover (the deployer role and its `deployments.yaml` catalog are gone).
+Design: `meta/specs/playrunner/01-design.md`.
 
 ## Ports
 
@@ -46,8 +47,9 @@ Infra vault. Group tag `global`, tag `ansible`, category `secure note`.
 | `token <actor>` | concealed | one per caller; see `composition_playrunner_actors` |
 
 The item is made once, by hand, because it holds a key pair: `onepassword.py
-apply` can generate passwords but not SSH keys. The deployer's key pair can be
-reused — install both halves into the new item — or a fresh pair generated:
+apply` can generate passwords but not SSH keys. The item's key pair is the
+deployer's old one, now the fleet's automation key; a fresh pair could be
+generated instead:
 
 ```bash
 # 1. The key pair. No passphrase: the container has no agent.
@@ -85,5 +87,7 @@ curl -fsS -X POST -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
   "https://playrunner.{{ domainname_infra }}/api/v1/playbooks/utility/playrunner-smoke/run"
 ```
 
-Semaphore keeps the nightly runs until its own replacement phase; the deployer
-stays until the cutover removes it.
+Semaphore keeps the nightly runs until its own replacement phase. The deployer
+is retired: the meta#41 cutover removed the role and its catalog, and its old
+key pair lives on as the fleet's automation key in `Global - Ansible`
+(`automation-key-updater` installs it on every host it manages).

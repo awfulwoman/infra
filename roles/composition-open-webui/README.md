@@ -50,7 +50,8 @@ The flag only travels one way on a live install: Open WebUI refuses to disable a
 |----------|---------|-------------|
 | `composition_open_webui_ollama_base_url` | `{{ llm_default_ollama_base_url }}` | Ollama API endpoint |
 | `composition_open_webui_openai_apis` | `[]` | `{url, key}` pairs for OpenAI-compatible backends |
-| `composition_open_webui_auth` | `false` | `WEBUI_AUTH` - see above |
+| `composition_open_webui_persistent_config` | `false` | Whether settings from the admin UI survive restarts — see above |
+| `composition_open_webui_auth` | `true` | `WEBUI_AUTH` — see above |
 
 ## Ports
 

@@ -17,7 +17,7 @@ The Phanpy version is the `PHANPY_VERSION` build arg in the Dockerfile. Renovate
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `composition_phanpy_client_name` | `Phanpy` | App name shown when authorising on the server |
-| `composition_phanpy_default_instance` | `gts.awfulwoman.com` | Instance pre-filled on the login screen |
+| `composition_phanpy_default_instance` | `gts.<personal domain>` | Instance pre-filled on the login screen |
 
 `PHANPY_WEBSITE` comes from the DNS label and `PHANPY_DISALLOW_ROBOTS` is always set.
 
