@@ -12,7 +12,7 @@ composition_dns_subdomains:
 
 # Pinned literally so Renovate can bump it. The image is built, tested and
 # pushed by playrunner/.github/workflows/docker.yml on a v* tag.
-composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.1.0
+composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.1.1
 
 # The image builds this user (Dockerfile ARG USER_UID). Everything the
 # container reads must be readable by it, and the state directory writable.
