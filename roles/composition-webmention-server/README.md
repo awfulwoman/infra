@@ -1,4 +1,4 @@
-# composition-webmention-server
+# Webmention Server
 
 [webmention-server](https://github.com/awfulwoman/webmention-server): our Python service that
 receives and sends Webmentions for awfulwoman.com.
@@ -15,12 +15,13 @@ The site advertises it with `<link rel="webmention">` in `baseof.html`.
 | 1Password `App - Webmention Server` › `session secret` | Signs the `/admin` session cookie. |
 | 1Password `App - Webmention Server` › `admin api token` | Bearer token for `/admin/api`. |
 | 1Password `App - Home Assistant` › `webmention webhook url` | Optional; a Home Assistant webhook URL for notices. |
-| `composition_webmention_server_send_enabled` | Sending is off (`false`) until `seed` has run. |
+| 1Password `App - GoToSocial` › `webmention-server token` | Backfeed (likes, boosts and replies on the GoToSocial copies) is on only when this is non-empty. |
+| `composition_webmention_server_send_enabled` | Sending is on (`true`): a pass runs after every successful site build (GitHub webhook) and every 6 hours. |
 
 Data: `config/data` (SQLite: mentions, moderation rules, queue), ZFS policy `high`. Received
 mentions cannot be fetched again if lost, because senders do not resend.
 
-Review and moderate (until the admin UI exists):
+Review and moderate from the CLI:
 
 ```sh
 docker exec webmention-server webmention-server mentions --status pending
@@ -30,21 +31,13 @@ docker exec webmention-server webmention-server trust example.com
 
 Health: `/health` (the image's own HEALTHCHECK and a Gatus check use it).
 
-## Turning sending on
+## Sending
 
-Sending reads the live site and tells every page a post links to. Do it in this order, so the
-first pass does not send for 2,900 old posts:
+A pass runs after every successful site build — the webhook on the site repo (Workflow runs, payload `https://webmention.<personal domain>/webhooks/github`, the secret above) — and every 6 hours. Passes only send for new, changed or deleted posts; `seed` had to run once first (it records links, sends nothing), and old posts are only sent on request:
 
 ```sh
-docker exec webmention-server webmention-server seed                 # records links, sends nothing
-docker exec webmention-server webmention-server backfill --all --dry-run | tail   # look, optional
+docker exec webmention-server webmention-server backfill --since 2025-01-01   # or --source <url>
 ```
-
-Then set `composition_webmention_server_send_enabled: true` and deploy. Add the webhook on the
-site repo (Workflow runs, payload `https://webmention.<personal domain>/webhooks/github`, the
-secret above). A pass then runs after every successful site build, and every 6 hours.
-
-Old posts are only sent on request: `backfill --since 2025-01-01` or `--source <url>`.
 
 ## Reviewing mentions
 

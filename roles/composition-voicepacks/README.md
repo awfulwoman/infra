@@ -20,7 +20,7 @@ curl https://voicepacks.<domainname_infra>/job
 | Variable | Default | Description |
 |---|---|---|
 | `composition_voicepacks_robot` | Derek's `host_ipv4` (`unmanaged-robot-derek`) | Valetudo `host[:port]`. Empty disables installs |
-| `composition_voicepacks_api_token` | vault | Token for the `POST` endpoints |
+| 1Password `App - Voicepacks` › `api token` | *(1Password)* | Bearer token for the `POST` endpoints (`composition_voicepacks_api_token`) |
 
 ## Data
 

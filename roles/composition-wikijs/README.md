@@ -4,6 +4,7 @@
 
 - Endpoint: `https://wikijs.{{ domainname_infra }}` (Traefik, port 3000)
 - Has its own auth; the first visit runs the setup wizard (admin account).
+- The image is the floating `2` major tag and deploys pull `always`, so the nightly run picks up new 2.x releases; 3.x (beta upstream) is never pulled.
 
 ## Variables
 
