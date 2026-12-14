@@ -16,6 +16,6 @@ WoL is disabled by default on most NICs after each boot. This role solves that. 
 
 ## Design Notes
 
-- You must set `wakeonlan_interface` per host in `host_vars`, since interface names vary by hardware.
+- Interface names vary by hardware. Both hosts that run this role today (backups, storage) use the default `enp3s0`; override `wakeonlan_interface` in `host_vars` when a host's NIC differs.
 - The service uses `RemainAfterExit=yes` so systemd considers it "active" after the one-shot command completes.
 - The host's BIOS/UEFI firmware must also enable WoL. Ansible cannot configure this setting.

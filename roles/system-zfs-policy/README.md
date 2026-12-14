@@ -113,26 +113,28 @@ autosnap_YYYY-MM-DD_HH:MM:SS_yearly
 
 ### Schedule
 
-| Timer                        | Schedule              | Description               |
-| ---------------------------- | --------------------- | ------------------------- |
-| `zfs-snapshot-hourly.timer`  | Every hour at :00     | Creates hourly snapshots  |
-| `zfs-snapshot-daily.timer`   | Daily at 00:15        | Creates daily snapshots   |
-| `zfs-snapshot-monthly.timer` | 1st of month at 00:20 | Creates monthly snapshots |
-| `zfs-snapshot-yearly.timer`  | Jan 1st at 00:25      | Creates yearly snapshots  |
-| `zfs-prune.timer`            | Every hour at :30     | Removes expired snapshots |
+| Timer                        | Schedule              | Description                     |
+| ---------------------------- | --------------------- | ------------------------------- |
+| `zfs-snapshot-hourly.timer`  | Every hour at :00     | Creates hourly snapshots        |
+| `zfs-snapshot-daily.timer`   | Daily at 00:15        | Creates daily snapshots         |
+| `zfs-snapshot-monthly.timer` | 1st of month at 00:20 | Creates monthly snapshots       |
+| `zfs-snapshot-yearly.timer`  | Jan 1st at 00:25      | Creates yearly snapshots        |
+| `zfs-prune.timer`            | Every hour at :30     | Removes expired snapshots       |
+| `zfs-snapshot-report-cache.timer` | Every 5 minutes | Refreshes the report cache JSON |
 
 ## Installed Components
 
 ### Scripts
 
-Find the scripts in `/opt/zfs-policy/`:
+Find the scripts in `/opt/zfs-policy/` (also added to the system-wide `PATH` via `/etc/profile.d/zfs-policy-path.sh`):
 
 - `zfs-snapshot` - Creates snapshots for datasets based on policy
 - `zfs-prune` - Removes old snapshots that exceed the retention limit
+- `zfs-snapshot-report` - Reports each dataset's policy and snapshot counts; writes a JSON cache for API consumption
 
 ### Systemd Units
 
-The role installs services and timers to `/etc/systemd/system/`.
+The role installs services and timers to `/etc/systemd/system/`, including a cache-refresh service (`zfs-snapshot-report-cache`) that writes `report.json` to `{{ system_zfs_policy_cache_file }}`.
 
 ## Manual Usage
 
@@ -163,15 +165,29 @@ Find all variables in `defaults/main.yaml`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `system_zfs_policy_snapshots_enable` | `true` | Enable/disable automatic snapshots |
+| `system_zfs_policy_snapshots_enable` | `true` | Enable/disable automatic snapshots (when `false`, timers are stopped and disabled but scripts remain installed) |
 | `system_zfs_policy_snapshot_prefix` | `autosnap` | Prefix for snapshot names |
 | `system_zfs_policy_script_path` | `/opt/zfs-policy` | Script installation path |
 | `system_zfs_policy_log_dir` | `/var/log/zfs-policy` | Log directory |
+| `system_zfs_policy_cache_file` | `/var/cache/zfs-snapshot-report/report.json` | Cache file the report timer refreshes for API consumption |
 | `system_zfs_policy_definitions` | (see defaults) | Policy retention counts |
 | `system_zfs_policy_timer_hourly` | `*:00` | Hourly timer schedule |
-| `system_zfs_policy_timer_monthly` | `*-*-01 00:05` | Monthly timer schedule |
-| `system_zfs_policy_timer_yearly` | `*-01-01 00:10` | Yearly timer schedule |
+| `system_zfs_policy_timer_daily` | `*-*-* 00:15` | Daily timer schedule |
+| `system_zfs_policy_timer_monthly` | `*-*-01 00:20` | Monthly timer schedule |
+| `system_zfs_policy_timer_yearly` | `*-01-01 00:25` | Yearly timer schedule |
 | `system_zfs_policy_timer_prune` | `*:30` | Prune timer schedule |
+| `system_zfs_policy_timer_cache` | `*:0/5` | Report-cache refresh schedule |
+| `system_zfs_policy_healthchecksio_enabled` | `false` | Create a dead-man's-switch check per host and ping it after each successful snapshot run |
+| `system_zfs_policy_healthchecksio_api_key` | `{{ healthchecks_api_key }}` | healthchecks.io API key |
+| `system_zfs_policy_mqtt_enabled` | `false` | Publish snapshot staleness to MQTT after each cache update |
+| `system_zfs_policy_mqtt_host` | `mqtt.{{ domainname_infra }}` | MQTT broker |
+| `system_zfs_policy_mqtt_topic_prefix` | `homeinfra/monitoring/zfs` | Topic prefix for staleness messages |
+| `system_zfs_policy_stale_threshold_multiplier` | `2` | A dataset is stale when its newest snapshot is this many times older than its policy interval |
+
+## Monitoring
+
+- **healthchecks.io** (`system_zfs_policy_healthchecksio_enabled`): creates one dead-man's-switch check named `<host> - ZFS snapshots` and pings it after each successful snapshot run. Enabled on every host that runs this role.
+- **MQTT** (`system_zfs_policy_mqtt_enabled`): the report script publishes per-dataset staleness (and Home Assistant discovery payloads) to the broker at `mqtt.{{ domainname_infra }}`. A dataset counts as stale when its newest snapshot is more than `system_zfs_policy_stale_threshold_multiplier` times its policy interval.
 
 ## Integration with Backups
 

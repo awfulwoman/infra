@@ -6,6 +6,11 @@ swap and hang when memory runs out. Nothing is written to disk.
 
 zram uses memory itself: pages in it take their compressed size.
 
+A size or algorithm change applies without a reboot: the role stops the old
+device (which turns its swap off and moves the swapped pages back into
+memory), starts the new one, and asserts `/dev/zram0` is an active swap
+device.
+
 ## Variables
 
 | Variable | Default | Description |
