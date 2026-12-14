@@ -239,6 +239,17 @@ Registers the gateway MCP server (`https://gateway.<domain>/mcp`: email, calenda
 - opencode has its own client token, 1Password `App - Gateway` › `mcp token opencode`, listed as `opencode` in `composition_gateway_server_auth_clients`. It can be revoked without touching Claude's or Jarvis's tokens. Deploy `composition-gateway` after adding or rotating it.
 - The config holds `Bearer {env:GATEWAY_MCP_TOKEN}`, never the value. The token is written to `~/.config/opencode-secrets/gateway.env` (mode 0600), which the wrapper sources.
 - Variables: `system_opencode_gateway` (on/off), `_url`, `_token`, `_env_file`.
+
+## playrunner
+
+Exports `PLAYRUNNER_API` and `PLAYRUNNER_TOKEN` into every session: the
+playbook runner's address and the `opencode` actor's bearer token (1Password
+`Global - Ansible` › `token opencode`), written to
+`~/.config/opencode-secrets/playrunner.env` (0600) and sourced by the wrapper.
+Agents call the REST API directly with curl — the `awfulwoman-playrunner`
+skill in the agents repo is the how-to, and every run a session starts is
+attributed to the `opencode` actor.
+- Variables: `system_opencode_playrunner` (on/off), `_api`, `_token`, `_env_file`.
 - As with agentmemory, running the unsandboxed binary directly skips the wrapper, so the token is not set and the server fails to authenticate.
 
 ## searxng

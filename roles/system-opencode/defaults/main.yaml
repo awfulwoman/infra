@@ -297,6 +297,18 @@ system_opencode_gateway_url: "https://gateway.{{ domainname_infra }}/mcp"
 system_opencode_gateway_token: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token opencode') }}"
 system_opencode_gateway_env_file: "{{ system_opencode_secrets_dir }}/gateway.env"
 
+# --- playrunner ------------------------------------------------------------
+# The playbook runner (https://playrunner.<domain>): agents call its REST API
+# directly with curl — the awfulwoman-playrunner skill in the agents repo is
+# the how-to. The token is the `token opencode` field of `Global - Ansible`,
+# so every run a session starts is attributed to the opencode actor (§6.3 of
+# the playrunner spec). The wrapper exports address and token from a 0600
+# file, like the gateway's.
+system_opencode_playrunner: true
+system_opencode_playrunner_api: "https://playrunner.{{ domainname_infra }}"
+system_opencode_playrunner_token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
+system_opencode_playrunner_env_file: "{{ system_opencode_secrets_dir }}/playrunner.env"
+
 # --- searxng --------------------------------------------------------------
 # Web search through composition-mcp-searxng (https://searchmcp.<domain>/mcp).
 # The service has one shared bearer token, not per-client ones.
