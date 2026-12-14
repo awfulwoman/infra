@@ -8,6 +8,7 @@ set -euo pipefail
 
 real={{ system_opencode_binary | default(ansible_facts.user_dir ~ '/.local/share/mise/shims/opencode') | quote }}
 env_file={{ composition_opencode_client_env_file | quote }}
+local_session_db={{ composition_opencode_client_local_session_db | quote }}
 
 if [ -r "$env_file" ]; then
   set -a
@@ -17,6 +18,12 @@ if [ -r "$env_file" ]; then
 fi
 
 : "${OPENCODE_SERVER:?OPENCODE_SERVER is unset; rerun the composition-opencode role}"
+
+# CLI settings owned by Ansible. terminal.title off: the wrapper writes a
+# distinguishing tab title ("opencode (container)") that the TUI would
+# otherwise overwrite with its plain "OpenCode"; the TUI clears the title
+# again on exit.
+export OPENCODE_CLI_CONFIG_CONTENT={{ composition_opencode_client_cli_config | to_json | quote }}
 
 # These must run against this machine, not the server: `serve` would be a
 # second server, the service commands manage the local background service, and
@@ -38,8 +45,66 @@ if [ -t 0 ] && [ -t 1 ]; then
   esac
 fi
 
-"$real" --server "$OPENCODE_SERVER" "$@"
-rc=$?
+# Terminal identity: the tab title names the path while the session runs, so
+# `opencode` (container) and `opencode-local` (host) are told apart at a
+# glance.
+[ "$interactive" = 1 ] && printf '\033]0;opencode (container)\007'
+
+# An explicit -s <id> must exist on this server. A session id that lives in a
+# host `opencode-local` DB would otherwise silently resume into a different
+# or empty context here. Fail loudly, naming the right command, instead of
+# booting the wrong session.
+resume_id=""
+for ((i = 1; i <= $#; i++)); do
+  arg=${!i}
+  case "$arg" in
+    -s|--session) j=$((i + 1)); [ "$j" -le $# ] && resume_id=${!j}; break ;;
+    -s=*|--session=*) resume_id=${arg#*=}; break ;;
+  esac
+done
+
+if [ -n "$resume_id" ] && [ -n "${OPENCODE_PASSWORD:-}" ] && command -v python3 >/dev/null 2>&1; then
+  on_server=$(OPENCODE_SERVER="$OPENCODE_SERVER" OPENCODE_PASSWORD="$OPENCODE_PASSWORD" python3 - "$resume_id" <<'PY' 2>/dev/null || true
+import base64, json, os, sys, urllib.request
+
+url = os.environ["OPENCODE_SERVER"].rstrip("/") + "/api/session"
+auth = "Basic " + base64.b64encode(
+    ("opencode:" + os.environ["OPENCODE_PASSWORD"]).encode()
+).decode()
+try:
+    req = urllib.request.Request(url, headers={"Authorization": auth})
+    with urllib.request.urlopen(req, timeout=3) as r:
+        ids = {s.get("id") for s in (json.load(r).get("data") or [])}
+    print("yes" if sys.argv[1] in ids else "no")
+except Exception:
+    pass  # cannot judge (server unreachable): do not block
+PY
+)
+  if [ "$on_server" = no ]; then
+    is_local=$(python3 - "$resume_id" "$local_session_db" <<'PY' 2>/dev/null || true
+import sqlite3, sys
+
+try:
+    db = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
+    row = db.execute("select 1 from session_v2 where id = ?", (sys.argv[1],)).fetchone()
+    print("yes" if row else "no")
+except sqlite3.Error:
+    pass
+PY
+)
+    if [ "$is_local" = yes ]; then
+      printf 'opencode: session %s is not on the container server; it is a host (opencode-local) session.\n' "$resume_id" >&2
+      printf 'Resume it with: opencode-local -s %s\n' "$resume_id" >&2
+    else
+      printf 'opencode: no session %s on the container server.\n' "$resume_id" >&2
+      printf 'If it is a host (opencode-local) session, resume it with: opencode-local -s %s\n' "$resume_id" >&2
+    fi
+    exit 1
+  fi
+fi
+
+rc=0
+"$real" --server "$OPENCODE_SERVER" "$@" || rc=$?
 
 if [ "$interactive" = 1 ] && [ -n "${OPENCODE_PASSWORD:-}" ] && command -v python3 >/dev/null 2>&1; then
   sid=$(OPENCODE_SERVER="$OPENCODE_SERVER" OPENCODE_PASSWORD="$OPENCODE_PASSWORD" python3 - <<'PY' 2>/dev/null || true

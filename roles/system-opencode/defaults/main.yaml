@@ -28,7 +28,7 @@ system_opencode_model: "ollama/deepseek-v4.1-flash:cloud"
 # costs a classification and the workspace is the only writable place anyway.
 system_opencode_clef_classifier: true
 system_opencode_clef_classifier_config:
-  # ollama.ewwww.eu/v1 -> .../v1/systemone
+  # ollama.<infra domain>/v1 -> .../v1/systemone
   endpoint: "{{ llm_default_openai_uri }}/systemone"
   # Through malcolm, cloud models carry the :cloud suffix. Calling ollama.com
   # directly uses "clef".
@@ -137,9 +137,21 @@ system_opencode_sandbox_deny: []
 # OPENCODE_CLI_CONFIG_CONTENT. opencode merges them over ~/.config/opencode/cli.json,
 # which the TUI itself rewrites, so only keys owned here belong in this dict.
 # Dropping ctrl+c from app.exit stops it quitting; it still clears the prompt.
+# terminal.title off: the wrapper writes a distinguishing tab title
+# ("opencode-local (host)") the moment a session starts, and the TUI would
+# otherwise overwrite it with its plain "OpenCode". The TUI clears the title
+# again on exit.
 system_opencode_cli_config:
   keybinds:
     app.exit: [ctrl+d, "<leader>q"]
+  terminal:
+    title: false
+
+# opencode's per-user data dir on this host (XDG data home). The session DB
+# under it is where `opencode-local` sessions live; the wrapper reads it
+# read-only to guard -s resumes and to print the resume hint.
+system_opencode_data_dir: "{{ ansible_facts.user_dir }}/.local/share/opencode"
+system_opencode_session_db: "{{ system_opencode_data_dir }}/opencode.db"
 
 # --- permissions ----------------------------------------------------------
 # opencode v2 `permissions` rules, written to opencode.jsonc. The last matching

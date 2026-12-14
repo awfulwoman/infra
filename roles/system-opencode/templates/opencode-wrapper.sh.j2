@@ -94,10 +94,12 @@ export GITHUB_TOKEN="$GH_TOKEN"
 # user's PATH or their own gh login.
 export PATH={{ system_opencode_github_shim_dir | quote }}:"$PATH"
 
-# Refresh for the life of the session. $$ stays this process across the exec
-# below, so the loop ends when the session does and never mints while nothing
-# is running. Start time plus command name identify the session, so a recycled
-# PID (another session starting as this one ends) cannot keep the loop alive.
+# Refresh for the life of the session. $$ is this wrapper: subcommands exec
+# into opencode/nono below, and interactive sessions run as a child while the
+# wrapper waits — either way the loop ends when the session does and never
+# mints while nothing is running. Start time plus command name identify the
+# session, so a recycled PID (another session starting as this one ends)
+# cannot keep the loop alive.
 session_pid=$$
 session_start=$(ps -o lstart= -p "$session_pid" 2>/dev/null || true)
 session_alive() {
@@ -105,7 +107,7 @@ session_alive() {
   [ -n "$session_start" ] || return 1
   [ "$(ps -o lstart= -p "$session_pid" 2>/dev/null || true)" = "$session_start" ] || return 1
   case "$(ps -o comm= -p "$session_pid" 2>/dev/null || true)" in
-    *opencode* | *nono*) return 0 ;;
+    *opencode* | *nono* | bash) return 0 ;;
   esac
   return 1
 }
@@ -158,8 +160,102 @@ case "${1:-}" in
     ;;
 esac
 
-# --standalone keeps each run a private process tree that dies with the terminal.
-# Without it opencode uses the long-lived background service, which keeps the
-# environment and configuration from its first start, and whose stored config on
-# camina listens on the tailnet. See README.
-exec "$real" --standalone "$@"
+# Quiet subcommands return to the shell and get no title or resume hint; an
+# interactive TUI session is everything else on a terminal.
+interactive=0
+if [ -t 0 ] && [ -t 1 ]; then
+  case "${1:-}" in
+    run|session|models|auth|mcp|plugin|stats|acp|api) ;;
+    *) interactive=1 ;;
+  esac
+fi
+
+# Terminal identity: the tab title names the path while the session runs, so
+# `opencode` (container) and `opencode-local` (host) are told apart at a
+# glance. The TUI's own title updates are off in the CLI config above; it
+# clears the title again on exit.
+[ "$interactive" = 1 ] && printf '\033]0;opencode-local (host)\007'
+
+# An explicit -s <id> must exist in this host's session DB. The same id on the
+# container server would silently resume into a different or empty context, so
+# fail loudly with the other path's command instead of booting the wrong
+# session.
+resume_id=""
+for ((i = 1; i <= $#; i++)); do
+  arg=${!i}
+  case "$arg" in
+    -s|--session) j=$((i + 1)); [ "$j" -le $# ] && resume_id=${!j}; break ;;
+    -s=*|--session=*) resume_id=${arg#*=}; break ;;
+  esac
+done
+
+if [ -n "$resume_id" ] && command -v python3 >/dev/null 2>&1; then
+  guard_rc=0
+  python3 - "$resume_id" {{ system_opencode_session_db | quote }} <<'PY' || guard_rc=$?
+import sqlite3, sys
+try:
+    db = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
+    row = db.execute("select 1 from session_v2 where id = ?", (sys.argv[1],)).fetchone()
+except sqlite3.Error:
+    sys.exit(2)  # cannot judge (no db, schema moved): do not block
+sys.exit(0 if row else 1)
+PY
+  if [ "$guard_rc" = 1 ]; then
+    printf 'opencode-local: session %s is not in this host''s session DB.\n' "$resume_id" >&2
+    printf 'A container session resumes with: opencode -s %s\n' "$resume_id" >&2
+    exit 1
+  fi
+fi
+
+# Snapshot before the run: the hint after it names the session the TUI used,
+# as the newest row updated past this point.
+pre_max=""
+if command -v python3 >/dev/null 2>&1; then
+  pre_max=$(python3 - {{ system_opencode_session_db | quote }} <<'PY' 2>/dev/null || true
+import sqlite3, sys
+try:
+    db = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+    print(db.execute("select max(time_updated) from session_v2").fetchone()[0] or 0)
+except sqlite3.Error:
+    pass
+PY
+)
+fi
+
+# --standalone keeps each run a private process tree that dies with the
+# terminal. Without it opencode uses the long-lived background service, which
+# keeps the environment and configuration from its first start, and whose
+# stored config on camina listens on the tailnet. See README. The TUI runs as
+# a child of this wrapper (not exec'd), so the wrapper stays alive to print
+# the resume hint after it. ps and ss tell the paths apart by arguments:
+# --standalone here against --server <url> on the container client.
+rc=0
+"$real" --standalone "$@" || rc=$?
+
+# The TUI's own exit banner hardcodes "opencode -s <id>" — the container
+# client, the wrong command for this path's sessions. Print the right one
+# after every interactive session that used a session.
+if [ "$interactive" = 1 ] && [ -n "$pre_max" ] && command -v python3 >/dev/null 2>&1; then
+  line=$(python3 - "$pre_max" {{ system_opencode_session_db | quote }} <<'PY' 2>/dev/null || true
+import sqlite3, sys
+try:
+    db = sqlite3.connect(f"file:{sys.argv[2]}?mode=ro", uri=True)
+    row = db.execute(
+        "select id, title from session_v2 where time_updated > ? order by time_updated desc limit 1",
+        (int(sys.argv[1]),),
+    ).fetchone()
+    if row:
+        print(f"{row[0]}\t{row[1] or ''}")
+except sqlite3.Error:
+    pass
+PY
+)
+  if [ -n "${line:-}" ]; then
+    sid=${line%%$'\t'*}
+    title=${line#*$'\t'}
+    printf '\nsession: %s%s\nresume:  opencode-local -s %s\n' \
+      "$sid" "${title:+ ($title)}" "$sid"
+  fi
+fi
+
+exit "$rc"

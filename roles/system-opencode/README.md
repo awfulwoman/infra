@@ -188,6 +188,27 @@ On camina the stored service config also listens on the Tailscale address
 (`opencode service get` reports the tailnet IP with `remoteAccepted: true`), which
 would put an unsandboxed agent server on the tailnet.
 
+Sessions on this path live in `~/.local/share/opencode/opencode.db` — a different
+database from the composition's — so the wrapper keeps the two paths
+distinguishable at every layer:
+
+- The terminal tab title names the path while a session runs
+  (`opencode-local (host)` against `opencode (container)`); the TUI's own title
+  updates are off through `system_opencode_cli_config`, so it does not overwrite
+  the label, and it clears the title again on exit.
+- An explicit `-s <id>` is guarded: a session id that is not in this host's
+  database fails loudly, naming `opencode -s` as the other path's command,
+  instead of silently resuming an empty context. `-s` means "continue, or create
+  if it does not exist", so the wrong path would otherwise mint a blank session
+  under the id you meant.
+- When an interactive session ends, the wrapper prints the session id and the
+  resume line with **this** path's command (`resume: opencode-local -s <id>`).
+  The TUI's own exit banner hardcodes `opencode -s`, which is only the right
+  command for the container path.
+- In `ps` and `ss`, this path shows `--standalone` with a private server on an
+  ephemeral `127.0.0.1` port; the container client shows `--server <url>`
+  against the composition's fixed port.
+
 `serve` stays here as the break-glass server: a systemd unit that binds a host
 port and runs under nono. It is disabled on hosts where the composition owns the
 port (`system_opencode_serve: false`).

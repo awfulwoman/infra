@@ -74,6 +74,22 @@ composition_opencode_client_path: "{{ ansible_facts.user_dir }}/.local/bin/openc
 composition_opencode_client_env_file: "{{ composition_config }}/client.env"
 composition_opencode_server_url: "http://{{ host_tailscale_ipv4 }}:{{ composition_opencode_port }}"
 
+# CLI (terminal client) settings the client wrapper applies through
+# OPENCODE_CLI_CONFIG_CONTENT — same shape as system_opencode_cli_config, kept
+# here so this role stands alone. terminal.title off: the wrapper writes a
+# distinguishing tab title ("opencode (container)") that the TUI would
+# otherwise overwrite with its plain "OpenCode"; the TUI clears the title
+# again on exit.
+composition_opencode_client_cli_config:
+  terminal:
+    title: false
+
+# Host sessions (`opencode-local` from system-opencode) live in this sqlite DB.
+# The client wrapper reads it read-only, so an explicit -s <id> that is not on
+# the container server can be redirected to the right command instead of
+# silently resuming an empty session.
+composition_opencode_client_local_session_db: "{{ ansible_facts.user_dir }}/.local/share/opencode/opencode.db"
+
 # Remove what system-opencode-container left behind, once the new database
 # exists. Guarded so an un-migrated host is never deleted.
 composition_opencode_remove_legacy: true

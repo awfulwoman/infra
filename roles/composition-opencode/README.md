@@ -15,11 +15,25 @@ built and tested by GitHub Actions. The reference pin lives in
 - **Server**: `opencode serve` in the container, on the loopback and the
   Tailscale address only. No Traefik route: an agent with shell access does not
   belong behind a public hostname.
-- **Clients**: `opencode` on this host is a two-line wrapper that adds
+- **Clients**: `opencode` on this host is a thin wrapper that adds
   `--server` and the password. It renders prompts; it runs no tools. When an
   interactive session ends it prints the session id and a resume line, so a
   conversation can be picked up by id. `opencode-local` is the break-glass
-  path, the nono sandbox owned by `system-opencode`.
+  path, the standalone wrapper owned by `system-opencode`.
+- **Telling the two apart**: the paths are distinguishable at every layer. The
+  terminal tab title names the path (`opencode (container)` against
+  `opencode-local (host)`); the TUI's own title updates are off, so it does not
+  overwrite the label. In `ps`/`ss`, this client shows `--server <url>` against
+  the composition's fixed port (default 4096, loopback and tailnet), while an
+  `opencode-local` session runs `--standalone` with a private server on an
+  ephemeral `127.0.0.1` port. Sessions live in separate databases — this
+  composition's under `composition_opencode_data_dir`, `opencode-local`'s in
+  `~/.local/share/opencode/opencode.db` — so an explicit `-s <id>` is guarded
+  here: an id that is not on the server fails loudly, naming
+  `opencode-local -s` as the other path's command, instead of silently
+  resuming an empty context. `-s` means "continue, or create if it does not
+  exist", so the wrong path would otherwise mint a blank session under the id
+  you meant.
 - **Sessions**: rows in `/app/.local/share/opencode/opencode.db`, on the
   compositions dataset. They survive every restart; work in flight does not.
 - **Token**: a host systemd timer mints a GitHub App installation token every
