@@ -49,9 +49,29 @@ docker volume rm onepassword-connect_op-connect-data   # after you confirm healt
   runs Traefik. Set `labels: []` on the host's `compositions:` entry to
   stop a `connect` CNAME being derived for that host.
 
+## Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `onepassword_connect_data_bind_mount` | `false` | Store the sync database in `{{ composition_config }}/data` instead of the Docker-managed `op-connect-data` volume |
+
+The Connect server credentials (`vault_onepassword_connect_credentials`, Ansible Vault) are base64-decoded to `{{ composition_config }}/1password-credentials.json` by the role.
+
 ## Health
 
 - `GET /heartbeat` returns `200` when the API process is up.
 - `GET /health` reports each dependency. A freshly deployed server shows
   `sync: TOKEN_NEEDED` and `1Password: UNINITIALIZED` until a client makes
   the first request with a valid Connect token.
+
+## Deploy
+
+Runs on camina.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-camina/core.yaml --tags composition -e target_composition=1password-connect
+```
+
+## DNS
+
+Registers subdomain: `connect`
