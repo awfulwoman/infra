@@ -1,20 +1,24 @@
 # LibreTranslate
 
-[LibreTranslate](https://libretranslate.com) is a free and open-source machine translation API. It gives a self-hosted alternative to Google Translate or DeepL. It supports multiple languages and exposes a REST API and web UI.
+[LibreTranslate](https://libretranslate.com) is a free and open-source machine translation API with a web UI — a self-hosted alternative to Google Translate or DeepL. The role clones the LibreTranslate source from GitHub into `{{ composition_config }}/src` and builds the Docker image locally from the upstream Dockerfile on every deploy.
 
-The role clones the LibreTranslate source from GitHub and builds the Docker image locally from `{{ composition_config }}/src`. The role stores translation language models in `{{ composition_config }}/models` (mapped to `/home/libretranslate/.local`). A `post_start` hook fixes ownership of the model and API key directories after container start.
+API keys are enabled (`LT_API_KEYS=true`); the key database lives in `{{ composition_config }}/apikeys`. Language models download into `{{ composition_config }}/models` on first use and refresh on start (`LT_UPDATE_MODELS=true`). A `post_start` hook fixes ownership of the model and API-key directories after container start. Internal port 5000; exposed via Traefik at `translate.{{ domainname_infra }}`.
 
-## Ports
-
-Internal port `5000`. Exposed via Traefik at `translate.<domain>`.
-
-## Volumes
+## Data
 
 | Path | Purpose |
 |------|---------|
-| `{{ composition_config }}/src` | Cloned LibreTranslate source (used for build) |
+| `{{ composition_config }}/src` | Cloned LibreTranslate source (build context) |
 | `{{ composition_config }}/models` | Downloaded language models |
 | `{{ composition_config }}/apikeys` | API key database |
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=libretranslate
+```
 
 ## DNS
 

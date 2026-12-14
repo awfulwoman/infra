@@ -1,29 +1,31 @@
 # Karakeep
 
-[Karakeep](https://karakeep.app) (formerly Hoarder) is a self-hosted bookmarking and read-it-later app with AI-assisted tagging. It saves links, snapshots webpage content, and uses a headless Chrome browser for full-page rendering. Meilisearch powers search.
+[Karakeep](https://karakeep.app) (formerly Hoarder) is a self-hosted bookmarking and read-it-later app with AI-assisted tagging. The composition runs three services: the Karakeep app (`ghcr.io/karakeep-app/karakeep`), a headless Chromium (`karakeep-chrome`) for full-page snapshots, and Meilisearch for full-text search.
 
-This composition runs three services: the main Karakeep application, a headless Chromium browser (`alpine-chrome`) for page snapshots, and Meilisearch for full-text search indexing.
+AI tagging is enabled, pointed at the local Ollama instance: `OPENAI_BASE_URL` is set to `{{ llm_default_openai_uri }}` and both text and image inference use `{{ llm_default_model }}`. The app binds `127.0.0.1:8714` (container port 3000) and is exposed via Traefik at `karakeep.{{ domainname_infra }}`.
 
-## Ports
+## Variables
 
-Internal port `3000`, bound to `127.0.0.1:8714`. Exposed via Traefik at `karakeep.<domain>`.
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `composition_karakeep_search_job_timeout_sec` | `90` | Per-bookmark indexing timeout; raised from upstream's 30 s because some bookmarks time out indexing into Meilisearch |
+| 1Password `App - Karakeep` › `nextauth secret` | *(1Password)* | NextAuth session secret |
+| 1Password `App - Karakeep` › `meili master key` | *(1Password)* | Meilisearch master key |
 
-## Environment
-
-Key environment variables (set in `.environment_vars`):
-
-- `MEILI_ADDR` — set to `http://meilisearch:7700` (internal service)
-- `BROWSER_WEB_URL` — set to `http://chrome:9222` (internal headless browser)
-- `DATA_DIR` — `/data`
-
-The composition supports AI tagging through OpenAI, but does not enable it by default (`OPENAI_API_KEY` is commented out).
-
-## Volumes
+## Data
 
 | Path | Purpose |
 |------|---------|
 | `{{ composition_config }}/karakeep` | Application data |
-| `{{ composition_config }}/meilisearch` | Meilisearch index data |
+| `{{ composition_config }}/meilisearch` | Meilisearch index |
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=karakeep
+```
 
 ## DNS
 

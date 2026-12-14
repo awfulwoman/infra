@@ -1,31 +1,29 @@
 # Jellyfin
 
-> Retired on `server-64gb-storage` in favour of `composition-silo`. The role
-> and its data are kept so a rollback can start the old project; see
-> [docs/silo-migration.md](../../docs/silo-migration.md).
+> Retired on `server-64gb-storage` in favour of `composition-silo`; no host
+> deploys this role today. The role and its data are kept so a rollback can
+> start the old project; see
+> [docs/silo-migration.md](../../docs/silo-migration.md) and
+> `playbooks/utility/retire-media-compositions.yaml`.
 
-[Jellyfin](https://jellyfin.org) is a free and open-source media server for streaming films, TV shows, music, and photos. It provides a web interface, mobile apps, and smart TV clients, and handles transcoding, metadata fetching, and user management.
+[Jellyfin](https://jellyfin.org) is a free and open-source media server for streaming films, TV shows, music, and photos. The role runs a single `jellyfin/jellyfin` container that publishes port 8096 on the host and is also routed by Traefik at `jellyfin.{{ domainname_infra }}`.
 
-The role serves media from the shared media path (`{{ shared_media_path }}`). Set this path per host — typically an NFS or ZFS share.
+It serves media from `{{ shared_media_path }}`, mounted at `/data`. Set this path per host — typically an NFS or ZFS share; on storage it is `/slowpool/shared/media`.
 
-## Ports
+## Variables
 
-`8096:8096` (also exposed via Traefik at `jellyfin.<domain>` and `jellyfin-vue.<domain>`).
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `shared_media_path` | *(host vars)* | Media library, mounted at `/data` |
 
-## Key variables
-
-| Variable | Description |
-|----------|-------------|
-| `shared_media_path` | Path to the media library (set in host/group vars) |
-
-## Volumes
+## Data
 
 | Path | Purpose |
 |------|---------|
 | `{{ composition_config }}/config` | Jellyfin configuration and database |
 | `{{ composition_config }}/cache` | Transcoding cache and image cache |
-| `{{ shared_media_path }}` | Media library (mounted at `/data`) |
+| `{{ shared_media_path }}` | Media library |
 
 ## DNS
 
-Registers subdomains: `jellyfin`, `jellyfin-vue`
+Registers subdomain: `jellyfin`
