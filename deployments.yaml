@@ -34,6 +34,18 @@ deployments:
     extra_vars:
       target_composition: opencode
 
+  # Scoped like camina-opencode: system-compositions reads target_composition
+  # and deploys only the playrunner role. Needs the Global - Playrunner
+  # 1Password item to exist (roles/composition-playrunner/README.md).
+  - id: camina-playrunner
+    summary: Deploy the playrunner composition on camina
+    playbook: playbooks/hosts/minipc-8gb-camina/core.yaml
+    hosts: [minipc-8gb-camina]
+    tags: [composition]
+    extra_vars:
+      target_composition: playrunner
+    timeout_seconds: 900
+
   - id: camina-core
     summary: Deploy everything camina's core playbook covers
     playbook: playbooks/hosts/minipc-8gb-camina/core.yaml
