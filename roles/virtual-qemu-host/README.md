@@ -33,10 +33,6 @@ It starts the network, asserts it is active, and marks it autostart.
 - Adding the user to the `libvirt` and `kvm` groups notifies the playbook's
   `Reboot host` handler: group membership needs a new session to take
   effect.
-- The `templates/storage/` Terraform files are dormant: no task renders or
-  applies them. VM provisioning with Terraform is the job of
-  [`infra-private-resources`](../infra-private-resources/README.md), which
-  runs on the hypervisor next to this role.
 
 ## Deploy
 

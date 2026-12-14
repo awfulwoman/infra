@@ -33,7 +33,6 @@ def resolve_datasets(zfs_dict):
       - dataset: full dataset path
       - policy: resolved policy, after inheritance ('none' if never set)
       - properties: dataset properties, if any
-      - delegation: delegation settings, if any
       - snapshots_discover_children: True when runtime child discovery is on
     """
     if not isinstance(zfs_dict, dict):
@@ -79,7 +78,7 @@ def _visit(name, config, result, path, inherited_policy):
         'states_policy': states_own_policy,
     }
 
-    for field in ('properties', 'delegation'):
+    for field in ('properties',):
         value = config.get(field)
         if isinstance(value, dict) and value:
             record[field] = value
@@ -111,7 +110,7 @@ def _select(zfs_dict, policies):
         if record['policy'] not in policies:
             continue
         entry = {'dataset': record['dataset']}
-        for field in ('properties', 'delegation'):
+        for field in ('properties',):
             if field in record:
                 entry[field] = record[field]
         selected.append(entry)
@@ -146,11 +145,11 @@ def all_pools(zfs_dict):
 
 
 def datasets_with_config(zfs_dict):
-    """Every dataset with its properties and delegation, policy omitted."""
+    """Every dataset with its properties, policy omitted."""
     result = []
     for record in resolve_datasets(zfs_dict):
         entry = {'dataset': record['dataset']}
-        for field in ('properties', 'delegation'):
+        for field in ('properties',):
             if field in record:
                 entry[field] = record[field]
         result.append(entry)

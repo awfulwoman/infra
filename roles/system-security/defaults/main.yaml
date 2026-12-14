@@ -1,5 +1,4 @@
 # Unattended Upgrades
-security_autoupdate_enabled: true
 security_autoupdate_blacklist: []
 security_autoupdate_additional_origins:
   - "Docker:{{ ansible_facts['distribution_release'] }}"
