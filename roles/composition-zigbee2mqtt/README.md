@@ -24,8 +24,18 @@ Deploys [Zigbee2MQTT](https://www.zigbee2mqtt.io/), a bridge that connects a Zig
 
 ## Integrations
 
-- **Traefik**: Web UI exposed via HTTPS at `zigbee2mqtt.<domain>` with Let's Encrypt TLS
-- **MQTT**: Bridges Zigbee devices to the MQTT broker (broker address configured in Zigbee2MQTT's own `configuration.yaml`)
+- **Traefik**: Web UI exposed via HTTPS at `zigbee2mqtt.{{ domainname_infra }}` with the host's default certificate (internal wildcard)
+- **MQTT**: Bridges Zigbee devices to the MQTT broker (broker address configured in Zigbee2MQTT's own `configuration.yaml`, inside the data volume — the role does not template it)
 - **Home Assistant**: Zigbee devices become available in HA via MQTT discovery
-- **DNS**: Registers `zigbee2mqtt` subdomain via `network-register-subdomain`
+- **DNS**: Registers the `zigbee2mqtt` label; the internal CNAME is derived by the `dns_records` filter in `infra-named`
 - **Permissions**: Ansible adds `ansible_user` to the `dialout` group for USB serial access
+
+The data volume holds the Zigbee network key and the device pairings, so its ZFS policy is `critical`.
+
+## Deploy
+
+Runs on homebrain.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-homebrain/core.yaml --tags composition -e target_composition=zigbee2mqtt
+```

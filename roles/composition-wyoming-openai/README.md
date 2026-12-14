@@ -7,7 +7,7 @@ the standard TTS backend — see meta#23.
 
 ## What it does
 
-- Runs two `ghcr.io/roryeckel/wyoming_openai:0.9.0` containers (Python 3.13-slim), one
+- Runs two `ghcr.io/roryeckel/wyoming_openai:0.10.0` containers (Python 3.13-slim), one
   per dedicated Phonon model.
 - Proxies Wyoming `synthesize` requests to Ollama's `/v1/audio/speech`
   (`TTS_OPENAI_URL`), TTS only — Phonon is text-to-speech, not STT.
