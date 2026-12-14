@@ -6,8 +6,8 @@ Configures global git settings for the Ansible user. Sets identity, pull behavio
 
 | Variable | Default | Description |
 |---|---|---|
-| `system_git_user_name` | `Global - Git` | Git `user.name`, from 1Password |
-| `system_git_user_email` | `Global - Git` | Git `user.email`, from 1Password |
+| `system_git_user_name` | `{{ global_git_user_name }}` | Git `user.name` — 1Password `Global - Git` › `user name` |
+| `system_git_user_email` | `{{ global_git_user_email }}` | Git `user.email` — 1Password `Global - Git` › `user email` |
 | `system_git_pull_rebase` | `true` | Sets `pull.rebase` — avoids merge commits on pull |
 | `system_git_init_defaultbranch` | `main` | Sets `init.defaultBranch` |
 

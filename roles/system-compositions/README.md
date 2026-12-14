@@ -16,8 +16,9 @@ a host's `roles:` list, the same as any other role. The playbook needs no
 
 Each entry in `compositions:` is either a bare composition name (use its
 default DNS labels) or a dict `{composition: <name>, labels: [...]}` to
-override them for that host. See `plugins/filters/dns_records.py` for how
-those labels turn into DNS records.
+override them for that host. A dict entry can also set `state: absent` to
+remove a composition from the host instead of deploying it. See
+`plugins/filters/dns_records.py` for how those labels turn into DNS records.
 
 ## Usage
 

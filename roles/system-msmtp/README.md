@@ -10,7 +10,8 @@ configuration for the SMTP relay.
 The role deploys the configuration at `/etc/msmtprc` from a Jinja2 template.
 It sets up a single account (`mbox`) that uses STARTTLS on port 587.
 Credentials come from `mail_account_personal` (`inventory/group_vars/infra/core.yaml`),
-the one definition of Charlie's mailbox:
+the one definition of Charlie's mailbox — 1Password `External - Mailbox.org (personal)`
+› `domain`, `username`, `password`:
 
 | Key | Purpose |
 |---|---|

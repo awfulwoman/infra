@@ -6,9 +6,9 @@ during boot. It sets `GRUB_INIT_TUNE` in `/etc/default/grub`, and runs
 
 ## Design Notes
 
-The tune is a fixed sequence in GRUB's beep syntax: frequency and duration
-pairs at a 1750 Hz base. `update-grub` runs only when the configuration actually
-changes, so the role stays idempotent.
+The tune is a fixed sequence in GRUB's beep syntax: a 1750 ticks-per-second
+tempo, then frequency and duration pairs. `update-grub` runs only when the
+configuration actually changes, so the role stays idempotent.
 
 This role needs a PC speaker that is present and works. It pairs well with
 [system-beep](../system-beep) for user-space beep access, though GRUB runs

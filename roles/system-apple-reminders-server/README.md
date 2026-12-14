@@ -30,13 +30,26 @@ role:
 
 1. runs `uv sync` on the venv,
 2. provisions a long-lived self-signed code-signing cert once
-   (`scripts/setup_signing_cert.sh`, idempotent),
+   (`scripts/setup_signing_cert.sh`, idempotent), and trusts it for code
+   signing headlessly (`scripts/trust_signing_cert.sh`, admin domain, via
+   `become` — macOS blocks trust settings over SSH, so the script briefly
+   relaxes the trust-settings auth right and restores it),
 3. re-signs the interpreter with a fixed identifier on every deploy
    (`scripts/sign_runtime.sh`), and
 4. launches the signed interpreter directly from the plist
    (`.venv/bin/python3 -m apple_reminders_server.main`).
 
 TCC then matches on the cert and identifier, so the grant survives rebuilds.
+This identity is **shared** with the calendar and contacts servers: all three
+pin the same `.python-version`, so uv hard-links them to one CPython file, and
+`codesign --force` replaces the whole signature — if each signed with its own
+identifier, the last deploy would break the other two grants. This role
+deploys first in the host playbook and owns provisioning and trusting the
+shared cert (`awfulwoman-apple-reminders-server-signing`);
+[`system-apple-calendar-server`](../system-apple-calendar-server) and
+[`system-apple-contacts-server`](../system-apple-contacts-server) only
+re-sign, and fail fast if this role has not run.
+
 To provision the cert **headlessly**, set
 `system_apple_reminders_server_keychain_password` (from vault). This lets the
 role run `security set-key-partition-list` without a prompt. You need this

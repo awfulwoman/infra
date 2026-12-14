@@ -12,9 +12,10 @@ but noisy on servers. This role strips the execute bit from those scripts,
 and preserves their timestamps, rather than deleting them. This keeps the
 role idempotent, and makes it easy to re-enable a script by hand later.
 
-The `99-zfspool` script is useful only on hosts with ZFS pools. It checks for
-the `zpool` binary before it runs, so the role can deploy it safely even on
-non-ZFS hosts, where it does nothing.
+The `99-zfspool` script is useful only on hosts with ZFS pools, so the role
+deploys it only when the host defines a `zfs` variable. The script itself
+also checks for the `zpool` binary before it runs, so it prints nothing if
+the binary is missing.
 
 ## Affected MOTD Scripts
 

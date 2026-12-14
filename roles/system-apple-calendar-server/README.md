@@ -4,7 +4,8 @@ This role installs [`apple-calendar-server`](https://github.com/awfulwoman/apple
 as a per-user LaunchAgent on this host. It is a small authorized REST API in
 front of the real macOS Calendar app, through `EventKit`.
 
-It is the sibling of [`system-apple-reminders-server`](../system-apple-reminders-server).
+It is the sibling of [`system-apple-reminders-server`](../system-apple-reminders-server)
+and [`system-apple-contacts-server`](../system-apple-contacts-server).
 It acts as the calendar backend for [`composition-gateway`](../composition-gateway).
 It supports multiple calendars: `GET /calendars`, filtering by calendar, and
 writes to named calendars.
@@ -25,28 +26,28 @@ the checkout instead of pulling on every deploy.
 
 ## Permission stability (code signing)
 
-This works the same way as the reminders server. TCC pins the Calendar grant
-to a **code identity**, so the role does **not** launch the server through
-`uv run`. An ad-hoc-signed interpreter's cdhash changes on every `uv sync` or
-Python upgrade, and this silently drops the grant.
+This works the same way as the reminders and contacts servers. TCC pins the
+Calendar grant to a **code identity**, so the role does **not** launch the
+server through `uv run`. An ad-hoc-signed interpreter's cdhash changes on
+every `uv sync` or Python upgrade, and this silently drops the grant.
 
-Instead, the role runs `uv sync` and provisions a long-lived self-signed
-code-signing cert once (`scripts/setup_signing_cert.sh`). It then re-signs the
-interpreter with a fixed identifier on every deploy
-(`scripts/sign_runtime.sh`). Finally, it launches the signed interpreter
-directly (`.venv/bin/python3 -m apple_calendar_server.main`).
+Instead, the role runs `uv sync` and re-signs the interpreter on every deploy
+(`scripts/sign_runtime.sh`), then launches the signed interpreter directly
+(`.venv/bin/python3 -m apple_calendar_server.main`).
 
-The calendar server uses its **own** signing cert
-(`awfulwoman-apple-calendar-server-signing`) and identifier
-(`com.awfulwoman.apple-calendar-server`), separate from the reminders server.
-Calendar and Reminders need distinct TCC grants regardless.
+The signing identity is **shared** with the reminders and contacts servers:
+all three pin the same `.python-version`, so uv hard-links them to one
+CPython file, and `codesign --force` replaces the whole signature — if each
+signed with its own identifier, the last deploy would break the other two
+grants. The `system-apple-reminders-server` role (deploys first in the host
+playbook) owns provisioning and trusting the shared cert
+(`awfulwoman-apple-reminders-server-signing`). This role fails fast if it is
+missing; otherwise it only re-signs.
 
-To provision the cert **headlessly**, set
-`system_apple_calendar_server_keychain_password` (from vault). This lets the
-role run `security set-key-partition-list` without a prompt. You need this
-only for the first provisioning run. If you leave it empty, run
-`scripts/setup_signing_cert.sh` on Malcolm by hand once. Click "Always Allow"
-when it prompts. Later deploys sign fine without it.
+Re-signing needs `system_apple_calendar_server_keychain_password` on **every**
+deploy, so `sign_runtime.sh` can unlock the login keychain over SSH. Left
+empty, the re-sign step still runs but codesign fails headlessly against a
+locked keychain — run `scripts/sign_runtime.sh` by hand in a GUI session once.
 
 ## One manual step this role cannot automate
 
@@ -72,15 +73,16 @@ recur after `uv sync` or Python upgrades.
 | `system_apple_calendar_server_default_calendar` | `Calendar` | Calendar (EKCalendar) used when an event names none |
 | `system_apple_calendar_server_window_past_days` / `_future_days` | `30` / `365` | Default `GET /events` window when the client sends no `start`/`end` |
 | `system_apple_calendar_server_db_path` | `~/.local/state/apple-calendar-server/meta.db` | Sidecar SQLite database: id mapping, LWW timestamps, tombstones |
-| `system_apple_calendar_server_keychain_password` | `""` | Login-keychain password, from vault. Needed only to provision the signing cert headlessly on the first run |
+| `system_apple_calendar_server_keychain_password` | `""` | Login-keychain password, from vault. Needed on every deploy so headless re-signing can unlock the keychain |
 
 ## Reaching it from Gateway
 
-Gateway runs on `server-64gb-storage`, a different host. Gateway reaches this
-server over the infra zone that bertha serves, at
+Gateway runs on `server-64gb-storage`, a different host, so this server is not
+reachable over a shared Docker network. Gateway reaches it over the infra
+zone that bertha serves, at
 `apple-macmini-m4-16gb-malcolm.xberg.ber.{{ domainname_infra }}` (port `4101`).
-There is no public DNS and no Traefik. Wiring the Gateway side
-(`composition-gateway`) is a separate change.
+There is no public DNS and no Traefik, since Malcolm runs no composition
+roles at all.
 
 ## Checking status
 

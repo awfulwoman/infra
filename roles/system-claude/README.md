@@ -4,12 +4,17 @@ Installs the Claude Code CLI and configures the shell environment for it.
 
 ## What it does
 
-- Installs OS dependencies (macOS via Homebrew, Ubuntu via apt)
-- Installs the Claude CLI via the official install script to `~/.local/bin/claude`
+- Installs OS dependencies (macOS via Homebrew, Ubuntu via apt) and removes the
+  `gh` package from each (it is now a mise tool, see `system-mise`)
+- Installs the Claude CLI: via Homebrew (`claude` formula) when brew is
+  present, otherwise via the official install script to `~/.local/bin/claude`
+  (with `CLAUDE_CONFIG_DIR` set so the installer writes into the configured
+  directory, not `~/.claude`)
 - Makes sure that `~/.local/bin` is on `PATH` in the user's shell profile
 - Creates the Claude config directory (`CLAUDE_CONFIG_DIR`)
 - Exports Claude-related environment variables (model, feedback survey, prompt suggestion, config dir)
-  into `.zshenv` on macOS, and removes any stale copies from `.zshrc`
+  into `.zshenv` on macOS and `/etc/environment` on Ubuntu, and removes any
+  stale copies from the interactive profile (`.zshrc` / `.bashrc`)
 - Enables tmux mouse mode for scrollback
 - Optionally (`system_claude_agentmemory`) connects Claude Code to agentmemory, see below
 
@@ -21,12 +26,12 @@ See `defaults/main.yaml`. Key variables:
 - `system_claude_channel`: release channel (`stable`, `latest`, or a version)
 - `system_claude_ensure_path`: whether to add `~/.local/bin` to `PATH`
 - `system_claude_profile_file`: shell profile edited for `PATH` (`.zshrc` on macOS, `.bashrc` on Ubuntu)
-- `system_claude_env_file`: file receiving the environment variables (`.zshenv` on macOS)
+- `system_claude_env_file`: file receiving the environment variables (`.zshenv` on macOS, `/etc/environment` on Ubuntu)
 - `system_claude_environment`: dict of environment variables to export
 - `system_claude_settings_path`: Claude config directory
 - `system_claude_settings_group`: group owner for the settings directory (`staff` on macOS)
 
-## Why `.zshenv` on macOS
+## Why `.zshenv` on macOS, `/etc/environment` on Ubuntu
 
 zsh sources `.zshrc` only for **interactive** shells. Anything launched
 outside an interactive terminal cannot see exports placed there: GUI
@@ -39,6 +44,15 @@ zsh sources `.zshenv` on every invocation, so the variable applies no matter
 how Claude Code starts. zsh reads `.zshenv` before `.zshrc`, so the role also
 strips these exports from `.zshrc`. If one stays there, it overrides the value
 and reintroduces the split.
+
+Ubuntu has the same hole and no equivalent file: non-interactive bash does
+not read `~/.bashrc` at all, and Ubuntu's stock `.bashrc` returns early for
+non-interactive shells. So the role writes the same variables to
+`/etc/environment` instead — read by PAM for every login session, interactive
+or not. It is system-wide rather than per-user; acceptable on these
+single-user hosts. `/etc/environment` is parsed by PAM, not sourced by a
+shell, so its lines carry no `export` (and the file is world-readable, which
+is why the agentmemory secret never goes in it).
 
 ## Platforms
 

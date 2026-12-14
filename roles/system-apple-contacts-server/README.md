@@ -29,20 +29,24 @@ ad-hoc-signed interpreter. The cdhash of that interpreter changes on every
 role:
 
 1. runs `uv sync` on the venv,
-2. provisions a long-lived self-signed code-signing cert once
-   (`scripts/setup_signing_cert.sh`, idempotent),
-3. re-signs the interpreter with a fixed identifier on every deploy
+2. re-signs the interpreter with the shared stable identity on every deploy
    (`scripts/sign_runtime.sh`), and
-4. launches the signed interpreter directly from the plist
+3. launches the signed interpreter directly from the plist
    (`.venv/bin/python3 -m apple_contacts_server.main`).
 
-TCC then matches on the cert and identifier, so the grant survives rebuilds.
-To provision the cert **headlessly**, set
-`system_apple_contacts_server_keychain_password` (from vault). This lets the
-role run `security set-key-partition-list` without a prompt. You need this
-only for the first provisioning run. If you leave it empty, run
-`scripts/setup_signing_cert.sh` on Malcolm by hand once. It prompts for
-keychain access: click "Always Allow". Later deploys sign fine without it.
+The signing identity is **shared** with the reminders and calendar servers:
+all three pin the same `.python-version`, so uv hard-links them to one
+CPython file, and `codesign --force` replaces the whole signature — if each
+signed with its own identifier, the last deploy would break the other two
+grants. The `system-apple-reminders-server` role (deploys first in the host
+playbook) owns provisioning and trusting the shared cert
+(`awfulwoman-apple-reminders-server-signing`). This role fails fast if it is
+missing; otherwise it only re-signs.
+
+Re-signing needs `system_apple_contacts_server_keychain_password` on **every**
+deploy, so `sign_runtime.sh` can unlock the login keychain over SSH. Left
+empty, the re-sign step still runs but codesign fails headlessly against a
+locked keychain — run `scripts/sign_runtime.sh` by hand in a GUI session once.
 
 ## One manual step this role cannot automate
 
@@ -67,7 +71,7 @@ once. It does not recur after `uv sync` or Python upgrades.
 | `system_apple_contacts_server_port` | `4102` | Local port the service listens on |
 | `system_apple_contacts_server_bearer_tokens` | 1Password `App - Apple Contacts Server` › `gateway token` | Shared secret. Also set as `composition_gateway_contacts_server_bearer_token` |
 | `system_apple_contacts_server_db_path` | `~/.local/state/apple-contacts-server/meta.db` | Sidecar SQLite database: id mapping only, no LWW or tombstones (see the service's own README) |
-| `system_apple_contacts_server_keychain_password` | `""` | Login-keychain password, from vault. Needed only to provision the signing cert headlessly on the first run (see Permission stability) |
+| `system_apple_contacts_server_keychain_password` | `""` | Login-keychain password, from vault. Needed on every deploy so headless re-signing can unlock the keychain |
 
 ## Reaching it from Gateway
 
