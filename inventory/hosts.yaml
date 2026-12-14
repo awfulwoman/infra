@@ -146,7 +146,7 @@ all:
     # Hosts acting as offsite replication destination
     # NOTE: the only offsite host died - needs replacing
     # -------------------------------------------------------------------
-    # zfs-backup-offsite:
+    # zfs_backup_offsite:
     #   hosts:
     #     raspberry-pi4-4gb-albion:
 
