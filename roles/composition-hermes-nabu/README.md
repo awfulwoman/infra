@@ -29,7 +29,7 @@ rewrite against the same image:
 | `network_mode: host` | `{{ default_docker_network }}` | Traefik routes by label |
 | `~/.hermes` | `{{ composition_config }}/data` | State lands on ZFS, so snapshots cover it |
 | Separate `gateway` and `dashboard` services | One container | The image supervises both under s6; `HERMES_DASHBOARD=1` starts the dashboard slot |
-| Secrets in `.env` next to the compose file | `.environment_vars` from the vault | Environment variables beat `/opt/data/.env` |
+| Secrets in `.env` next to the compose file | `.environment_vars` from the vault | Secrets come from the vault, not a file beside the compose file |
 
 ## Why one container per bot
 
@@ -94,7 +94,7 @@ on any non-loopback bind and fails closed when no auth provider is configured.
 mandatory; `tasks/main.yaml` asserts they are present.
 
 The container publishes no host port. Only the shared Docker network reaches
-port 9119, and Traefik fronts that at `{{ composition_dns_subdomains[0] }}.<domain>`.
+port 9119, and Traefik fronts that at `{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`.
 
 ## Terminal backend
 
@@ -154,18 +154,18 @@ The response's `access_token` is 1Password `App - Matrix` › `hermes nabu token
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `composition_hermes_nabu_model` | `{{ llm_default_model }}` | Model ID passed to Ollama |
-| `composition_hermes_nabu_base_url` | `{{ llm_default_openai_uri }}` | Ollama's OpenAI-compatible endpoint (`https://ollama.<domain>/v1`, Traefik on camina in front of Malcolm) |
+| `composition_hermes_nabu_base_url` | `{{ llm_default_openai_uri }}` | Ollama's OpenAI-compatible endpoint (`https://ollama.{{ domainname_infra }}/v1`, Traefik on camina in front of Malcolm) |
 | `composition_hermes_nabu_context_length` | `64000` | Hermes' floor for agent use |
 | `composition_hermes_nabu_terminal_backend` | `local` | Shell tool backend |
 | `composition_hermes_nabu_mcp_servers` | `{}` | MCP servers for this bot |
 | `composition_hermes_nabu_disabled_toolsets` | `[]` | Toolset names to drop (`agent.disabled_toolsets`) |
 | `composition_hermes_nabu_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` (for `${ENVVAR}` in `mcp_servers`) |
 | `composition_hermes_nabu_dashboard` | `true` | Run the dashboard slot |
-| `composition_hermes_nabu_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-nabu-api.<domain>` |
+| `composition_hermes_nabu_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-nabu-api.{{ domainname_infra }}` |
 | `composition_hermes_nabu_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_nabu_matrix` | `false` | Connect the gateway to a Matrix homeserver |
-| `composition_hermes_nabu_matrix_homeserver` | `""` | e.g. `https://matrix.<domain>`; mandatory when on |
-| `composition_hermes_nabu_matrix_user_id` | `""` | e.g. `@nabu:matrix.<domain>`; mandatory when on |
+| `composition_hermes_nabu_matrix_homeserver` | `""` | e.g. `https://matrix.{{ domainname_infra }}`; mandatory when on |
+| `composition_hermes_nabu_matrix_user_id` | `""` | e.g. `@nabu:matrix.{{ domainname_infra }}`; mandatory when on |
 | `composition_hermes_nabu_matrix_allowed_users` | `[]` | Matrix IDs allowed to talk to the bot; env-only, no `config.yaml` equivalent |
 | `composition_hermes_nabu_matrix_device_id` | `""` | Pins E2EE device identity - see above |
 | `composition_hermes_nabu_matrix_require_mention` | `true` | Require `@mention` outside DMs |
@@ -196,19 +196,38 @@ Ansible templates `config.yaml` on every run, so `hermes setup` and
 `hermes config set` inside the container do not survive. Change the role
 variables instead. To hand the file back to Hermes - to run the interactive
 provider wizard, say - set `composition_hermes_nabu_manage_config: false`.
-Note that `hermes config set` routes API keys to `/opt/data/.env`, which
-`.environment_vars` overrides.
+
+## /opt/data/.env beats the container environment
+
+`hermes config set` routes API keys to `/opt/data/.env`, and that file
+**wins over `.environment_vars`** - `hermes_cli/env_loader.py` loads it with
+`override=True`. This is the opposite of the usual Docker expectation and it
+fails silently: the variable is correct in `docker exec … printenv`, while the
+process itself sees Hermes' value. `hermes setup` can append a generated
+`API_SERVER_KEY` there, which then shadows the key Ansible handed to every
+client; `tasks/main.yaml` deletes that line when the API server is enabled
+(dormant while it is off). If a variable ever behaves as though the role never
+set it, check `grep -v '^\s*#' /opt/data/.env` first. Full story in
+[`composition-hermes-jarvis`'s README](../composition-hermes-jarvis/README.md).
 
 ## DNS
 
-Registers subdomain: `hermes-nabu`
+Registers subdomains: `hermes-nabu` (dashboard) and `hermes-nabu-api` (API
+server). The API record exists even while the API server is off - the compose
+file only routes it when it is on.
 
-## Deploying to a host
+## Deploy
+
+Runs on agatha.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-agatha/core.yaml --tags composition -e target_composition=hermes-nabu
+```
 
 The host needs a Traefik (`composition-reverseproxy`) for the dashboard to be
-reachable by name, and needs to resolve and reach `ollama.<domain>`
-(`llm_default_ollama_base_url`). After the first deploy, run `infra-named` on bertha to publish the
-`hermes-nabu` CNAME.
+reachable by name, and needs to resolve and reach
+`ollama.{{ domainname_infra }}` (`llm_default_ollama_base_url`). After the
+first deploy, run `infra-named` on bertha to publish the CNAMEs.
 
 ## Removing it
 

@@ -4,9 +4,9 @@ Serves the static site from [awfulwoman/guinea-pig-weights](https://github.com/a
 
 ## Endpoint
 
-`https://guineapigs.<domainname_infra>` (internal DNS via `composition_dns_subdomains`, TLS via Traefik).
+`https://guineapigs.{{ domainname_infra }}` (internal DNS via `composition_dns_subdomains`, TLS via Traefik).
 
-## Key variables
+## Variables
 
 | Variable | Default | Description |
 |---|---|---|

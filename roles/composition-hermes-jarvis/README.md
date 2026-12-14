@@ -94,7 +94,7 @@ on any non-loopback bind and fails closed when no auth provider is configured.
 mandatory; `tasks/main.yaml` asserts they are present.
 
 The container publishes no host port. Only the shared Docker network reaches
-port 9119, and Traefik fronts that at `{{ composition_dns_subdomains[0] }}.<domain>`.
+port 9119, and Traefik fronts that at `{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`.
 
 ## Terminal backend
 
@@ -148,6 +148,21 @@ curl -s -X POST https://<homeserver>/_matrix/client/v3/login \
 ```
 
 The response's `access_token` is 1Password `App - Matrix` › `hermes jarvis token`.
+
+## Conduit (iPhone/Watch app)
+
+`composition_hermes_jarvis_conduit_push: true` installs the third-party
+[hermes-conduit-notifier](https://github.com/kaishi00/hermes-conduit-notifier)
+plugin into `/opt/data/plugins` (survives container recreation; updates come
+from `hermes plugins update` or the app). It pushes notifications, calls and
+voice to the Hermes Conduit iPhone/iPad/Watch app - **through the project's
+relay**, so keep chat text out of pushes. Pairing is a one-off manual step:
+`hermes conduit-push pair CODE`.
+
+`composition_hermes_jarvis_conduit_speech_server_url` optionally points Conduit's
+voice sessions at an OpenAI Realtime WebSocket (e.g. malcolm's
+`system-speech-to-speech`) - it has no auth of its own, so LAN only.
+`_conduit_speech_voice` pins the output voice.
 
 ## GitHub
 
@@ -223,7 +238,7 @@ choices:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `composition_hermes_jarvis_model` | `{{ llm_default_model }}` | Model ID passed to Ollama |
-| `composition_hermes_jarvis_base_url` | `{{ llm_default_openai_uri }}` | Ollama's OpenAI-compatible endpoint (`https://ollama.<domain>/v1`, Traefik on camina in front of Malcolm) |
+| `composition_hermes_jarvis_base_url` | `{{ llm_default_openai_uri }}` | Ollama's OpenAI-compatible endpoint (`https://ollama.{{ domainname_infra }}/v1`, Traefik on camina in front of Malcolm) |
 | `composition_hermes_jarvis_context_length` | `64000` | Hermes' floor for agent use |
 | `composition_hermes_jarvis_terminal_backend` | `local` | Shell tool backend |
 | `composition_hermes_jarvis_mcp_servers` | `{}` | MCP servers for this bot |
@@ -235,16 +250,19 @@ choices:
 | `composition_hermes_jarvis_auxiliary_models` | `{}` | Auxiliary task → model ID; see Model routing |
 | `composition_hermes_jarvis_delegation_model` | `""` | Subagent model; empty = inherit |
 | `composition_hermes_jarvis_dashboard` | `true` | Run the dashboard slot |
-| `composition_hermes_jarvis_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-jarvis-api.<domain>` |
+| `composition_hermes_jarvis_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-jarvis-api.{{ domainname_infra }}` |
 | `composition_hermes_jarvis_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_jarvis_matrix` | `false` | Connect the gateway to a Matrix homeserver |
-| `composition_hermes_jarvis_matrix_homeserver` | `""` | e.g. `https://matrix.<domain>`; mandatory when on |
-| `composition_hermes_jarvis_matrix_user_id` | `""` | e.g. `@jarvis:matrix.<domain>`; mandatory when on |
+| `composition_hermes_jarvis_matrix_homeserver` | `""` | e.g. `https://matrix.{{ domainname_infra }}`; mandatory when on |
+| `composition_hermes_jarvis_matrix_user_id` | `""` | e.g. `@jarvis:matrix.{{ domainname_infra }}`; mandatory when on |
 | `composition_hermes_jarvis_matrix_allowed_users` | `[]` | Matrix IDs allowed to talk to the bot; env-only, no `config.yaml` equivalent |
 | `composition_hermes_jarvis_matrix_device_id` | `""` | Pins E2EE device identity - see above |
 | `composition_hermes_jarvis_matrix_require_mention` | `true` | Require `@mention` outside DMs |
 | `composition_hermes_jarvis_matrix_allowed_rooms` / `_free_response_rooms` | `[]` | Room IDs; joined into comma-separated `config.yaml` strings |
 | `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
+| `composition_hermes_jarvis_conduit_push` | `false` | Install the Conduit push plugin - see Conduit section |
+| `composition_hermes_jarvis_conduit_speech_server_url` | `""` | OpenAI Realtime WebSocket for Conduit voice (LAN only, no auth) |
+| `composition_hermes_jarvis_conduit_speech_voice` | `""` | Output voice for Conduit voice sessions |
 
 ## Secrets
 
@@ -296,14 +314,22 @@ check `grep -v '^\s*#' /opt/data/.env` first.
 
 ## DNS
 
-Registers subdomain: `hermes-jarvis`
+Registers subdomains: `hermes-jarvis` (dashboard) and `hermes-jarvis-api` (API
+server). The API record exists even while the API server is off - the compose
+file only routes it when it is on.
 
-## Deploying to a host
+## Deploy
+
+Runs on agatha.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-agatha/core.yaml --tags composition -e target_composition=hermes-jarvis
+```
 
 The host needs a Traefik (`composition-reverseproxy`) for the dashboard to be
-reachable by name, and needs to resolve and reach `ollama.<domain>`
-(`llm_default_ollama_base_url`). After the first deploy, run `infra-named` on bertha to publish the
-`hermes-jarvis` CNAME.
+reachable by name, and needs to resolve and reach
+`ollama.{{ domainname_infra }}` (`llm_default_ollama_base_url`). After the
+first deploy, run `infra-named` on bertha to publish the CNAMEs.
 
 ## Removing it
 

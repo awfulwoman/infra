@@ -7,10 +7,11 @@
 
 ## Variables
 
-| Variable | Purpose |
-|---|---|
-| 1Password `App - HA MCP` › `secret path` | `MCP_SECRET_PATH`, e.g. `/private_<random>` (leading slash) |
-| 1Password `App - Home Assistant` › `ha-mcp token` | HA long-lived access token (Profile > Security). Admin user recommended |
+| Variable | Default | Purpose |
+|---|---|---|
+| `composition_ha_mcp_homeassistant_url` | `https://homeassistant.{{ domainname_infra }}` | Home Assistant instance the MCP server talks to |
+| 1Password `App - HA MCP` › `secret path` | *(1Password)* | `MCP_SECRET_PATH`, e.g. `/private_<random>` (leading slash) |
+| 1Password `App - Home Assistant` › `ha-mcp token` | *(1Password)* | HA long-lived access token (Profile > Security). Admin user recommended |
 
 Make the secret path with `echo "/private_$(openssl rand -hex 32)"` and store it in the 1Password field above.
 
@@ -19,7 +20,7 @@ Make the secret path with `echo "/private_$(openssl rand -hex 32)"` and store it
 - Image `ghcr.io/homeassistant-ai/ha-mcp`, pinned inline for Renovate. The image default command is stdio, so compose sets `command: ["ha-mcp-web"]`.
 - Non-root (`mcpuser`). Stateless, so ZFS policy `none`.
 - No upstream HEALTHCHECK: TCP probe on 8086 with bash.
-- HA is reached through its own Traefik name, `https://homeassistant.<domain>`.
+- HA is reached through its own Traefik name, `https://homeassistant.{{ domainname_infra }}`.
 
 ## Deploy
 
