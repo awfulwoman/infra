@@ -3,8 +3,9 @@
 Deploys [continuwuity](https://continuwuity.org/) - a community-maintained
 fork of Conduit/conduwuit - as a private, single-container Matrix homeserver.
 
-This exists for one reason: giving the Hermes agent
-([`composition-hermes-agent`](../composition-hermes-agent)) and its owner
+This exists for one reason: giving the Hermes agents
+([`composition-hermes-jarvis`](../composition-hermes-jarvis) and
+[`composition-hermes-nabu`](../composition-hermes-nabu)) and their owner
 somewhere to talk over Matrix. It is not a general-purpose chat server and it
 does not federate.
 
@@ -30,7 +31,8 @@ one.
 Because it doesn't federate, `server_name` doesn't need to be reachable by
 other homeservers or covered by `.well-known` delegation - it's just the
 Traefik subdomain (`matrix.{{ domainname_infra }}`), which is also the
-value baked into every account's Matrix ID (`@user:matrix.<domain>`).
+value baked into every account's Matrix ID
+(`@user:matrix.{{ domainname_infra }}`).
 
 ## No shell in the image
 
@@ -71,10 +73,11 @@ only takes effect for accounts created after that.
 
 The first account registered becomes the instance admin automatically
 (`admins_from_room` defaults to true - they're added to `#admin:<server_name>`).
-Register the owner's account first, then a second account for the Hermes
-agent to use. Wiring that account into the Hermes composition (a Matrix
-client/MCP tool of some kind) is a separate piece of work, not done by this
-role.
+Register the owner's account first, then the Hermes agents' accounts.
+This role does not create any of them: the Hermes compositions on agatha
+(`composition-hermes-jarvis`, `composition-hermes-nabu`) hold their own
+accounts and access tokens in 1Password `App - Matrix`
+(`hermes jarvis token`, `hermes nabu token`).
 
 ## Key variables
 
@@ -87,13 +90,11 @@ role.
 | `composition_matrix_allow_registration` | `true` | Gated by the token below |
 | `composition_matrix_registration_token` | `{{ 1Password `App - Matrix` › `registration token` }}` | Required whenever registration is open |
 
-## Vault variables
+## 1Password
 
-| Variable | Required | Description |
-|----------|----------|--------------|
-| 1Password `App - Matrix` › `registration token` | when registration is open | Static token needed to register any account |
-
-Generate it with `openssl rand -hex 32`, per `.opencode/rules/ansible-vault.md`.
+1Password `App - Matrix` holds the registration token plus the Hermes
+agents' access tokens, provisioned by
+`playbooks/utility/provision-secrets.yaml`.
 
 ## Volumes
 
@@ -105,23 +106,28 @@ Generate it with `openssl rand -hex 32`, per `.opencode/rules/ansible-vault.md`.
 
 Registers subdomain: `matrix`
 
-## Deploying to a host
+## Deploy
 
-The host needs a Traefik (`composition-reverseproxy`) for clients to reach
-it by name. Add `matrix` to that host's `compositions:` list and give it
-1Password `App - Matrix` › `registration token` in
-`inventory/host_vars/<host>/vault_matrix.yaml`:
+Runs on storage.
 
 ```bash
-ansible-vault encrypt_string "$(openssl rand -hex 32)" --name '1Password `App - Matrix` › `registration token`'
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=matrix
 ```
+
+## Deploying to a new host
+
+The host needs a Traefik (`composition-reverseproxy`) for clients to reach
+it by name. Add `matrix` to that host's `compositions:` list; the token
+comes from 1Password `App - Matrix` › `registration token`, provisioned by
+`playbooks/utility/provision-secrets.yaml`.
 
 After the first deploy, run `infra-named` on bertha to publish the `matrix`
 CNAME. Then check `docker logs matrix` for the one-time bootstrap token
 (see "Registration" above) and use it to register the owner's account
-against `https://matrix.<domain>` with any standard Matrix client - that
-account becomes the instance admin. Register the Hermes agent's account
-afterwards, using 1Password `App - Matrix` › `registration token` instead.
+against `https://matrix.{{ domainname_infra }}` with any standard Matrix
+client - that account becomes the instance admin. Register the Hermes
+agents' accounts afterwards, using 1Password `App - Matrix` ›
+`registration token` instead.
 
 ## Removing it
 
