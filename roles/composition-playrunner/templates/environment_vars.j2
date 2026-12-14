@@ -1,0 +1,21 @@
+TZ="Europe/Berlin"
+
+# Paths are the mounts declared in docker-compose.yaml.j2.
+PLAYRUNNER_STATE_DIR="/var/lib/playrunner"
+PLAYRUNNER_TOKENS_FILE="/var/lib/playrunner/tokens.yaml"
+PLAYRUNNER_ANSIBLE_KEY_FILE="/run/secrets/ssh/id_ed25519"
+PLAYRUNNER_ANSIBLE_TMP="/tmp/ansible"
+PLAYRUNNER_ANSIBLE_CONTROL_DIR="/tmp/ansible-cp"
+
+# What the service runs (§3): the composition decides, never a request.
+PLAYRUNNER_REPO_URL="{{ composition_playrunner_repo_url }}"
+PLAYRUNNER_REF="{{ composition_playrunner_ref }}"
+PLAYRUNNER_BASE_DIR="{{ composition_playrunner_base_dir }}"
+
+# How long a graceful shutdown waits for the active run. Below the compose
+# stop_grace_period, which is what Docker enforces.
+PLAYRUNNER_DRAIN_SECONDS="{{ composition_playrunner_drain_seconds }}"
+
+# The global extra-vars allowlist (§6.2). A change here is a redeploy, so
+# callers see it in GET /api/v1/info.
+PLAYRUNNER_EXTRA_VARS_ALLOWED="{{ composition_playrunner_extra_vars_allowed }}"

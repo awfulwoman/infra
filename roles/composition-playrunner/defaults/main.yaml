@@ -1,0 +1,49 @@
+# code: language=ansible
+# Playrunner runs Ansible playbooks from reviewed main through a REST API, by
+# path. Design: meta/specs/playrunner/01-design.md. The service itself is
+# awfulwoman/playrunner.
+
+composition_name: playrunner
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+# Reachable from the tailnet and the LAN via Traefik; never the public internet.
+composition_dns_subdomains:
+  - playrunner
+
+# Pinned literally so Renovate can bump it. The image is built, tested and
+# pushed by playrunner/.github/workflows/docker.yml on a v* tag.
+composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.1.0
+
+# The image builds this user (Dockerfile ARG USER_UID). Everything the
+# container reads must be readable by it, and the state directory writable.
+composition_playrunner_uid: "1000"
+composition_playrunner_gid: "1000"
+
+# The infra repo playbooks run from: a bare --mirror the app fetches inside
+# the container, so no credentials are needed (the repo is public).
+composition_playrunner_repo_url: "https://github.com/awfulwoman/infra.git"
+composition_playrunner_ref: main
+composition_playrunner_base_dir: playbooks
+
+# How long a graceful shutdown waits for the active run (§5.5); the compose
+# stop_grace_period stays above it.
+composition_playrunner_drain_seconds: 240
+composition_playrunner_stop_grace_period: 260
+
+# Extra vars callers may set, the global allowlist (§6.2). A change here is a
+# redeploy, which is auditable rather than silent.
+composition_playrunner_extra_vars_allowed: "target_composition"
+
+# One item holds the key pair and the vault password; the actor tokens are
+# fields on the same item, one per caller. Made by hand (it holds a key pair):
+# see README.md.
+composition_playrunner_secret_item: "Global - Playrunner"
+composition_playrunner_private_key: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'private key') }}"
+composition_playrunner_public_key: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'public key') }}"
+composition_playrunner_vault_password: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'vault password') }}"
+composition_playrunner_actors: []
+# Each entry: {actor: <name>, scopes: [read, run], token: <secret>}, e.g.
+#   - actor: opencode
+#     scopes: [read, run]
+#     token: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'token opencode') }}"
+# Every run records its actor (§6.3); tokens load once at start-up.

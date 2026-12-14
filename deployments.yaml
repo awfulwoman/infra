@@ -45,12 +45,12 @@ deployments:
   # on different hosts on purpose, so both can run at once.
   - id: smoke-camina
     summary: Harmless check that a deployment reaches camina and streams
-    playbook: playbooks/utility/deployer-smoke.yaml
+    playbook: playbooks/utility/playrunner-smoke.yaml
     hosts: [minipc-8gb-camina]
     timeout_seconds: 300
 
   - id: smoke-malcolm
     summary: Harmless check that a deployment reaches the Mac mini and streams
-    playbook: playbooks/utility/deployer-smoke.yaml
+    playbook: playbooks/utility/playrunner-smoke.yaml
     hosts: [apple-macmini-m4-16gb-malcolm]
     timeout_seconds: 300

@@ -1,0 +1,15 @@
+# A run that proves the path end to end without changing anything: the deploy
+# key reaches the host, Ansible runs, and the output streams. Fleet-wide by
+# design (`hosts: all`), so the API requires a limit — one host per smoke run.
+- name: Playrunner smoke test
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Read the host's kernel
+      ansible.builtin.command: uname -sr
+      register: playrunner_smoke_uname
+      changed_when: false
+
+    - name: Report what playrunner reached
+      ansible.builtin.debug:
+        msg: "playrunner reached {{ inventory_hostname }}: {{ playrunner_smoke_uname.stdout }}"

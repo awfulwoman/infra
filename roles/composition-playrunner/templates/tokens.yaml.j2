@@ -1,0 +1,9 @@
+# code: language=ansible-jinja
+# The tokens file (§6.3): per-agent tokens, loaded once at start-up. Every run
+# records its actor; a token change is a redeploy, which is auditable.
+actors:
+{% for actor in composition_playrunner_actors %}
+  - actor: {{ actor.actor }}
+    token: {{ actor.token }}
+    scopes: [{% for scope in actor.scopes | default(['read', 'run']) %}{{ scope }}{{ ", " if not loop.last }}{% endfor %}]
+{% endfor %}
