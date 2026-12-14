@@ -68,7 +68,6 @@ Every deployed file is an Ansible template (`ansible.builtin.template`), except 
 
 - `fonts/pixelmix.ttf` and `fonts/pixelmix_bold.ttf` — used by the LED matrix display on `device-display-charlie-work`
 - `uart_read_line_sensor.h` — a custom UART line-reader component, included by `device-controller-projector`
-- `viewsonic_projector.h` — not used by any device config today, with content identical to `uart_read_line_sensor.h`. It stays because it existed on the server already. It is a candidate for removal.
 
 ## Ports
 

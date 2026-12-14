@@ -36,6 +36,3 @@ network_netplan_mode: "{{ 'static' if (host_ipv4 | default('', true)) else 'dhcp
 
 # Additional static IP addresses (CIDRs) to assign to the primary interface alongside DHCP or static
 host_ipv4_extra: []
-
-# Auto-apply via handler
-network_netplan_auto_apply: true

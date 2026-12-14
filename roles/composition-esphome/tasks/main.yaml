@@ -80,7 +80,6 @@
     group: "{{ ansible_user }}"
   loop:
     - uart_read_line_sensor.h
-    - viewsonic_projector.h
 
 # ----------------------------
 # Start composition
