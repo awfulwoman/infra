@@ -84,3 +84,11 @@ ssh <host> 'docker exec scrutiny /opt/scrutiny/bin/scrutiny-collector-metrics ru
 The two are complementary and do not conflict. `system-smartmontools` runs
 `smartd` on the host and emails on failure. Scrutiny keeps the metric history
 and renders the dashboard. Both read SMART data, neither writes to the drives.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=scrutiny
+```

@@ -29,7 +29,7 @@ database and stored keys are unaffected.
 
 ## Secrets
 
-In `inventory/group_vars/infra/vault_composition_semaphore.yaml`:
+Read by the role defaults via `onepassword_connect` (SMTP credentials via `mail_account_personal` in `inventory/group_vars/infra/core.yaml`):
 
 | Variable | Purpose |
 |----------|---------|
