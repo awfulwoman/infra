@@ -182,6 +182,9 @@ zfs:
             policy: none
           mcp-weather:
             policy: none
+          # Only the sqlite-vec embedding index; sync_embeddings rebuilds it.
+          paperless-mcp:
+            policy: none
           # Rebuilt daily from the public sheet; the data lives in git and the image.
           guinea-pig-weights:
             policy: none
@@ -440,6 +443,7 @@ compositions:
   - mail-archive-server
   - gateway
   - paperless-ngx
+  - paperless-mcp
   - vikunja
   - authentik
   - gatus

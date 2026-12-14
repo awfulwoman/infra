@@ -1,0 +1,20 @@
+# code: language=ansible
+composition_name: paperless-mcp
+
+composition_dns_subdomains:
+  - paperlessmcp
+
+# The same 1Password item and field composition-paperless-ngx uses for its own
+# admin token, deliberately: in HTTP mode this is the *indexer* token, which
+# builds the shared embedding index and gates sync_embeddings. Each client
+# still authenticates per request with its own token (see README).
+composition_paperless_mcp_api_token: "{{ lookup('onepassword_connect', 'App - Paperless-ngx', 'api token') }}"
+
+# Paperless-ngx 3.5.1's native REST API version is 10. Upstream defaults to 9
+# so one build serves 2.x and 3.x; naming 10 here skips its translation layer.
+composition_paperless_mcp_api_version: 10
+
+# Semantic search: the same local model composition-agentmemory uses, over
+# malcolm's Ollama. embeddinggemma emits 768-dimension vectors.
+composition_paperless_mcp_embedding_model: "embeddinggemma"
+composition_paperless_mcp_embedding_dimensions: 768

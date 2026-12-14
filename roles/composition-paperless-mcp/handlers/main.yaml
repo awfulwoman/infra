@@ -1,0 +1,5 @@
+# code: language=ansible
+- name: Restart paperless-mcp
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: restarted

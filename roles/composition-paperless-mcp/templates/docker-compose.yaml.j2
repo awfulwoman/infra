@@ -1,0 +1,34 @@
+# code: language=ansible
+name: "{{ composition_name }}"
+services:
+  paperless-mcp:
+    container_name: paperless-mcp
+    image: ghcr.io/orellbuehler/paperless-mcp:1.10.3
+    restart: unless-stopped
+    env_file: .environment_vars
+    volumes:
+      # Vector index (sqlite-vec) and, if ever configured, OAuth state.
+      - "{{ composition_config }}/data:/data"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.paperless-mcp.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.paperless-mcp.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.paperless-mcp.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.paperless-mcp.loadbalancer.server.port=3001"
+    networks:
+      - "{{ default_docker_network }}"
+    healthcheck:
+      # An Alpine image with no bash, and no path that answers 2xx: GET / is
+      # 404 and GET /mcp is 401 without a token, so `wget --spider` fails by
+      # design. Probe the listening socket instead, as busybox nc supports -z.
+      test: ["CMD", "nc", "-z", "127.0.0.1", "3001"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

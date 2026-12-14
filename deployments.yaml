@@ -52,6 +52,14 @@ deployments:
     hosts: [minipc-8gb-camina]
     timeout_seconds: 3600
 
+  - id: storage-paperless-mcp
+    summary: Deploy the paperless-mcp composition on storage
+    playbook: playbooks/hosts/server-64gb-storage/core.yaml
+    hosts: [server-64gb-storage]
+    tags: [composition]
+    extra_vars:
+      target_composition: paperless-mcp
+
   # The smoke pair proves the path end to end without changing anything: the
   # deploy key reaches the host, Ansible runs, and the output streams. They are
   # on different hosts on purpose, so both can run at once.

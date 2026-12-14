@@ -1,0 +1,36 @@
+# code: language=ansible
+TZ="Europe/Berlin"
+
+# -------------------------------------------------------------------
+# Paperless-ngx
+# The webserver's service name on the shared Docker network, so this
+# never leaves the host and needs no TLS. `webserver` rather than the
+# container name: Paperless 3.x answers 400 to any Host header outside
+# PAPERLESS_ALLOWED_HOSTS, which lists that service name.
+# -------------------------------------------------------------------
+PAPERLESS_URL="http://webserver:8000"
+PAPERLESS_TOKEN="{{ composition_paperless_mcp_api_token }}"
+PAPERLESS_API_VERSION="{{ composition_paperless_mcp_api_version }}"
+
+# -------------------------------------------------------------------
+# MCP transport
+# Clients authenticate per request with their own Paperless token, so
+# there is no server-side credential to hand out.
+# -------------------------------------------------------------------
+MCP_TRANSPORT="http"
+PORT="3001"
+PAPERLESS_MCP_DATA="/data"
+# DNS-rebinding protection: the only Host header Traefik forwards.
+MCP_ALLOWED_HOSTS="{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
+
+# -------------------------------------------------------------------
+# Semantic search
+# Embeddings come from malcolm over the same HTTPS name every other
+# consumer uses; the index is built with sync_embeddings, run once
+# with the admin token above.
+# -------------------------------------------------------------------
+EMBEDDINGS_ENABLED="true"
+EMBEDDING_PROVIDER="ollama"
+OLLAMA_URL="{{ llm_default_ollama_base_url }}"
+EMBEDDING_MODEL="{{ composition_paperless_mcp_embedding_model }}"
+EMBEDDING_DIMENSIONS="{{ composition_paperless_mcp_embedding_dimensions }}"
