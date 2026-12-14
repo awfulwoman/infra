@@ -1,6 +1,6 @@
 # Downloads
 
-The full *arr media automation stack, with all torrent traffic routed through an iVPN WireGuard VPN through [Gluetun](https://github.com/qdm12/gluetun). Downloads land in a shared media path, which Jellyfin and Audiobookshelf read from.
+The full *arr media automation stack, with all torrent traffic routed through an iVPN WireGuard VPN through [Gluetun](https://github.com/qdm12/gluetun). Downloads land in a shared media path, which Silo (the media server) serves from.
 
 ## Services
 
@@ -20,9 +20,9 @@ The full *arr media automation stack, with all torrent traffic routed through an
 
 ## VPN
 
-qBittorrent and Transmission run with `network_mode: service:gluetun`. All their traffic exits through iVPN WireGuard. Radarr, Sonarr, and Lidarr wait for Gluetun to become healthy before they start.
+qBittorrent and Transmission run with `network_mode: service:gluetun`. All their traffic exits through iVPN WireGuard. Radarr, Sonarr, and Lidarr wait for Prowlarr and Gluetun to become healthy before they start.
 
-VPN credentials are vault-encrypted in `inventory/group_vars/infra/vault_external_ivpn.yaml`:
+VPN credentials are read from 1Password at playbook runtime (`onepassword_connect` lookups in the compose template):
 
 | Variable | Purpose |
 |----------|---------|
@@ -52,5 +52,13 @@ The role deploys a `custom-cont-init.d` script (`templates/qbittorrent-remove-lo
 ## Integrations
 
 - **Traefik**: Exposes each service at its own subdomain on `{{ domainname_infra }}`, with Let's Encrypt TLS.
-- **Audiobookshelf** (`composition-audiobookshelf`): Reads from `{{ shared_media_path }}/audiobooks`, which librofm-downloader writes to.
-- **Jellyfin**: Shares the same `{{ shared_media_path }}` for movies, TV, and music.
+- **Silo** (`composition-silo`): Mounts `{{ shared_media_path }}` read-only and serves the movies, TV and music the *arr apps fetch.
+- **Audiobooks**: `librofm-downloader` syncs Libro.fm purchases into `{{ shared_media_path }}/audiobooks`; Shelfarr also serves requests into it and `{{ shared_media_path }}/books`.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=downloads
+```

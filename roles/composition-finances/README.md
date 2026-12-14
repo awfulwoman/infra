@@ -9,7 +9,7 @@ This role deploys [Firefly III](https://www.firefly-iii.org/), a self-hosted per
 | **firefly_iii_core** | Main Firefly III application | `8983` (localhost only) |
 | **firefly_iii_db** | MariaDB database | — |
 | **firefly_iii_importer** | CSV/CAMT data importer UI | `8111` (localhost only) |
-| **cron** | Alpine cron container — triggers recurring transaction jobs daily at 03:00 | — |
+| **firefly_iii_cron** | Alpine cron container — triggers recurring transaction jobs daily at 03:00 | — |
 
 ## Key Variables
 
@@ -18,13 +18,13 @@ This role deploys [Firefly III](https://www.firefly-iii.org/), a self-hosted per
 | 1Password `App - Firefly III` › `cron token` | Token for the Firefly III cron endpoint |
 | 1Password `App - Firefly III` › `db password` | MariaDB password |
 | 1Password `App - Firefly III` › `app key` | Laravel application encryption key (32 chars) |
+| 1Password `App - Firefly III` › `access token` | `FIREFLY_III_ACCESS_TOKEN`, how the importer talks to the core |
 | `firefly_app_url` | Public URL; password-reset links are built from it |
 | `firefly_mail_*` | SMTP relay (mailbox.org, port 465), shared with nullmailer |
 | `firefly_log_level` | `notice` normally; `debug` to recover a reset link if SMTP breaks |
 | `firefly_enablebanking_item` | Title of the 1Password item holding the Enable Banking credentials |
 
-You must set the three vault variables (they default to `null`). Store them in
-Ansible Vault.
+All Firefly secrets are read from 1Password via `onepassword_connect` lookups at playbook runtime.
 
 ## Enable Banking
 
@@ -78,7 +78,7 @@ fails the importer's own public-IP check and is dropped.
 Firefly III enforces a 16-character minimum password, and
 [you cannot lower the minimum](https://docs.firefly-iii.org/references/faq/firefly-iii/using/).
 There is no artisan command to set a password. The reset flow at
-`https://firefly.<domain>/password/reset` is the only recovery path, which is
+`https://firefly.{{ domainname_infra }}/password/reset` is the only recovery path, which is
 why the SMTP config above matters. Any replacement password must have at
 least 16 characters, or the reset form rejects it.
 
@@ -91,7 +91,7 @@ ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml \
   --tags composition -e target_composition=finances \
   -e firefly_mail_mailer=log -e firefly_log_level=debug
 
-# 2. Request a reset at https://firefly.<domain>/password/reset
+# 2. Request a reset at https://firefly.{{ domainname_infra }}/password/reset
 
 # 3. Read the link out of the log
 ssh server-64gb-storage \
@@ -117,3 +117,11 @@ run `DELETE FROM password_resets;` in the `firefly` database.
 
 - **Traefik**: Firefly III at `firefly.{{ domainname_infra }}`, importer at `firefly-importer.{{ domainname_infra }}`, both with Let's Encrypt TLS.
 - **N26 import config**: A pre-built import configuration for N26 CSV exports is included at `files/n26_firefly_import_config.json`. You can load it directly in the importer UI.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=finances
+```

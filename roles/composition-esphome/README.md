@@ -80,3 +80,11 @@ Host networking — dashboard listens on `6052`.
 |------|---------|
 | `{{ composition_config }}/esphome` | ESPHome device configs, secrets, packages, fonts, includes |
 | `/etc/localtime` | Timezone (read-only) |
+
+## Deploy
+
+Runs on homebrain.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-homebrain/core.yaml --tags composition -e target_composition=esphome
+```

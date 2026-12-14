@@ -11,6 +11,8 @@ This role provides shared setup tasks that every `composition-*` role depends on
 - Sets correct directory ownership.
 - Calculates composition paths.
 
+It also carries the `Restart Traefik` handler that the composition roles notify after starting their Compose project, so a Traefik restart behaves the same everywhere. `allow_duplicates: true` in `meta/main.yaml` lets the role run once per composition in a single playbook run.
+
 ## Usage
 
 Playbooks do not use this role directly. Instead, each `composition-*` role declares it as a dependency in its `meta/main.yaml`:
@@ -32,6 +34,7 @@ dependencies:
 
 - `compositions_dataset`: ZFS dataset path for all compositions (default: `fastpool/compositions`)
 - `default_docker_network`: Name of the shared Docker network (default: `guineanet`)
+- `composition_config_mode` (default: `0774`): Mode of the composition's config directory. Keeps the execute bit for "others": a container service account is neither owner nor group, and without it cannot traverse the bind mount (Silo's PostgreSQL lost its data directory this way). A composition whose image needs a different mode can override it.
 
 ### Set by this role
 
