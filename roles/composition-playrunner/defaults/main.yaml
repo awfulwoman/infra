@@ -37,13 +37,13 @@ composition_playrunner_extra_vars_allowed: "target_composition"
 # One item holds the key pair and the vault password; the actor tokens are
 # fields on the same item, one per caller. Made by hand (it holds a key pair):
 # see README.md.
-composition_playrunner_secret_item: "Global - Playrunner"
-composition_playrunner_private_key: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'private key') }}"
-composition_playrunner_public_key: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'public key') }}"
-composition_playrunner_vault_password: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'vault password') }}"
+composition_playrunner_secret_item: "Global - Ansible"
+composition_playrunner_private_key: "{{ lookup('onepassword_connect', 'Global - Ansible', 'private key') }}"
+composition_playrunner_public_key: "{{ lookup('onepassword_connect', 'Global - Ansible', 'public key') }}"
+composition_playrunner_vault_password: "{{ lookup('onepassword_connect', 'Global - Ansible', 'vault password') }}"
 composition_playrunner_actors: []
 # Each entry: {actor: <name>, scopes: [read, run], token: <secret>}, e.g.
 #   - actor: opencode
 #     scopes: [read, run]
-#     token: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'token opencode') }}"
+#     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 # Every run records its actor (§6.3); tokens load once at start-up.

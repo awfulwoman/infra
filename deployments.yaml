@@ -35,7 +35,7 @@ deployments:
       target_composition: opencode
 
   # Scoped like camina-opencode: system-compositions reads target_composition
-  # and deploys only the playrunner role. Needs the Global - Playrunner
+  # and deploys only the playrunner role. Needs the Global - Ansible
   # 1Password item to exist (roles/composition-playrunner/README.md).
   - id: camina-playrunner
     summary: Deploy the playrunner composition on camina

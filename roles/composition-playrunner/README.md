@@ -53,7 +53,7 @@ reused — install both halves into the new item — or a fresh pair generated:
 # 1. The key pair. No passphrase: the container has no agent.
 ssh-keygen -t ed25519 -N '' -C 'playrunner (fleet)' -f /tmp/playrunner-key
 
-# 2. In 1Password, create a Secure Note "Global - Playrunner" in the Infra
+# 2. In 1Password, create a Secure Note "Global - Ansible" in the Infra
 #    vault with the fields above. Paste /tmp/playrunner-key into `private key`
 #    (a *Text* field: a *Password* field collapses it onto one line) and
 #    /tmp/playrunner-key.pub into `public key`; copy the vault password from
@@ -68,7 +68,7 @@ Actors are declared per host (or in group vars) — every run records its actor:
 composition_playrunner_actors:
   - actor: opencode
     scopes: [read, run]
-    token: "{{ lookup('onepassword_connect', 'Global - Playrunner', 'token opencode') }}"
+    token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 ```
 
 A token change restarts the service, so token churn is auditable rather than
