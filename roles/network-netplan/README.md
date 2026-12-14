@@ -1,11 +1,28 @@
 # network-netplan
 
-Configures network interfaces using netplan.
+Configures a host's network interfaces with netplan, rendered by systemd-networkd. The role builds the primary interface configuration automatically from the flat host-identity variables (`host_ipv4`, `host_primary_interface`, `host_ipv4_subnet`), deep-merges any `network_netplan_config` override over it, and writes a single file: `/etc/netplan/50-primary-interface.yaml`. A handler applies it on change.
 
-## Mode Detection (primary interface)
+The role also clears competing netplan sources: it disables cloud-init's network configuration, removes `/etc/netplan/50-cloud-init.yaml` and the Ubuntu installer's `/etc/netplan/00-installer-config.yaml`, and stops and disables NetworkManager when present. Netplan merges every file in `/etc/netplan`, so a stale installer file silently combines with — and can override — this role's config.
 
-- **Static IP:** When `host_ipv4` is defined and non-empty
-- **DHCP:** When `host_ipv4` is undefined or empty
+## Modes
+
+The primary interface is configured when `host_ipv4` is set — the normal case in this inventory. `network_netplan_mode` picks how:
+
+- **Static** (the default when `host_ipv4` is set): the interface gets `host_ipv4/host_ipv4_subnet`, a default route via `network_netplan_gateway`, and `network_netplan_nameservers`.
+- **DHCP** (explicit `network_netplan_mode: dhcp`): the interface gets `dhcp4: true` plus `network_netplan_nameservers`. The default route comes from the upstream DHCP server, not from `network_netplan_gateway`. Used where a static default route would be wrong — for example bertha's WAN, where the gateway would point at bertha itself.
+
+Without `host_ipv4`, the role fails unless `network_netplan_config` provides the whole interface configuration.
+
+## Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `network_netplan_config` | `{}` | Sparse override in netplan-native format, deep-merged over the auto-generated config |
+| `network_netplan_renderer` | `networkd` | Netplan renderer |
+| `network_netplan_gateway` | `192.168.1.1` | Default-route gateway for static mode |
+| `network_netplan_nameservers` | `[192.168.1.1]` | DNS resolvers, written in both modes |
+| `network_netplan_mode` | auto | `static` when `host_ipv4` is set, else `dhcp`; override to pin it |
+| `host_ipv4_extra` | `[]` | Extra static CIDRs on the primary interface, in both modes |
 
 ## Design Notes
 
@@ -16,10 +33,6 @@ variable. Other roles use it too, for example `infra-named` for DNS A and
 PTR records, and these roles iterate `hostvars` across all hosts. If this
 variable were buried inside a role-specific dict, it would break those
 consumers and make the inventory harder to read.
-
-The role derives the primary interface configuration automatically from
-`host_ipv4`, `host_primary_interface`, and `host_ipv4_subnet`, at runtime,
-through `set_fact`.
 
 ### How the config is built
 
@@ -32,43 +45,26 @@ This approach is necessary because Ansible YAML files cannot use variable
 expressions as dict keys. As a result, the role must assemble the
 interface-name-keyed structure that netplan requires at task execution time.
 
-## Additional IP addresses
+### Merge semantics of `network_netplan_config`
 
-Set `host_ipv4_extra` in `host_vars` to assign extra static CIDRs to the primary interface, alongside DHCP or the primary static IP. This works in both modes.
-
-```yaml
-# Hetzner Cloud: DHCP primary + routed additional IP
-network_netplan_mode: dhcp
-host_ipv4_extra:
-  - 78.47.163.140/32
-```
-
-## Multi-interface / custom config
-
-Set `network_netplan_config` in `host_vars` using netplan-native format.
-This is deep-merged over the auto-generated primary interface config.
+`combine(recursive=true)` merges nested dicts key by key and replaces
+scalars and lists. Under `ethernets`, that means: an interface key that
+exists in `network_netplan_config` replaces the auto-generated entry of the
+same name, and additional interface keys add interfaces. An interface
+defined under a *different* name than `host_primary_interface` therefore
+does not remove the auto-generated entry — both end up in the file. Hosts
+that fully own their interfaces (such as bertha, the multi-NIC router)
+either keep `host_primary_interface` on an interface the config also defines,
+or override every relevant key.
 
 ```yaml
-# Single-NIC override (e.g. custom gateway)
+# bertha: WAN stays DHCP (default route from upstream), LAN is static
 network_netplan_config:
   ethernets:
-    eth0:
-      routes:
-        - to: default
-          via: 10.0.0.1
-
-# Multi-NIC (replaces auto-generated ethernets entirely)
-network_netplan_config:
-  ethernets:
-    eth0:          # WAN
+    enp2s0:
       dhcp4: true
-    eth1:          # LAN
+    enp1s0f0:
       addresses: [192.168.1.1/24]
       nameservers:
-        addresses: [1.1.1.1]
+        addresses: [192.168.1.1]
 ```
-
-Note: `combine(recursive=true)` replaces lists and dicts at the key level.
-Because of this, defining `ethernets` in `network_netplan_config` fully
-replaces the auto-generated single-interface entry. Multi-NIC hosts own
-their complete interface definition.

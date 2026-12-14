@@ -9,3 +9,4 @@ Hosts that route packets between network interfaces need this setting. Examples 
 - The role always enables `net.ipv4.ip_forward = 1`. It has no variables.
 - The task file includes IPv6 forwarding (`net.ipv6.ip_forward`), but comments it out.
 - This role is deliberately narrow: single-purpose, with no configuration surface.
+- No playbook currently runs it. bertha, the only router, enables forwarding itself through [`network-routing-basic`](../network-routing-basic/README.md). It is kept as a minimal single-purpose role for hosts that need forwarding without the rest of the router setup.

@@ -1,8 +1,8 @@
 # network-macos-static
 
 This role sets a static IPv4 configuration on a macOS host, using
-`networksetup`. It keys this off the existing `host_ipv4` and
-`host_ipv4_extra` inventory variables.
+`networksetup`. It keys this off the existing `host_ipv4` inventory
+variable.
 
 ## Why this exists
 
@@ -11,6 +11,17 @@ has no netplan equivalent. Because of this, hosts like
 `apple-macmini-m4-16gb-malcolm` only ever got `host_ipv4` as an Ansible
 connection variable. Nothing configured the interface itself, so the address
 was whatever the DHCP server assigned, and re-assigned, for that MAC address.
+
+## Variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `network_macos_static_service` | `Ethernet` | Network *service* name, as listed by `networksetup -listallnetworkservices` |
+| `network_macos_static_netmask` | `255.255.255.0` | Subnet mask for the manual configuration |
+| `network_macos_static_gateway` | `192.168.1.1` | Router address |
+| `network_macos_static_nameservers` | `[192.168.1.1]` | DNS servers, applied with `networksetup -setdnsservers` |
+
+The role fails early when `host_ipv4` is not set.
 
 ## Design Notes
 
@@ -27,3 +38,9 @@ was whatever the DHCP server assigned, and re-assigned, for that MAC address.
 - The role sets DNS explicitly. Once IPv4 is set to Manual, macOS does not
   fall back to DHCP-provided DNS servers. If DNS is left unset after this
   role runs, name resolution breaks.
+
+## Deploy
+
+```bash
+ansible-playbook playbooks/hosts/apple-macmini-m4-16gb-malcolm/core.yaml --tags network-macos-static
+```

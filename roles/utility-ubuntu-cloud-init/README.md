@@ -42,7 +42,7 @@ ansible-playbook playbooks/utility/ubuntu-cloud-init.yaml \
 | `ubuntu_cloud_init_prefix` | `24` | Subnet prefix length |
 | `ubuntu_cloud_init_gateway` | `""` | Default gateway |
 | `ubuntu_cloud_init_interface` | `eth0` | Network interface name (check `ip link` on the target) |
-| `ubuntu_cloud_init_dns` | `[1.1.1.1, 8.8.8.8]` | DNS resolvers |
+| `ubuntu_cloud_init_dns` | `[192.168.1.1]` | DNS resolvers |
 
 ## Static IP example
 
