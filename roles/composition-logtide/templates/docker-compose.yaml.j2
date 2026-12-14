@@ -6,7 +6,7 @@ services:
   postgres:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
-    image: timescale/timescaledb:2.32.2-pg16
+    image: timescale/timescaledb:2.32.3-pg16
     container_name: logtide-postgres
     restart: unless-stopped
     env_file: .environment_vars
