@@ -54,3 +54,9 @@ role's Wyoming service and venv.
 
 - macOS only (launchd). No Linux/systemd implementation exists — `tasks/main.yaml` only includes
   `install-macos.yaml` when `ansible_facts['os_family'] == 'Darwin'`.
+
+## Deploy
+
+```bash
+ansible-playbook playbooks/hosts/apple-macmini-m4-16gb-malcolm/core.yaml --tags system-tts-pocket-tts
+```

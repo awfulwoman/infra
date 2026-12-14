@@ -41,7 +41,7 @@ alone.
 |---|---|---|
 | `syncthing_folders` | `group_vars/infra/core.yaml` | Folder list: `id`, `label`, `path`, `hosts`, `ignores`, optional `rescan_interval` (seconds; omitted = leave Syncthing's own value) |
 | `syncthing_api_key` | 1Password `App - Syncthing` › `api key` | Shared key; each daemon gets it as `STGUIAPIKEY` |
-| `syncthing_gui_user` / `syncthing_gui_password` | defaults / vault | Web UI login |
+| `syncthing_gui_user` / `syncthing_gui_password` | defaults / 1Password `Infra - Syncthing` › `password` | Web UI login |
 | `syncthing_api_url` | instance host_vars | Overrides the Traefik endpoint |
 | `syncthing_api_validate_certs` | instance host_vars | `false` for a self-signed endpoint |
 | `syncthing_folder_root` | instance host_vars | The root Syncthing sees for folder paths (default `/var/syncthing`) |
