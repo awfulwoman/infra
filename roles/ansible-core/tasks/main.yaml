@@ -41,7 +41,7 @@
 # Collections need `ansible-galaxy collection install`, and without it they never
 # reach ansible_collections_path. The controller happens to work anyway because
 # Debian's ansible package ships its collections in dist-packages, but anything
-# that sees only this path — the deployer mounts it into its container — cannot
+# that sees only this path — playrunner mounts it into its container — cannot
 # resolve them.
 - name: Install Ansible Galaxy roles
   when: ansible_path is defined
@@ -57,7 +57,7 @@
 # configured path as satisfying the requirement, and then writes no copy into the
 # target path. Debian's ansible ships its collections in dist-packages, so
 # without the flag ansible_collections_path keeps only the six that Debian does
-# not have, and anything that mounts that path alone — the deployer — still
+# not have, and anything that mounts that path alone — playrunner — still
 # cannot resolve the rest.
 #
 # The cost is that this fetches the requirements on every run, into the first

@@ -93,10 +93,6 @@ zfs:
           # off-site push.
           opencode:
             policy: critical
-          # Run history and artifacts: the audit trail of what was deployed
-          # when. The deploy clone beside them is recreatable.
-          deployer:
-            policy: high
           # Run history, artifacts and the mirror of reviewed main: the audit
           # trail of what ran when. The mirror re-clones; the runs do not.
           playrunner:
@@ -189,15 +185,10 @@ compositions:
   # The opencode server every agent session attaches to. Binds the tailnet
   # address only; no Traefik route.
   - opencode
-  # ID-only deployments for agents: a reviewed catalog beside the playbooks,
-  # bound to loopback and the tailnet. See roles/composition-deployer.
-  # Retired at the cutover (meta#41); until then deployer and playrunner
-  # run side by side.
-  - deployer
   # Playbooks from reviewed main through a REST API, by path: tags,
   # allowlisted extra vars and a limit validated at submit, host-set locking
-  # with informative 409s, streamed output, per-agent tokens. Deployer's
-  # replacement. See roles/composition-playrunner.
+  # with informative 409s, streamed output, per-agent tokens. The deployer's
+  # replacement (awfulwoman/deployer, archived); agents call it directly. See roles/composition-playrunner.
   - playrunner
   - composition: reverseproxy
     labels:

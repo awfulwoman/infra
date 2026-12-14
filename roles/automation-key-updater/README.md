@@ -56,4 +56,4 @@ automation_key_updater_deployer_key_path: "/etc/automation-keys/deployer.pub"
 
 - GitHub Issue: #157, #444
 - Used by: `bootstrap-ubuntu-server`
-- Consumer of the deployer key: `composition-deployer`
+- Consumer of the deploy key: `composition-playrunner`
