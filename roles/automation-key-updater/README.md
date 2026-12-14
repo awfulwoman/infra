@@ -35,7 +35,7 @@ automation_key_updater_cron_minute: "15"
 # The deployer's public key, read on the controller and installed for the cron
 # script. The item may not exist yet (a host bootstrapped before it): that is a
 # warning, not a failure.
-automation_key_updater_deployer_item: "Global - Deployer"
+automation_key_updater_deployer_item: "Global - Ansible"
 automation_key_updater_deployer_key_path: "/etc/automation-keys/deployer.pub"
 ```
 

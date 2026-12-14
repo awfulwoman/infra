@@ -105,8 +105,8 @@ composition_gateway_semaphore_token: "{{ lookup('onepassword_connect', 'App - Se
 # address its own DNS answer would give is not listening.
 composition_gateway_deployer_host: "{{ hostvars['minipc-8gb-camina'].host_tailscale_ipv4 }}"
 composition_gateway_deployer_base_url: "http://{{ composition_gateway_deployer_host }}:8096"
-composition_gateway_deployer_read_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'read token') }}"
-composition_gateway_deployer_deploy_token: "{{ lookup('onepassword_connect', 'Global - Deployer', 'deploy token') }}"
+composition_gateway_deployer_read_token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'read token') }}"
+composition_gateway_deployer_deploy_token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'deploy token') }}"
 
 # Bearer tokens the server enforces on /mcp, one per calling client. Rendered into
 # GATEWAY_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names the caller

@@ -29,12 +29,12 @@ composition_deployer_repo_url: "https://github.com/awfulwoman/infra.git"
 # Ansible; the public half is installed on hosts by automation-key-updater; the
 # vault password is a copy (the controller's file stays the trust anchor) and
 # the two bearer tokens are its own. See README.md for the fields.
-composition_deployer_secret_item: "Global - Deployer"
-composition_deployer_private_key: "{{ lookup('onepassword_connect', 'Global - Deployer', 'private key') }}"
-composition_deployer_public_key: "{{ lookup('onepassword_connect', 'Global - Deployer', 'public key') }}"
-composition_deployer_vault_password: "{{ lookup('onepassword_connect', 'Global - Deployer', 'vault password') }}"
-composition_deployer_token_read: "{{ lookup('onepassword_connect', 'Global - Deployer', 'read token') }}"
-composition_deployer_token_deploy: "{{ lookup('onepassword_connect', 'Global - Deployer', 'deploy token') }}"
+composition_deployer_secret_item: "Global - Ansible"
+composition_deployer_private_key: "{{ lookup('onepassword_connect', 'Global - Ansible', 'private key') }}"
+composition_deployer_public_key: "{{ lookup('onepassword_connect', 'Global - Ansible', 'public key') }}"
+composition_deployer_vault_password: "{{ lookup('onepassword_connect', 'Global - Ansible', 'vault password') }}"
+composition_deployer_token_read: "{{ lookup('onepassword_connect', 'Global - Ansible', 'read token') }}"
+composition_deployer_token_deploy: "{{ lookup('onepassword_connect', 'Global - Ansible', 'deploy token') }}"
 
 # On SIGTERM the service stops claiming and waits this long for the active run,
 # so redeploying the composition does not kill a deploy in flight. Docker kills

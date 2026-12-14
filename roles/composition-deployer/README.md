@@ -53,7 +53,7 @@ apply` can generate passwords but not SSH keys.
 # 1. The key pair. No passphrase: the container has no agent.
 ssh-keygen -t ed25519 -N '' -C 'deployer (fleet)' -f /tmp/deployer-key
 
-# 2. In 1Password, create a Secure Note "Global - Deployer" in the Infra vault
+# 2. In 1Password, create a Secure Note "Global - Ansible" in the Infra vault
 #    with the fields above. Paste /tmp/deployer-key into `private key` and
 #    /tmp/deployer-key.pub into `public key`; copy the vault password from the
 #    controller's {{ ansible_vault_password_file }} into `vault password`;
