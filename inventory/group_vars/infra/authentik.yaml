@@ -2,7 +2,7 @@
 # OIDC apps registered in Authentik. Read by two sides so they cannot drift:
 # composition-authentik renders each entry into a blueprint, and the app's own
 # role reads the same entry for its client id/secret/issuer.
-# Secrets live in vault_composition_authentik.yaml.
+# Secrets are read from 1Password via the onepassword_connect lookup.
 authentik_url: "https://authentik.{{ domainname_infra }}"
 
 authentik_oidc_apps:
