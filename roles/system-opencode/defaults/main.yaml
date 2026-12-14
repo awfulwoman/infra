@@ -329,6 +329,17 @@ system_opencode_searxng_url: "https://searchmcp.{{ domainname_infra }}/mcp"
 system_opencode_searxng_token: "{{ lookup('onepassword_connect', 'App - MCP SearXNG', 'auth token') }}"
 system_opencode_searxng_env_file: "{{ system_opencode_secrets_dir }}/searxng.env"
 
+# --- paperless ------------------------------------------------------------
+# The document archive through composition-paperless-mcp on storage
+# (https://paperlessmcp.<domain>/mcp). Not a per-client token: paperless-mcp
+# authenticates each caller with that caller's own Paperless API token, so this
+# is the same field composition-paperless-ngx reads. Everything the agent sees
+# is what that Paperless account may see.
+system_opencode_paperless: true
+system_opencode_paperless_url: "https://paperlessmcp.{{ domainname_infra }}/mcp"
+system_opencode_paperless_token: "{{ lookup('onepassword_connect', 'App - Paperless-ngx', 'api token') }}"
+system_opencode_paperless_env_file: "{{ system_opencode_secrets_dir }}/paperless.env"
+
 # --- web search ------------------------------------------------------------
 # opencode's own `websearch` tool, separate from the SearXNG MCP server above.
 # false removes the tool from model requests, so SearXNG is the only search:

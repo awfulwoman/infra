@@ -70,6 +70,19 @@
         "codemode": false,
       },
 {% endif %}
+{% if system_opencode_paperless %}
+      // The document archive. Each caller authenticates with its own Paperless
+      // API token, sent as the bearer; this file holds it and the wrapper
+      // exports it, so the token never lands here.
+      "paperless": {
+        "type": "remote",
+        "url": {{ system_opencode_paperless_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:PAPERLESS_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
 {% if system_opencode_ha_mcp %}
       // Home Assistant control. The URL embeds the secret path, so it is read
       // from the environment, which the wrapper fills from a 0600 file.

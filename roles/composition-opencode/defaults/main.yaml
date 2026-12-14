@@ -45,6 +45,7 @@ composition_opencode_env_files:
   - gateway.env
   - playrunner.env
   - searxng.env
+  - paperless.env
   - ha-mcp.env
 
 # The session database and auth live here, on the compositions dataset. The

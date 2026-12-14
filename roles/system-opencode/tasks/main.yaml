@@ -238,6 +238,16 @@
   no_log: true
   when: system_opencode_searxng
 
+- name: Write the Paperless environment file
+  ansible.builtin.template:
+    src: paperless.env.j2
+    dest: "{{ system_opencode_paperless_env_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ system_opencode_group }}"
+    mode: "0600"
+  no_log: true
+  when: system_opencode_paperless
+
 - name: Write the Home Assistant MCP environment file
   ansible.builtin.template:
     src: ha-mcp.env.j2
