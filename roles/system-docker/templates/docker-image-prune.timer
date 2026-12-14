@@ -1,5 +1,5 @@
 [Unit]
-Description=Weekly removal of unused Docker images
+Description=Weekly removal of dangling Docker images
 
 [Timer]
 OnCalendar={{ docker_image_prune_schedule }}

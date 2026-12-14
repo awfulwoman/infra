@@ -3,9 +3,12 @@
 # The password is 1Password `External - GitHub` › `ghcr read token` (a classic PAT with read:packages).
 docker_ghcr_username: awfulwoman
 
-# Weekly prune of images no container uses. Pinned tags (bumped by Renovate and
-# deployed by Ansible) leave the old image behind, and Watchtower only cleans up
-# images it replaced itself. Anything pulled within the window is kept.
+# Weekly prune of dangling images (no tag, no container). Anything pulled within
+# the window is kept. This is narrower than it used to be: it no longer passes
+# --all, because that also removed tags that no container happened to use yet,
+# and watchtower recreates a container by its tag (see the service template).
+# Superseded pinned tags now stay until removed by hand - there is room for that
+# (fastpool had ~780 GB free when this changed).
 docker_image_prune_enabled: true
 docker_image_prune_keep_hours: 168
 docker_image_prune_schedule: "Sun *-*-* 04:00:00"

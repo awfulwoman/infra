@@ -1,8 +1,15 @@
 [Unit]
-Description=Remove unused Docker images
+Description=Remove dangling Docker images
 Requires=docker.service
 After=docker.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/docker image prune --all --force --filter until={{ docker_image_prune_keep_hours }}h
+# Deliberately no --all. A named tag must keep resolving for as long as any
+# container's config names it: watchtower recreates a container by its image
+# tag, and docker compose falls back to a pull when the tag has gone. With
+# --all, a pull that happened without a recreate left the tag on an image no
+# container used, so the prune removed it and the next recreate failed with
+# "No such image" (downloads 2026-12-13 15:30, paperless-ngx 19:31).
+# Superseded tags therefore stay until someone removes them by hand.
+ExecStart=/usr/bin/docker image prune --force --filter until={{ docker_image_prune_keep_hours }}h
