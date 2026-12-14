@@ -24,5 +24,13 @@
 
 ## Integrations
 
-- **Traefik**: Exposed at `vikunja.{{ domainname_infra }}` with Let's Encrypt TLS.
+- **Traefik**: Exposed at `vikunja.{{ domainname_infra }}` via Traefik, with the host's default certificate (internal wildcard).
 - **PostgreSQL**: Runs as a sidecar (`vikunja_db`) on the same Docker network.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=vikunja
+```

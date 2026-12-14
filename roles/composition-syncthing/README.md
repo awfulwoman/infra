@@ -36,3 +36,12 @@ from camina, through this instance's Traefik route and the shared API key.
 - **DNS**: registers `syncthing-{host}`
 - **ZFS**: backup coverage follows the policy on whichever dataset holds
   `composition_syncthing_data_path`
+
+## Deploy
+
+Runs on agatha, camina and storage (malcolm runs Syncthing natively via
+`system-syncthing-macos`).
+
+```bash
+ansible-playbook playbooks/hosts/<host>/core.yaml --tags composition -e target_composition=syncthing
+```

@@ -1,37 +1,38 @@
 # VictoriaMetrics
 
-Centralized time-series database for long-term storage and querying of ZFS metrics.
+Single-node [VictoriaMetrics](https://victoriametrics.com/) — a Prometheus-compatible time-series database — providing long-term storage and querying of ZFS metrics for the whole infrastructure. It scrapes every `zfs-api` instance over HTTPS every 60 seconds and serves the built-in web UI (vmui) and a PromQL API at `zfs-metrics.{{ domainname_infra }}`. It also scrapes itself for self-monitoring metrics.
 
-## Overview
+## Scrape configuration
 
-This composition provides a VictoriaMetrics single-node deployment that scrapes
-ZFS metrics from all `zfs-api` instances across the infrastructure. It stores
-metrics long-term in a compressed format and provides both a web UI (vmui) and
-an API to query them.
+`templates/prometheus.yaml.j2` renders one target per host in `composition_victoriametrics_scrape_targets` (default: `groups['zfs']`), as `zfs-api-{host}.{{ domainname_infra }}:443` over HTTPS, with certificate verification skipped (internal certificates). Retention defaults to one year.
 
-**Key Features:**
+## Variables
 
-- Prometheus-compatible time-series database
-- Automatic scraping of all zfs-api endpoints
-- 1-year default retention (configurable)
-- Built-in web UI (vmui) for query and visualization
-- PromQL query support
-- Efficient compression (~10x better than vanilla Prometheus)
-- Self-monitoring metrics
+| Variable | Default | Purpose |
+|---|---|---|
+| `composition_victoriametrics_retention` | `1y` | `--retentionPeriod` |
+| `composition_victoriametrics_scrape_interval` | `60s` | Global scrape interval |
+| `composition_victoriametrics_scrape_timeout` | `30s` | Global scrape timeout |
+| `composition_victoriametrics_scrape_targets` | `groups['zfs']` | Hosts whose `zfs-api` endpoints are scraped |
 
-## Architecture
+## Data
 
-**Stack:**
+The database lives at `/slowpool/shared/metrics/zfs` on the host (mounted at `/victoriametrics-data`) — not under `{{ composition_config }}`, which holds only the rendered `config/prometheus.yaml`.
 
-- **VictoriaMetrics**: Single-node time-series database
-- **Docker**: Containerized deployment
-- **Traefik**: Reverse proxy with automatic HTTPS
+## Ports
 
-**Data Flow:**
+| Port | Protocol | Purpose |
+|---|---|---|
+| 8428 | TCP | HTTP API and vmui (published; also routed via Traefik) |
 
-```text
-zfs-api endpoints → VictoriaMetrics scraper → Storage → vmui/API → Users
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=victoriametrics
 ```
 
-VictoriaMetrics runs with an integrated Prometheus-compatible scraper that polls
-all configured zfs-api instances every 60 seconds.
+## DNS
+
+Registers subdomain: `zfs-metrics`
