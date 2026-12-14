@@ -11,10 +11,13 @@ The role installs `nut` and `nut-client`, then deploys two configuration files t
 
 ## Variables
 
-| Variable | Description |
-|---|---|
-| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (1Password `App - NUT` › `user password`). |
+| Variable | Default | Description |
+|---|---|---|
+| `state` | `present` | `absent` stops and disables the NUT services and removes the packages and config files. |
+| `nut_user_password` | 1Password `App - NUT` › `user password` | Password for the NUT `admin` user, read with the `onepassword_connect` lookup. |
 
 ## Design Notes
 
 The UPS server address (`192.168.1.130`) is hardcoded in the `upsmon.conf` template, not a variable. This matches the single-UPS, single-server home setup. If the NUT server address changes, you must update the template.
+
+Currently every playbook reference to this role (`server-64gb-storage`, `server-8gb-backups`) runs it with `state: absent`: no host currently acts as a NUT client, and the NUT server role is likewise being removed.

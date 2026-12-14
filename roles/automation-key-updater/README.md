@@ -16,7 +16,8 @@ This role gives disaster recovery for SSH access. It syncs SSH keys from GitHub 
   account: it is a fleet-wide deploy credential, and a key there would be a
   second way into everything the GitHub keys already reach.
 - Runs immediately on deployment.
-- Schedules daily updates through cron, at 3:15 AM by default.
+- Schedules updates through cron, twice daily at 08:17 and 18:17 by default
+  (`automation_key_updater_cron_hour: "8,18"`, `automation_key_updater_cron_minute: "17"`).
 - Uses markers to manage both blocks safely, without changes to other authorized_keys entries.
 
 ## Configuration
@@ -29,8 +30,8 @@ automation_key_updater_username: "awfulwoman"
 automation_key_updater_target_user: "{{ ansible_user }}"
 
 # Cron schedule
-automation_key_updater_cron_hour: "3"
-automation_key_updater_cron_minute: "15"
+automation_key_updater_cron_hour: "8,18"
+automation_key_updater_cron_minute: "17"
 
 # The deployer's public key, read on the controller and installed for the cron
 # script. The item may not exist yet (a host bootstrapped before it): that is a

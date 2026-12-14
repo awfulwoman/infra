@@ -1,6 +1,6 @@
 # Bootstrap Ubuntu Vagrant Wrapper
 
-This role is a variant of `bootstrap-ubuntu-server` for Vagrant-managed Ubuntu VMs used as local development and testing environments. It runs the same core bootstrap steps, but with a lighter package set (no restic, smartmontools, direnv, mosh, or Ubuntu Pro), and adds Vagrant-specific conveniences.
+This role is a variant of `bootstrap-ubuntu-server` for Vagrant-managed Ubuntu VMs used as local development and testing environments. It runs the core bootstrap steps (packages, bash shell, timezone, locale, `system-pipx`, `system-environment`, `system-security` with fail2ban off, `system-motd`), with a different package set (adds ffmpeg, keychain, netplan.io, python-is-python3, sqlite3, timg; drops direnv, lm-sensors, retry), and adds Vagrant-specific conveniences. It is currently not wired to any playbook — the `vagrant-wrapper` host exists in the inventory but no playbook runs this role.
 
 ## Differences from bootstrap-ubuntu-server
 

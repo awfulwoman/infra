@@ -17,10 +17,13 @@ The role also deploys a UFW application profile (`nut.ufw.profile`) to `/etc/ufw
 
 ## Variables
 
-| Variable | Description |
-|---|---|
-| `nut_user_password` | Password for the NUT `admin` user. Sourced from vault (1Password `App - NUT` › `user password`). |
+| Variable | Default | Description |
+|---|---|---|
+| `state` | `present` | `absent` stops and disables the NUT services and removes the packages, `/etc/nut` and the UFW profile. |
+| `nut_user_password` | 1Password `App - NUT` › `user password` | Password for the NUT `admin` user, read with the `onepassword_connect` lookup. |
 
 ## Design Notes
 
 UPS hardware details (USB vendor and product IDs, bus) are fixed in `ups.conf`, for the specific Eaton unit in use. If the UPS is replaced, or moves to a different USB bus, the template needs an update. The example templates in `templates/etc-examples/` document the full range of NUT configuration options, and serve as a reference for future adjustments.
+
+Currently the only playbook reference to this role (`minipc-8gb-homebrain`) runs it with `state: absent`: no host currently acts as the NUT server.
