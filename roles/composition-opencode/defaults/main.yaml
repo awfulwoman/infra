@@ -43,6 +43,7 @@ composition_opencode_secrets_dir: >-
 composition_opencode_env_files:
   - agentmemory.env
   - gateway.env
+  - playrunner.env
   - searxng.env
   - ha-mcp.env
 
