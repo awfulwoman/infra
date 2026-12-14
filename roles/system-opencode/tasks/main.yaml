@@ -53,6 +53,26 @@
     create: true
     mode: "0644"
 
+# The same credentials, for the user's own interactive shell: curl against
+# the playrunner API with `Authorization: Bearer $PLAYRUNNER_TOKEN` should
+# work from the plain CLI, not just from agent sessions. The block sources
+# the 0600 file on demand — the dotfile holds a pointer, never the token
+# itself, and it goes inert the moment the file is removed. Anyone who can
+# read that file is the user, and `env` in their shell will show the value:
+# that is the point of the feature, and the host stays single-user.
+- name: Export the playrunner API in interactive shells
+  ansible.builtin.blockinfile:
+    path: "{{ ansible_facts.user_dir }}/.bashrc"
+    marker: "# {mark} ANSIBLE MANAGED BLOCK (system-opencode: playrunner)"
+    state: "{{ 'present' if system_opencode_playrunner else 'absent' }}"
+    mode: "0644"
+    block: |
+      if [ -r "$HOME/.config/opencode-secrets/playrunner.env" ]; then
+        set -a
+        . "$HOME/.config/opencode-secrets/playrunner.env"
+        set +a
+      fi
+
 # `opencode-local` runs the binary directly, so only the break-glass `serve` unit
 # uses nono. The profile stays installed whether or not `serve` is enabled, so
 # turning that unit on needs no extra setup.

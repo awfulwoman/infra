@@ -270,6 +270,13 @@ playbook runner's address and the `opencode` actor's bearer token (1Password
 Agents call the REST API directly with curl — the `awfulwoman-playrunner`
 skill in the agents repo is the how-to, and every run a session starts is
 attributed to the `opencode` actor.
+
+The user's own interactive shell gets the same two variables: a managed block
+in `~/.bashrc` sources the same 0600 file, so `curl -H "Authorization: Bearer
+$PLAYRUNNER_TOKEN" "$PLAYRUNNER_API/…"` works from the plain CLI on the host.
+The dotfile holds the pointer, never the value — the block is inert without
+the file, and `env` in an interactive shell will show the token: that is the
+feature, and the host is single-user.
 - Variables: `system_opencode_playrunner` (on/off), `_api`, `_token`, `_env_file`.
 - As with agentmemory, running the unsandboxed binary directly skips the wrapper, so the token is not set and the server fails to authenticate.
 
