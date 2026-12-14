@@ -1,5 +1,10 @@
 name: "{{ composition_name }}"
 services:
+  # Watchtower skips this whole stack (2026-12-14). Every image here is pinned and
+  # updated by Renovate, so an automatic update buys nothing. It also cost the
+  # stack its webserver: when gotenberg:9 moved, watchtower stopped the linked
+  # webserver (depends_on) and could not recreate it because the pruned
+  # paperless-ngx image was gone, leaving the container removed.
   broker:
     container_name: paperless_redis
     image: docker.io/library/redis:8
@@ -8,6 +13,8 @@ services:
       - "{{ composition_config }}/redis:/data"
     networks:
       - "{{ default_docker_network }}"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 30s
@@ -24,6 +31,8 @@ services:
       - /etc/localtime:/etc/localtime:ro
     networks:
       - "{{ default_docker_network }}"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paperless -d paperless"]
       interval: 30s
@@ -41,6 +50,8 @@ services:
       - "--chromium-allow-list=file:///tmp/.*"
     networks:
       - "{{ default_docker_network }}"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
 
   tika:
     container_name: paperless_tika
@@ -49,6 +60,8 @@ services:
     restart: unless-stopped
     networks:
       - "{{ default_docker_network }}"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
 
   webserver:
     container_name: paperless_webserver
@@ -73,6 +86,7 @@ services:
     networks:
       - "{{ default_docker_network }}"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.paperless.rule=Host(`paperless.{{ domainname_infra }}`)"
       - "traefik.http.routers.paperless.tls=true"
