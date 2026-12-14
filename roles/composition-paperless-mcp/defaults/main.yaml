@@ -14,7 +14,11 @@ composition_paperless_mcp_api_token: "{{ lookup('onepassword_connect', 'App - Pa
 # so one build serves 2.x and 3.x; naming 10 here skips its translation layer.
 composition_paperless_mcp_api_version: 10
 
-# Semantic search: the same local model composition-agentmemory uses, over
-# malcolm's Ollama. embeddinggemma emits 768-dimension vectors.
-composition_paperless_mcp_embedding_model: "embeddinggemma"
+# Semantic search: malcolm's Ollama. nomic-embed-text rather than
+# embeddinggemma (which composition-agentmemory uses): embeddinggemma fails to
+# load on this Ollama — llama-server reports "done_getting_tensors: wrong number
+# of tensors; expected 316, got 314", with a complete, freshly pulled blob. The
+# store is keyed on the model, so switching later means one sync_embeddings run.
+composition_paperless_mcp_embedding_model: "nomic-embed-text"
+# Both nomic-embed-text and embeddinggemma emit 768-dimension vectors.
 composition_paperless_mcp_embedding_dimensions: 768

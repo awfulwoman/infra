@@ -88,6 +88,10 @@ system_ollama_models:
   - "translategemma:4b"
   # Embeddings for composition-agentmemory (semantic recall), local on malcolm.
   - "embeddinggemma"
+  # Embeddings for composition-paperless-mcp. agentmemory's embeddinggemma will
+  # not load on this Ollama ("wrong number of tensors; expected 316, got 314"),
+  # so the MCP uses this instead; both emit 768-dimension vectors.
+  - "nomic-embed-text"
   # The Ollama Cloud catalogue (https://ollama.com/search?c=cloud), offered to
   # opencode on camina, which offers whatever /api/tags returns. Each :cloud
   # tag is a ~300-byte manifest: the weights stay on Ollama Cloud and malcolm's

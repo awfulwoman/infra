@@ -33,9 +33,15 @@ all work.
 ## Semantic search
 
 `EMBEDDINGS_ENABLED=true` with `EMBEDDING_PROVIDER=ollama`, pointed at
-`{{ llm_default_ollama_base_url }}` (malcolm, over Traefik) using the
-`embeddinggemma` model that `composition-agentmemory` already runs — 768
-dimensions.
+`{{ llm_default_ollama_base_url }}` (malcolm, over Traefik) using
+`nomic-embed-text` — 768 dimensions.
+
+`composition-agentmemory` uses `embeddinggemma` instead, but that model will not
+load on this Ollama: `llama-server` reports `done_getting_tensors: wrong number
+of tensors; expected 316, got 314` against a complete, freshly pulled blob (the
+manifest size matches the file). `nomic-embed-text` embeds fine and is the
+provider's documented default. The store is keyed by model, so switching back
+later is one `sync_embeddings` run.
 
 The index is not built by the role. Run `sync_embeddings` once through a client
 with the admin token, and again when a batch of documents lands:
