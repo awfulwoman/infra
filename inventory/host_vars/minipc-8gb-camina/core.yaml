@@ -247,6 +247,6 @@ system_mise_tools:
   # Was a dependency of the Homebrew opencode formula, so it leaves with
   # Linuxbrew unless it is declared here. Used directly by agents too.
   ripgrep: "15.2.0"
-# Used by awfulwoman.com's pre-commit hook to strip location data from photos.
+# Used by the site repo's pre-commit hook to strip location data from photos.
 system_mise_apt_packages:
   - libimage-exiftool-perl

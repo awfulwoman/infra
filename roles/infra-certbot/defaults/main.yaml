@@ -15,7 +15,7 @@ infra_certbot_domains:
       subdomain: "test03.test02"
   # - domain: "{{ domainname_infra }}"
   #   subdomain: "pancake"
-  # - domain: awfulwoman.com
+  # - domain: "{{ domainname_personal }}"
   #   subdomain: www
 infra_certbot_debug: false
 infra_certbot_working_dir: "{{ acme_path }}"

@@ -8,7 +8,7 @@ http:
   routers:
     gotosocial:
       service: gotosocial
-      rule: "Host(`gts.awfulwoman.com`)"
+      rule: "Host(`gts.{{ domainname_personal }}`)"
       # Certificate comes from reverseproxy_extra_cert_dirs, matched by SNI.
       tls: {}
       entrypoints:

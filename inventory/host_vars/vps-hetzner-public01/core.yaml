@@ -28,7 +28,7 @@ host_tailscale_ipv4: 100.80.2.1
 # ANSIBLE
 # -------------------------------------------------------------------
 # ansible_host: "{{ host_ipv4 }}"
-ansible_host: awfulwoman.com
+ansible_host: "{{ domainname_personal }}"
 ansible_user: "{{ vault_server_username }}"
 
 
@@ -99,7 +99,7 @@ zfs:
                   # charlie: uploads
                   0187RRDATEFQV68DZQR4TJAVDJ:
                     policy: critical
-                  # gts.awfulwoman.com, the instance actor: thumbnail, emoji
+                  # the GoToSocial instance actor: thumbnail, emoji
                   01HGCPFTQC6BWRPEABB7R792C9:
                     policy: critical
           container-management:

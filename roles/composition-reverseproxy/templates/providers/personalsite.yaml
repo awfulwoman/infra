@@ -10,7 +10,7 @@ http:
   routers:
     awfulwoman:
       service: awfulwoman
-      rule: "Host(`awfulwoman.com`)"
+      rule: "Host(`{{ domainname_personal }}`)"
       # Certificate comes from reverseproxy_extra_cert_dirs, matched by SNI.
       tls: {}
       entrypoints:
@@ -24,11 +24,11 @@ http:
     redirectOldDomains01:
       redirectRegex:
         regex: "^http://{{ vault_domainname_se }}/(.*)"
-        replacement: "https://awfulwoman.com/${1}"
+        replacement: "https://{{ domainname_personal }}/${1}"
     redirectOldDomains02:
       redirectRegex:
         regex: "^http://{{ vault_domainname_wc }}/(.*)"
-        replacement: "https://awfulwoman.com/${1}"
+        replacement: "https://{{ domainname_personal }}/${1}"
     secHeaders:
       headers:
         browserXssFilter: true

@@ -1,7 +1,7 @@
 # Managed by Ansible (composition-micropub-server). Secrets come from the environment.
 {% set site = lookup('ansible.builtin.file', 'site-micropub.yaml') | from_yaml %}
 application:
-  name: awfulwoman.com publishing
+  name: {{ domainname_personal }} publishing
   time_zone: Europe/Berlin
   token_ttl_days: 90
 

@@ -45,11 +45,11 @@ composition_gatus_service_overrides:
 # Checks for services that are not under domainname_infra (public sites), so
 # the derived names cannot reach them. Each: {name, url, conditions}.
 composition_gatus_url_checks:
-  - name: awfulwoman.com
+  - name: "{{ domainname_personal }}"
     url: "https://{{ domainname_personal }}/"
     conditions:
       - "[STATUS] == 200"
-  - name: www.awfulwoman.com
+  - name: "www.{{ domainname_personal }}"
     url: "https://www.{{ domainname_personal }}/"
     # Redirects to the apex; do not follow it.
     ignore_redirect: true

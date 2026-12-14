@@ -29,7 +29,7 @@ composition_webmention_server_send_source_paths:
 # link that every bookmark carries, and sites that have no Webmention (old bookmarks and likes
 # are mostly twitter.com; checkins link to a map).
 composition_webmention_server_send_skip_hosts:
-  - gts.awfulwoman.com
+  - gts.{{ domainname_personal }}
   - bsky.app
   - web.archive.org
   - twitter.com

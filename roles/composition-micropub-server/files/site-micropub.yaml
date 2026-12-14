@@ -1,4 +1,4 @@
-# awfulwoman.com/data/micropub.yaml
+# data/micropub.yaml in the site repo
 #
 # How this site's content is laid out, for the Micropub server (micropub-server). It reads this
 # file from the repo, so a layout change and the matching change here travel in one commit.

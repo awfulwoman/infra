@@ -334,7 +334,7 @@ composition_mail_archive_server_imap_accounts: "{{ charlie_email_accounts }}"
 
 # -------------------------------------------------------------------
 # REVERSEPROXY (#271 - internal wildcard cert rollout)
-# awfulwoman.com is terminated by public01's Traefik, which
+# {{ domainname_personal }} is terminated by public01's Traefik, which
 # reverse-proxies to this host's container ports directly - storage's own
 # Traefik has no genuinely public router, so no scoped ACME exception
 # is needed here (unlike public01, see #271).

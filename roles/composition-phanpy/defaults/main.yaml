@@ -8,4 +8,4 @@ composition_dns_subdomains:
 
 # Build-time settings (Vite bakes these into the static bundle).
 composition_phanpy_client_name: "Phanpy"
-composition_phanpy_default_instance: "gts.awfulwoman.com"
+composition_phanpy_default_instance: "gts.{{ domainname_personal }}"

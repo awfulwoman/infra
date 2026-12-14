@@ -11,7 +11,7 @@ composition_micropub_server_hostname: "indie.{{ domainname_personal }}"
 composition_micropub_server_image: ghcr.io/awfulwoman/micropub-server:latest
 
 # The site published to: the IndieAuth identity ("me").
-composition_micropub_server_publication_url: "https://awfulwoman.com"
+composition_micropub_server_publication_url: "https://{{ domainname_personal }}"
 
 composition_micropub_server_secret: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'session secret') }}"
 # bcrypt hash accepted as is; replace with an argon2 PASSWORD_HASH later.
@@ -21,7 +21,7 @@ composition_micropub_server_github_token: "{{ lookup('onepassword_connect', 'Ext
 composition_micropub_server_webhook_secret: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'github webhook secret') }}"
 # Empty until a Mastodon token exists; syndication to Mastodon is skipped without it.
 # The Mastodon-API server to share to (GoToSocial works).
-composition_micropub_server_mastodon_url: https://gts.awfulwoman.com
+composition_micropub_server_mastodon_url: "https://gts.{{ domainname_personal }}"
 composition_micropub_server_mastodon_user: charlie
 composition_micropub_server_mastodon_service_name: GoToSocial
 composition_micropub_server_mastodon_character_limit: 5000
