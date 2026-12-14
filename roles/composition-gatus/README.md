@@ -2,7 +2,7 @@
 
 [Gatus](https://github.com/TwiN/gatus) is a health dashboard: endpoints are
 declared in YAML, grouped on the dashboard, with email alerts and SQLite
-history. It runs on storage at `gatus.<domain>`.
+history. It runs on storage at `gatus.{{ domainname_infra }}`.
 
 It replaced `composition-peekaping`, which had no monitor grouping (a
 roadmap item upstream), so hosts and services shared one flat list, and
@@ -78,3 +78,15 @@ consecutive failures, and again when resolved.
 - The config holds the SMTP password, so it is written `0600`.
 - Changing the config restarts the container through a handler; Gatus does
   not reload on its own.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=gatus
+```
+
+## DNS
+
+Registers subdomain: `gatus`

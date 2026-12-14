@@ -21,3 +21,15 @@
 ## Notes
 
 This role uses the LinuxServer.io image (`lscr.io/linuxserver/freshrss`). The role persists the entire config directory, which holds the SQLite database, user accounts, feed subscriptions, and any installed extensions.
+
+## Deploy
+
+Runs on storage.
+
+```bash
+ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=freshrss
+```
+
+## DNS
+
+Registers subdomain: `freshrss`
