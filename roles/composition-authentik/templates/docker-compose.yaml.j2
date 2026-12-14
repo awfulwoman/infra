@@ -1,5 +1,8 @@
 # code: language=ansible-jinja
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   authentik:
     container_name: authentik
@@ -15,6 +18,7 @@ services:
       - "{{ composition_config }}/data:/data"
       - "{{ composition_config }}/custom-templates:/templates"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.authentik.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
       - "traefik.http.routers.authentik.tls=true"
@@ -32,6 +36,8 @@ services:
       start_period: 60s
 
   authentik-worker:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: authentik-worker
     image: ghcr.io/goauthentik/server:2026.11.0
     command: worker
@@ -60,6 +66,8 @@ services:
       start_period: 60s
 
   authentik-db:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: authentik_db
     image: docker.io/library/postgres:16-alpine
     restart: unless-stopped

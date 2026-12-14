@@ -1,5 +1,8 @@
 # code: language=ansible
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   firefly_iii_core:
     container_name: firefly_iii_core
@@ -10,6 +13,7 @@ services:
     ports:
       - "127.0.0.1:8983:8080"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.firefly.rule=Host(`firefly.{{ domainname_infra }}`)"
       - "traefik.http.routers.firefly.tls=true"
@@ -32,6 +36,8 @@ services:
       start_period: 1m
 
   firefly_iii_db:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: firefly_iii_db
     hostname: db
     image: mariadb:lts
@@ -50,6 +56,8 @@ services:
       start_period: 10s
 
   cron:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: firefly_iii_cron
     image: alpine:3.24.4
     restart: unless-stopped
@@ -72,6 +80,7 @@ services:
     ports:
       - '127.0.0.1:8111:8080'
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.firefly-importer.rule=Host(`firefly-importer.{{ domainname_infra }}`)"
       - "traefik.http.routers.firefly-importer.tls=true"

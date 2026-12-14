@@ -1,6 +1,11 @@
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   postgres:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     image: timescale/timescaledb:2.32.2-pg16
     container_name: logtide-postgres
     restart: unless-stopped
@@ -28,6 +33,8 @@ services:
       - "{{ default_docker_network }}"
 
   redis:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     image: redis:7-alpine
     container_name: logtide-redis
     restart: unless-stopped
@@ -60,8 +67,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 40s
-{% if composition_logtide_traefik_enabled %}
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+{% if composition_logtide_traefik_enabled %}
       - "traefik.enable=true"
       - "traefik.http.routers.logtide-api.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`) && PathPrefix(`/api`)"
       - "traefik.http.routers.logtide-api.service=logtide-api"
@@ -75,6 +83,8 @@ services:
       - "{{ default_docker_network }}"
 
   worker:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     image: logtide/backend:1.7.2
     container_name: logtide-worker
     hostname: logtide-worker
@@ -103,8 +113,9 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-{% if composition_logtide_traefik_enabled %}
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+{% if composition_logtide_traefik_enabled %}
       - "traefik.enable=true"
       - "traefik.http.routers.logtide-ui.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
       - "traefik.http.routers.logtide-ui.service=logtide-ui"
@@ -120,6 +131,8 @@ services:
       - "{{ default_docker_network }}"
 
   fluent-bit:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     image: fluent/fluent-bit:4.2.8
     container_name: logtide-fluent-bit
     hostname: logtide-fluent-bit

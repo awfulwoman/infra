@@ -1,5 +1,8 @@
 # code: language=ansible
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   vikunja:
     container_name: vikunja
@@ -13,6 +16,7 @@ services:
       - "{{ composition_config }}/files:/app/vikunja/files"
       - /etc/localtime:/etc/localtime:ro
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.vikunja.rule=Host(`vikunja.{{ domainname_infra }}`)"
       - "traefik.http.routers.vikunja.tls=true"
@@ -24,6 +28,8 @@ services:
       - "{{ default_docker_network }}"
 
   vikunja-db:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: vikunja_db
     image: postgres:18
     restart: unless-stopped

@@ -1,5 +1,8 @@
 # code: language=ansible
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   prowlarr:
     container_name: prowlarr
@@ -13,6 +16,7 @@ services:
       - PUID=1000
       - PGID=1000
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.prowlarr.tls=true"
@@ -42,6 +46,7 @@ services:
       - PGID=1000
       - "TZ=Europe/Berlin"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.bazarr.rule=Host(`bazarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.bazarr.tls=true"
@@ -73,6 +78,7 @@ services:
       - "PGID=1000"
       - "UMASK=002"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.radarr.rule=Host(`radarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.radarr.tls=true"
@@ -110,6 +116,7 @@ services:
       - "PGID=1000"
       - "UMASK=002"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.lidarr.rule=Host(`lidarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.lidarr.tls=true"
@@ -146,6 +153,7 @@ services:
       - PUID=1000
       - PGID=1000
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.sonarr.rule=Host(`sonarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.sonarr.tls=true"
@@ -171,6 +179,8 @@ services:
       start_period: 30s
 
   qbittorrent:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: qbittorrent
     image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls486
     restart: unless-stopped
@@ -199,6 +209,8 @@ services:
       start_period: 30s
 
   transmission:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     image: lscr.io/linuxserver/transmission:4.1.4-r0-ls368
     container_name: transmission
     restart: unless-stopped
@@ -247,6 +259,7 @@ services:
     devices:
       - /dev/net/tun
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       # Gluetun Built-in HTTP control server
       - "traefik.http.routers.gluetun.rule=Host(`gluetun.{{ domainname_infra }}`)"
@@ -305,6 +318,7 @@ services:
       - AUDIO_QUALITY=128k
       - PATH_PATTERN=BOOK_TITLE
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.librofm.rule=Host(`librofm.{{ domainname_infra }}`)"
       - "traefik.http.routers.librofm.tls=true"
@@ -328,6 +342,7 @@ services:
     container_name: jellyseerr
     env_file: .environment_vars
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.jellyseerr.rule=Host(`jellyseerr.{{ domainname_infra }}`)"
       - "traefik.http.routers.jellyseerr.tls=true"
@@ -359,6 +374,7 @@ services:
       - PGID=1000
       - "TZ=Europe/Berlin"
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.shelfarr.rule=Host(`shelfarr.{{ domainname_infra }}`)"
       - "traefik.http.routers.shelfarr.tls=true"

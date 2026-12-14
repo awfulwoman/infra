@@ -1,4 +1,7 @@
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   n8n:
     container_name: n8n
@@ -6,6 +9,7 @@ services:
     restart: unless-stopped
     env_file: .environment_vars
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.n8n.rule=Host(`n8n.{{ domainname_infra }}`)"
       - "traefik.http.routers.n8n.tls=true"
@@ -29,6 +33,8 @@ services:
       start_period: 1m
 
   n8n-db:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: n8n_db
     image: postgres:16-alpine
     restart: unless-stopped

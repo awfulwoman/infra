@@ -1,5 +1,8 @@
 # code: language=ansible
 name: "{{ composition_name }}"
+# Watchtower skips this stack (2026-12-14): every image is pinned and updated by
+# Renovate, and watchtower updating a depends_on target stops the containers that
+# wait for it - it cannot always recreate them. See composition-paperless-ngx.
 services:
   searxng:
     container_name: searxng
@@ -7,6 +10,7 @@ services:
     restart: unless-stopped
     env_file: .environment_vars
     labels:
+      - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
       - "traefik.http.routers.searxng.rule=Host(`searxng.{{ domainname_infra }}`) || Host(`search.{{ domainname_infra }}`)"
       - "traefik.http.routers.searxng.tls=true"
@@ -36,6 +40,8 @@ services:
       start_period: 30s
 
   redis:
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     container_name: searxng-redis
     image: redis:alpine
     command: redis-server --save 30 1 --loglevel warning
