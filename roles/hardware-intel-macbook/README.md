@@ -11,4 +11,4 @@ Ubuntu does not install the proprietary `wl` (bcmwl) driver by default. Several 
 ## Notes
 
 - This role targets Intel MacBooks that you repurpose as Linux servers or desktops. It is not necessary for Apple Silicon or non-Apple hardware.
-- The `modprobe` tasks take effect at once, with no reboot needed. The role writes the persistent state to `/etc/modprobe.d/`.
+- The `modprobe` tasks take effect at once, with no reboot needed. Only `wl` is made persistent, through `/etc/modules`. The removal of the conflicting modules applies to the running kernel only; this role does not blacklist them persistently.

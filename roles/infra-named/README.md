@@ -10,14 +10,14 @@ This role:
 * Finds application CNAMEs and maps them to inventory FQDNs.
 * Publishes each host's Tailscale address under a `ts.` name.
 * Generates zone files, both normal and reverse.
-
-This setup also allows an external DHCP server to make changes, through [DDNS](https://en.wikipedia.org/wiki/Dynamic_DNS).
+* Publishes the derived record set to the public Hetzner zone (bertha only).
 
 ```bash
 # Check config
 named-checkconf /etc/bind/named.conf.local
-# Check main zone file
-named-checkzone DOMAINNAME /etc/bind/zones/db.DOMAINNAME.zone
+# Check forward zone files (split-horizon renders one per view)
+named-checkzone DOMAINNAME /etc/bind/zones/db.DOMAINNAME.lan.zone
+named-checkzone DOMAINNAME /etc/bind/zones/db.DOMAINNAME.tailscale.zone
 # Check reverse zone file
 named-checkzone 168.192.in-addr.arpa /etc/bind/zones/db.DOMAINNAME.reverse.zone
 ```
@@ -25,10 +25,12 @@ named-checkzone 168.192.in-addr.arpa /etc/bind/zones/db.DOMAINNAME.reverse.zone
 ## Adding a record
 
 Add the composition (or `cnames_additional` entry) to the host's inventory, then
-run only this role on bertha:
+run only this role on bertha — and on deedee, which serves the same zone as a
+matched fallback and must give the same answers:
 
 ```bash
 ansible-playbook playbooks/hosts/router-4gb-bertha/core.yaml --tags infra-named
+ansible-playbook playbooks/hosts/raspberry-pi4-2gb-deedee/core.yaml --tags infra-named
 ```
 
 A zone change triggers `rndc reload`, not a restart. named keeps its cache and

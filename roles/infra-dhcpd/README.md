@@ -9,7 +9,7 @@ The role is for a home network where most infrastructure hosts have static IPs, 
 | Variable | Default | Description |
 |---|---|---|
 | `dhcpd_enabled` | `false` | Start and enable the service. Disabled by default as a safety guard. |
-| `dhcpd_interface` | `eth0` | Interface the DHCP server listens on |
+| `dhcpd_interface` | `enp3s0` | Interface the DHCP server listens on |
 | `dhcpd_subnet` | `192.168.1.0` | Subnet address |
 | `dhcpd_subnet_mask` | `255.255.255.0` | Subnet mask |
 | `dhcpd_routers` | `192.168.1.1` | Default gateway advertised to clients |
@@ -34,3 +34,11 @@ Any host in the `dhcpd_unmanaged_group` inventory group with the following `host
 - `dhcpd_enabled: false` is deliberate. A rogue DHCP server that starts by accident causes serious disruption on a network. You must enable the service explicitly, per host.
 - The template uses `lstrip_blocks` to keep Jinja2 loop whitespace clean in the generated configuration file.
 - Both configuration changes and interface changes notify the `Restart dhcpd` handler.
+
+## Deploy
+
+bertha, the router host, is the LAN's DHCP server:
+
+```bash
+ansible-playbook playbooks/hosts/router-4gb-bertha/core.yaml --tags infra-dhcpd
+```

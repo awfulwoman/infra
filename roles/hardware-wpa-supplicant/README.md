@@ -2,7 +2,7 @@
 
 This role writes a minimal `wpa_supplicant.conf` to `/etc/wpa_supplicant/wpa_supplicant.conf`, with the home network SSID and PSK. Use it on hosts where `wpa_supplicant` manages WiFi directly, rather than NetworkManager or netplan.
 
-Credentials are pulled from Ansible Vault variables:
+Credentials come from 1Password, read at render time through the `onepassword_connect` lookup:
 
 - 1Password `Hardware - Home WiFi` › `ssid` — the WiFi network name
 - 1Password `Hardware - Home WiFi` › `password` — the WPA2 pre-shared key

@@ -68,7 +68,7 @@ disk on the root filesystem, unsnapshotted and unreplicated.
 infra_privateresources_libvirt_uri: "qemu:///system"
 
 # The interface a "lan" VM is bridged onto.
-infra_privateresources_bridge_interface: "{{ host_primary_interface }}"
+infra_privateresources_bridge_interface: "{{ host_primary_interface | default('enp3s0') }}"
 
 # Where the guests' disks live.
 infra_privateresources_pool_path: "/fastpool/pools/vms"
@@ -83,7 +83,7 @@ infra_privateresources_vms:
     vcpus: 2
     disk_size_gb: 40
     network_mode: lan
-    ip_address: "192.168.1.210"
+    ip_address: "192.168.1.201"
     subnet: 24
     gateway: "192.168.1.1"
     dns: "192.168.1.1"
@@ -96,13 +96,17 @@ infra_privateresources_vms:
     # Whether the domain is running. False parks a guest without destroying it,
     # keeping its disk and any pool on it; without it the next apply starts the
     # guest again.
-    running: true
-    autostart: true
+    running: false
+    autostart: false
 ```
 
 `name` is the libvirt domain name, the storage pool directory and the
 hostname cloud-init sets. A `lan` VM's address must sit outside the DHCP
 range of the home network.
+
+Both guests declared today — `vm-noble` (the Ubuntu 24.04 baseline) and
+`vm-resolute` (the 26.04 test) — are parked: the upgrade-comparison question
+they were built to answer is done.
 
 Parking a guest stops the domain but leaves it in the playbooks and in DNS,
 so Gatus would keep trying to reach it and report permanent downtime. Set
