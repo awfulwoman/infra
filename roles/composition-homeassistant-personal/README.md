@@ -31,6 +31,18 @@ Traefik fronts it like any other composition.
 |------|---------|
 | `{{ composition_config }}/homeassistant` | HA configuration |
 
+## Notes
+
+The role templates `configuration.yaml` (just `default_config:` plus `http.use_x_forwarded_for` with `trusted_proxies` for the LAN, Docker and Tailscale ranges); everything else is configured through the UI. A change to it restarts the container.
+
+## Deploy
+
+Runs on homebrain.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-homebrain/core.yaml --tags composition -e target_composition=homeassistant-personal
+```
+
 ## DNS
 
 Registers subdomain: `ha-personal`
