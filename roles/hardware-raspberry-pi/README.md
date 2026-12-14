@@ -27,4 +27,3 @@ The role manages:
 
 - `raspi-config nonint` uses `0` for enabled and `1` for disabled. This is the opposite of what you expect from a boolean. The role handles this difference for you.
 - To disable WiFi or Bluetooth, the role adds a `dtoverlay=disable-*` line. To enable it, the role removes that line. This stops conflicting entries from building up.
-- The `oled-stats.py` template is an Adafruit SSD1306 example that shows IP address, CPU load, memory, and disk usage on a 128×32 I2C display. The role ships it as a starting point but deploys no service for it.
