@@ -186,12 +186,31 @@ composition_hermes_jarvis_matrix_free_response_rooms: []
 # CONDUIT PUSH
 # https://github.com/kaishi00/hermes-conduit-notifier - third-party plugin
 # for the Hermes Conduit iPhone/iPad/Watch app: push notifications, calls
-# and voice. Pushes go through the project's relay, so keep chat text out of
-# them (see README). Installed into /opt/data/plugins on the data volume.
+# and voice. Installed into /opt/data/plugins on the data volume.
 # Pairing is a one-off manual step: `hermes conduit-push pair CODE`.
+#
+# The plugin is third-party code that runs inside the agent with the
+# agent's reach (MCP credentials, terminal toolset), so the role - not the
+# app - owns its version. It installs at the pinned commit below via
+# `hermes plugins install --ref`, Hermes records the pin in its own
+# .install-metadata.json (so `hermes plugins update` will not move it),
+# and CONDUIT_PUSH_MANAGED makes the Conduit app offer no updates on this
+# host. Pushes transit the project's relay; end-to-end encryption (which
+# Conduit turns on by itself) keeps chat text off it - verify with
+# `hermes conduit-push status`.
 # -------------------------------------------------------------------
 composition_hermes_jarvis_conduit_push: false
 composition_hermes_jarvis_conduit_push_repo: kaishi00/hermes-conduit-notifier
+# Full 40-char commit SHA to install. The repo publishes no tags or
+# releases, so the pin is a SHA and bumps are manual by design: read the
+# changelog, pick the commit, change this. Renovate has no datasource that
+# tracks a branch's HEAD commit, so nothing bumps it automatically.
+composition_hermes_jarvis_conduit_push_version: "8f585099c23efc28769b4138f4287290d32d7b97"
+# Non-empty sets CONDUIT_PUSH_MANAGED to this text: the Conduit app shows
+# it as who keeps the plugin up to date, and answers its own update and
+# restart routes with 409 (plugin 0.146+). Empty = the app may update the
+# plugin in place.
+composition_hermes_jarvis_conduit_push_managed: "awfulwoman/infra"
 
 # Conduit speech server (an OpenAI Realtime WebSocket, e.g. malcolm's
 # system-speech-to-speech). Empty = unset. Has no auth of its own: LAN only.

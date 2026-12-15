@@ -153,11 +153,28 @@ The response's `access_token` is 1Password `App - Matrix` › `hermes jarvis tok
 
 `composition_hermes_jarvis_conduit_push: true` installs the third-party
 [hermes-conduit-notifier](https://github.com/kaishi00/hermes-conduit-notifier)
-plugin into `/opt/data/plugins` (survives container recreation; updates come
-from `hermes plugins update` or the app). It pushes notifications, calls and
-voice to the Hermes Conduit iPhone/iPad/Watch app - **through the project's
-relay**, so keep chat text out of pushes. Pairing is a one-off manual step:
+plugin into `/opt/data/plugins` (survives container recreation). It pushes
+notifications, calls and voice to the Hermes Conduit iPhone/iPad/Watch app,
+through the project's relay. Pairing is a one-off manual step:
 `hermes conduit-push pair CODE`.
+
+The role owns the plugin's version: it runs inside the agent with the
+agent's reach, so it is not something the app may replace on its own.
+`hermes plugins install --ref` installs it at the commit in
+`composition_hermes_jarvis_conduit_push_version`, Hermes records the pin in
+its own `.install-metadata.json` (so `hermes plugins update` will not move
+it either), and `CONDUIT_PUSH_MANAGED` (from
+`composition_hermes_jarvis_conduit_push_managed`) makes the Conduit app
+offer no updates on this host and answer its own update and restart routes
+with 409, naming the manager instead. To update the plugin: read the
+upstream changelog, pick the commit, change the pinned SHA, deploy. The
+repo publishes no tags or releases and Renovate tracks no commit-level
+datasource, so bumps are manual by design.
+
+The relay sees push content only as routing data when end-to-end encryption
+is on (Conduit turns it on by itself when it connects); `hermes
+conduit-push status` inside the container reports whether it is, and
+`hermes conduit-push redact on` is the fallback while it is not.
 
 `composition_hermes_jarvis_conduit_speech_server_url` optionally points Conduit's
 voice sessions at an OpenAI Realtime WebSocket (e.g. malcolm's
@@ -265,6 +282,8 @@ choices:
 | `composition_hermes_jarvis_matrix_allowed_rooms` / `_free_response_rooms` | `[]` | Room IDs; joined into comma-separated `config.yaml` strings |
 | `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 | `composition_hermes_jarvis_conduit_push` | `false` | Install the Conduit push plugin - see Conduit section |
+| `composition_hermes_jarvis_conduit_push_version` | pinned SHA | Commit the role installs and re-pins the plugin to - see Conduit section |
+| `composition_hermes_jarvis_conduit_push_managed` | `awfulwoman/infra` | Sets `CONDUIT_PUSH_MANAGED`; empty lets the Conduit app update the plugin in place |
 | `composition_hermes_jarvis_conduit_speech_server_url` | `""` | OpenAI Realtime WebSocket for Conduit voice (LAN only, no auth) |
 | `composition_hermes_jarvis_conduit_speech_voice` | `""` | Output voice for Conduit voice sessions |
 
