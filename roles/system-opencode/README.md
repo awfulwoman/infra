@@ -211,6 +211,14 @@ distinguishable at every layer:
   ephemeral `127.0.0.1` port; the container client shows `--server <url>`
   against the composition's fixed port.
 
+Because the TUI owns that private server, it stops the server before its own
+event-stream client has let go of `/api/event`, and Bun reports the closed
+socket as an uncaught `ECONNRESET` with a page of minified framework source. That
+is noise on a clean exit (status 0) and is specific to this path, which is why
+`opencode` never shows it. The wrapper holds an interactive session's stderr
+back and drops that one dump, and only that one: any other output, or a non-zero
+status, is replayed unchanged. Non-interactive runs stream stderr as before.
+
 `serve` stays here as the break-glass server: a systemd unit that binds a host
 port and runs under nono. It is disabled on hosts where the composition owns the
 port (`system_opencode_serve: false`).

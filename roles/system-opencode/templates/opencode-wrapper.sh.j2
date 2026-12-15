@@ -238,8 +238,41 @@ fi
 # a child of this wrapper (not exec'd), so the wrapper stays alive to print
 # the resume hint after it. ps and ss tell the paths apart by arguments:
 # --standalone here against --server <url> on the container client.
+
+# Because the TUI owns that private server, on exit it stops the server before
+# its own /api/event stream client has detached. The socket closes abruptly,
+# that client's fetch rejects with ECONNRESET, and Bun prints an uncaught
+# ClientError with about 1.5 KB of minified framework source. The exit status is
+# still 0 and the TUI draws on stdout, so an interactive session's stderr is
+# held back and dropped when it carries nothing but that dump. Anything else — a
+# non-zero exit, another error, a plugin's own output — is replayed unchanged, and
+# non-interactive runs keep streaming stderr so `--print-logs` still reports as
+# it goes.
+shutdown_race_noise() {
+  local err=$1 rc=$2 size
+  [ "$rc" -eq 0 ] || return 1
+  size=$(wc -c <"$err")
+  [ "$size" -le 65536 ] || return 1
+  grep -q 'ClientError' "$err" &&
+    grep -q 'ECONNRESET' "$err" &&
+    grep -q '/api/event' "$err"
+}
+
+tui_stderr=
+if [ "$interactive" = 1 ]; then
+  tui_stderr=$(mktemp) || tui_stderr=
+fi
+
 rc=0
-"$real" --standalone "$@" || rc=$?
+if [ -n "$tui_stderr" ]; then
+  trap 'rm -f "$tui_stderr"' EXIT
+  "$real" --standalone "$@" 2>"$tui_stderr" || rc=$?
+  if [ -s "$tui_stderr" ] && ! shutdown_race_noise "$tui_stderr" "$rc"; then
+    cat "$tui_stderr" >&2
+  fi
+else
+  "$real" --standalone "$@" || rc=$?
+fi
 
 # The TUI's own exit banner hardcodes "opencode -s <id>" — the container
 # client, the wrong command for this path's sessions. Print the right one
