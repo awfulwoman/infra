@@ -273,6 +273,14 @@ composition_hermes_jarvis_conduit_push: true
 composition_hermes_jarvis_conduit_speech_server_url: "ws://{{ hostvars['apple-macmini-m4-16gb-malcolm'].host_ipv4 }}:8765/v1/realtime"
 composition_hermes_jarvis_conduit_speech_voice: "Old Mortlake"
 
+# Bidirectional syncthing folder, bind-mounted into the container at
+# /opt/share. The folder is declared inventory-wide (jarvis-share in
+# syncthing_folders); this points at its host path inside the syncthing
+# composition's data volume. The agent's runtime writes work for Charlie
+# there and reads whatever she drops in; same host user as the syncthing
+# container, so both directions sync without permission conflicts.
+composition_hermes_jarvis_share_dir: "/{{ compositions_dataset }}/syncthing/data/Jarvis"
+
 composition_hermes_jarvis_matrix: true
 composition_hermes_jarvis_matrix_homeserver: "https://matrix.{{ domainname_infra }}"
 composition_hermes_jarvis_matrix_user_id: "@jarvis:matrix.{{ domainname_infra }}"

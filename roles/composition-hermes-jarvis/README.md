@@ -181,6 +181,36 @@ voice sessions at an OpenAI Realtime WebSocket (e.g. malcolm's
 `system-speech-to-speech`) - it has no auth of its own, so LAN only.
 `_conduit_speech_voice` pins the output voice.
 
+## Shared work (syncthing)
+
+`composition_hermes_jarvis_share_dir` names the host path of a syncthing
+folder; when set, it is mounted into the container at `/opt/share`. The
+agent's runtime writes work meant for Charlie there - PDFs, markdown,
+images, spreadsheets - and reads whatever is dropped in for it, so the
+folder is **bidirectional**.
+
+The folder itself is not created here. It is declared inventory-wide as
+`jarvis-share` in `syncthing_folders` (group_vars/infra/core.yaml) and
+applied from camina by `system-syncthing-config`, which also creates
+the directory on the host through the instance's PUID. On agatha the
+host path lives inside the syncthing composition's data volume
+(`/fastpool/compositions/syncthing/data/Jarvis`), so it rides that
+composition's own `low`-policy dataset; the copies on the synced
+devices are the other backups.
+
+Ownership interops because both containers run as the same host user:
+this role sets `HERMES_UID`/`HERMES_GID` from the deploy user, matching
+composition-syncthing's `PUID`. The role's ensure-directory task pins
+that ownership on every play, whichever side created the directory
+first (a compose-up that runs before the folder exists would otherwise
+get a `root:root` path created by docker that neither the agent
+runtime nor syncthing can write).
+
+Note for adding devices: system-syncthing-config overlays the
+folder's whole device list from the declaration on every run, so a
+device hand-added to this folder in the UI is removed on the next
+config run. New members join by extending the `hosts` list.
+
 ## GitHub
 
 Jarvis works on GitHub as a dedicated helperbot account, not as awfulwoman.
@@ -286,6 +316,7 @@ choices:
 | `composition_hermes_jarvis_conduit_push_managed` | `awfulwoman/infra` | Sets `CONDUIT_PUSH_MANAGED`; empty lets the Conduit app update the plugin in place |
 | `composition_hermes_jarvis_conduit_speech_server_url` | `""` | OpenAI Realtime WebSocket for Conduit voice (LAN only, no auth) |
 | `composition_hermes_jarvis_conduit_speech_voice` | `""` | Output voice for Conduit voice sessions |
+| `composition_hermes_jarvis_share_dir` | `""` | Host path of the shared-work syncthing folder, mounted at `/opt/share` - see Shared work section |
 
 ## Secrets
 

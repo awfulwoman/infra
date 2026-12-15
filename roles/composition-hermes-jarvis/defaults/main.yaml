@@ -218,3 +218,18 @@ composition_hermes_jarvis_conduit_speech_server_url: ""
 # Voice sent on every session.update (session.audio.output.voice). Empty = the
 # speech server's own default. Must be a voice the server knows.
 composition_hermes_jarvis_conduit_speech_voice: ""
+
+# -------------------------------------------------------------------
+# SHARED WORK
+# Optional bidirectional syncthing folder, mounted into the container at
+# /opt/share. The folder itself is declared inventory-wide
+# (syncthing_folders in group_vars/infra/core.yaml) and applied from
+# camina by system-syncthing-config; this variable names that folder's
+# HOST path inside the syncthing composition's data volume. The agent's
+# runtime writes work meant for Charlie there and reads whatever lands
+# there; the syncthing container syncs it onward. Both containers run as
+# the same host user (HERMES_UID matches composition-syncthing's PUID),
+# so files interoperate in both directions without permission
+# conflicts. Empty = no mount.
+# -------------------------------------------------------------------
+composition_hermes_jarvis_share_dir: ""

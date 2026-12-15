@@ -22,6 +22,12 @@ services:
       # config.yaml, .env, memories, skills, cron, sessions, logs - lives on
       # the compositions dataset instead, so ZFS snapshots cover it.
       - "{{ composition_config }}/data:/opt/data"
+{% if composition_hermes_jarvis_share_dir | length > 0 %}
+      # Bidirectional syncthing folder (composition_hermes_jarvis_share_dir):
+      # work the agent produces for Charlie, and files dropped in for it.
+      # Same host user as the syncthing container, so ownership interops.
+      - "{{ composition_hermes_jarvis_share_dir }}:/opt/share"
+{% endif %}
       - /etc/localtime:/etc/localtime:ro
 {% if composition_hermes_jarvis_gh %}
       # Shim on PATH: loads the rotating App token, then runs /opt/data/bin/gh-real.

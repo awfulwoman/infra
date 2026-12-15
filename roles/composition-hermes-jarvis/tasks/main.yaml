@@ -170,6 +170,19 @@
     mode: "0700"
   when: state | default('present') == 'present'
 
+# Pin the share directory's ownership whichever side created it: the
+# syncthing container creates it when the folder is added, but if this
+# compose deploys first, docker would create the missing bind path as
+# root:root and neither the agent runtime nor syncthing could write it.
+- name: Ensure the shared work directory exists
+  ansible.builtin.file:
+    path: "{{ composition_hermes_jarvis_share_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: state | default('present') == 'present' and composition_hermes_jarvis_share_dir | length > 0
+
 # This container has exactly one Hermes identity: the built-in "default"
 # profile. config.yaml.j2 reads composition_hermes_jarvis_* directly, so no
 # per-call vars are needed here (unlike composition-hermes-agent, which
