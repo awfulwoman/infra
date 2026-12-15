@@ -431,6 +431,6 @@
     - composition_hermes_jarvis_conduit_push
     - _hermes_jarvis_conduit_push.stat.exists
     - >-
-      {{ _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
-         or not (_hermes_jarvis_conduit_pinned | default(false) | bool) }}
+      _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
+      or not (_hermes_jarvis_conduit_pinned | default(false) | bool)
   notify: Restart Hermes
