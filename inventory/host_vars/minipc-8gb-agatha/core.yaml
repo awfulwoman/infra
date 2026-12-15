@@ -49,9 +49,9 @@ ubuntupro_attach: false
 # stopped, per-composition datasets pre-created by hand (zfs create, so
 # `zfs create` didn't try to mount over a non-empty directory), data moved
 # across with `rsync -aHAX`, md5sums verified to match file-for-file before
-# the old directory was left behind. It's still sitting at
-# /opt/awfulwoman/compositions as a backup - safe to remove once this has
-# proven stable.
+# the old directory was left behind. The leftover tree - including the
+# retired composition-hermes-agent one-day profile experiment - was
+# deleted 2026-12-15, three months stable: the pool is the only copy.
 # -------------------------------------------------------------------
 compositions_dataset: fastpool/compositions
 
