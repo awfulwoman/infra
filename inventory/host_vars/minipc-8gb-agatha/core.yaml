@@ -77,10 +77,13 @@ zfs:
         policy: low
         snapshots_discover_children: true
         datasets:
+          # Agent state - sessions, memories, cron, skills - is irreplaceable,
+          # so both bots are critical: onsite replication plus the restic
+          # offsite copy (ADR-0002).
           hermes-nabu:
-            policy: low
+            policy: critical
           hermes-jarvis:
-            policy: low
+            policy: critical
           # Chat history is worth a second copy, but it is not irreplaceable.
           open-webui:
             policy: high
