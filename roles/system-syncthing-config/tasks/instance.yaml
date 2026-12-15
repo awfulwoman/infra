@@ -5,7 +5,7 @@
     _syncthing_url: "{{ _syncthing_peers[_syncthing_host].url }}"
     _syncthing_validate: "{{ _syncthing_peers[_syncthing_host].validate_certs }}"
     _syncthing_config: >-
-      {{ syncthing_folders | syncthing_host_config(_syncthing_peers, _syncthing_host,
+      {{ syncthing_folders | syncthing_host_config(_syncthing_all_peers, _syncthing_host,
          _syncthing_peers[_syncthing_host].folder_root) }}
 
 - name: "Apply devices on {{ _syncthing_host }}"

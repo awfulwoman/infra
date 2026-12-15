@@ -5,12 +5,23 @@
     _syncthing_peers: {}
 
 # Device IDs come from each instance's key pair, so they are read live rather
-# than recorded: a rebuilt instance is re-paired on the next run.
+# than recorded: a rebuilt instance is re-paired on the next run. Unmanaged
+# peers are exempt: there is no API to read them through, so their IDs are
+# declared in syncthing_unmanaged_peers instead.
 - name: Discover instances
   ansible.builtin.include_tasks: discover.yaml
-  loop: "{{ syncthing_folders | map(attribute='hosts') | flatten | unique }}"
+  loop: "{{ syncthing_folders | map(attribute='hosts') | flatten | unique
+           | difference(syncthing_unmanaged_peers.keys() | list) }}"
   loop_control:
     loop_var: _syncthing_host
+
+# Unmanaged peers join the map the config filter consumes, but never the
+# Configure instances loop below: camina cannot reach their API and must not
+# try. The merge is by key, so an unmanaged entry never overrides a managed
+# peer with the same name - that would be a config error either way.
+- name: Merge unmanaged peers into the peer map
+  ansible.builtin.set_fact:
+    _syncthing_all_peers: "{{ _syncthing_peers | combine(syncthing_unmanaged_peers) }}"
 
 - name: Configure instances
   ansible.builtin.include_tasks: instance.yaml

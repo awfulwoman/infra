@@ -135,3 +135,32 @@ def test_rescan_interval_is_left_to_syncthing_when_not_declared():
     result = syncthing_host_config([CHARLIE], PEERS, STORAGE, "/var/syncthing")
 
     assert "rescanIntervalS" not in result["folders"][0]
+
+
+def test_unmanaged_peer_joins_folder_and_device_list():
+    # syncthing_unmanaged_peers entries are merged into the peers map the
+    # filter consumes (see system-syncthing-config tasks): device_id only,
+    # no url, nothing for camina to configure. The filter must treat them
+    # like any other peer.
+    laptop = "unmanaged-laptop-x"
+    peers = dict(PEERS, **{laptop: {"device_id": "LAPTOP-ID", "address": ""}})
+    folder = dict(CHARLIE, id="jarvis-share", label="Jarvis: shared work",
+                 path="Jarvis", hosts=[STORAGE, laptop])
+
+    result = syncthing_host_config([folder], peers, STORAGE, "/var/syncthing")
+
+    # Folder members, sorted by device ID as Syncthing stores them.
+    assert result["folders"][0]["devices"] == [
+        folder_device("LAPTOP-ID"),
+        folder_device("STORAGE-ID"),
+    ]
+    # The unmanaged peer gains a device entry on the managed instance,
+    # relying on discovery for its address.
+    assert result["devices"] == [
+        {
+            "deviceID": "LAPTOP-ID",
+            "name": laptop,
+            "addresses": ["dynamic"],
+            "autoAcceptFolders": False,
+        },
+    ]

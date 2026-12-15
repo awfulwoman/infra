@@ -12,6 +12,19 @@ syncthing_gui_password: "{{ lookup('onepassword_connect', 'Infra - Syncthing', '
 #   id, label, path (relative to the host's syncthing_folder_root), hosts, ignores
 syncthing_folders: []
 
+# Inventory-wide (group_vars/infra/core.yaml). Devices that sync but are not
+# managed instances - camina cannot reach their API, so there is nothing to
+# discover or configure. Their device ID is recorded here instead; pasted
+# once from the device's own Syncthing UI (stable across restarts, changes
+# only if Syncthing is reinstalled). Each entry, keyed by the short name used
+# in folder hosts:
+#   device_id: required
+#   address:   optional; empty = discovery only ("dynamic")
+# The role merges these into the peer map the config filter consumes, so an
+# unmanaged peer listed in a folder's hosts shares that folder - the device
+# sees a share prompt and accepts it locally.
+syncthing_unmanaged_peers: {}
+
 # Per-host overrides (set in the instance's host_vars):
 #   syncthing_api_url            default https://syncthing-<host_name>.<domainname_infra> (its Traefik)
 #   syncthing_api_validate_certs default true
