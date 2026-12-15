@@ -54,6 +54,16 @@ domainname_personal: "{{ vault_domainname_aw }}"
 global_git_user_name: "{{ lookup('onepassword_connect', 'Global - Git', 'user name') }}"
 global_git_user_email: "{{ lookup('onepassword_connect', 'Global - Git', 'user email') }}"
 
+# The GitHub App the agents act as (git and gh). The slug is the commit
+# identity - <slug>[bot] plus its noreply address - and the App's install
+# scope is the reach: only repos it is installed on. This is the App hungover-intern,
+# not the helperbot PAT account, which is a separate GitHub user (see
+# roles/composition-hermes-jarvis README.md#github). Renamed from robot-butler
+# once already, which broke the agatha nightly for two weeks because the slug
+# was pinned in host_vars; roles take it from here so the next rename is a
+# one-line change.
+global_github_helper_bot_name: hungover-intern
+
 # Domain names that must not appear in git. The domain-guard pre-commit hook
 # (in each repo's own .pre-commit-config.yaml) reads them from a file written
 # from this list, so the values are never committed. The personal domain is the

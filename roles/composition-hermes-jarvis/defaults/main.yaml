@@ -91,7 +91,11 @@ composition_hermes_jarvis_git_github_login: ""
 # When on, git_github_login is ignored: the commit identity is
 # <app_slug>[bot]. Only reaches repos the App is installed on.
 composition_hermes_jarvis_github_app: false
-composition_hermes_jarvis_github_app_slug: ""
+# The App is fleet-wide, so the slug default comes from
+# global_github_helper_bot_name (group_vars/all.yaml - the GitHub App the
+# agents act as, not the helperbot PAT account). Override per host only for a
+# genuinely different App.
+composition_hermes_jarvis_github_app_slug: "{{ global_github_helper_bot_name }}"
 composition_hermes_jarvis_github_app_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app id') }}"
 composition_hermes_jarvis_github_app_installation_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app installation id') }}"
 composition_hermes_jarvis_github_app_key_file: "{{ composition_root }}/github-app.pem"

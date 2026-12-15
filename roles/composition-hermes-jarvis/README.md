@@ -205,7 +205,11 @@ does, instead of the helperbot PAT.
 - The git credential helper reads that file on each call, so the token rotates
   under a running container. Container env vars cannot be refreshed, which is
   why the file is used.
-- Commit identity is `<app_slug>[bot]`; set `composition_hermes_jarvis_github_app_slug`.
+- Commit identity is `<app_slug>[bot]`. `composition_hermes_jarvis_github_app_slug`
+  defaults to `global_github_helper_bot_name` (group_vars/all.yaml) - the
+  fleet-wide GitHub App the agents act as - so renaming the App is a one-line
+  inventory change. That App is not the helperbot PAT account above: the two
+  are separate GitHub identities, and the PAT account stays a per-role setting.
 - Limits: the App reaches only repos it is installed on, so no forks of third-party
   repos. The helperbot PAT (`GH_TOKEN`) is only used when the App is off.
 
@@ -245,7 +249,7 @@ choices:
 | `composition_hermes_jarvis_disabled_toolsets` | `[]` | Toolset names to drop (`agent.disabled_toolsets`) |
 | `composition_hermes_jarvis_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` (for `${ENVVAR}` in `mcp_servers`) |
 | `composition_hermes_jarvis_git_github_login` | `""` | GitHub login to commit as; writes `/opt/data/.gitconfig` - see GitHub section above |
-| `composition_hermes_jarvis_github_app` | `false` | Git via GitHub App installation token (timer-refreshed file); needs `_github_app_slug` |
+| `composition_hermes_jarvis_github_app` | `false` | Git via GitHub App installation token (timer-refreshed file); the slug defaults to `global_github_helper_bot_name` |
 | `composition_hermes_jarvis_gh` | `false` | Install `gh` plus token shim; needs `_github_app` |
 | `composition_hermes_jarvis_auxiliary_models` | `{}` | Auxiliary task → model ID; see Model routing |
 | `composition_hermes_jarvis_delegation_model` | `""` | Subagent model; empty = inherit |

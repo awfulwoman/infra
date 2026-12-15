@@ -255,11 +255,12 @@ composition_hermes_jarvis_mcp_env:
   # it in the UI invalidates this copy.
   N8N_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - n8n', 'mcp key') }}"
 
-# Git as the robot-butler GitHub App (installation token, timer-refreshed; see
+# Git as the helper bot GitHub App (installation token, timer-refreshed; see
 # composition-hermes-jarvis README.md#github). Reaches only repos the App is
 # installed on. git_github_login is the PAT fallback, ignored while this is on.
+# The App is fleet-wide: the role's slug default is global_github_helper_bot_name
+# (group_vars/all.yaml), so no slug is pinned here.
 composition_hermes_jarvis_github_app: true
-composition_hermes_jarvis_github_app_slug: robot-butler
 # gh CLI on the same App token (shim on PATH); see the role README.
 composition_hermes_jarvis_gh: true
 # Commits and pushes (to the helperbot's own forks) as the helperbot.
