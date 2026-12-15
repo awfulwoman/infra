@@ -177,6 +177,11 @@ infra_publicresources_hetzner_domain:
         value: "v=spf1 include:{{ mail_account_personal.domain }} ~all"
         id: aw_txt_spf
       - type: TXT
+        hostname: _atproto
+        # Bluesky handle verification (domain ownership).
+        value: "did=did:plc:fly2zmd5i47iy4mv7yqsc7x4"
+        id: aw_txt_atproto
+      - type: TXT
         hostname: db4fb4d222c289b319600fb0f87e82491cf603ce
         value: 96f3e1d37f563d3215ed3dd71a276711d21fcd7a # Authenticate domain with mail provider
         id: aw_txt_mailprovider
