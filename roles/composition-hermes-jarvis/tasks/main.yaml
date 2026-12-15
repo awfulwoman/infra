@@ -388,10 +388,12 @@
   failed_when: false
   when: state | default('present') == 'present' and composition_hermes_jarvis_conduit_push and _hermes_jarvis_conduit_push.stat.exists
 
-- name: Set the installed Conduit plugin revision
+- name: Set the installed Conduit plugin pin state
   ansible.builtin.set_fact:
     _hermes_jarvis_conduit_revision: >-
       {{ (_hermes_jarvis_conduit_install_metadata.content | b64decode | from_json).get('conduit_push', {}).get('revision', '') }}
+    _hermes_jarvis_conduit_pinned: >-
+      {{ (_hermes_jarvis_conduit_install_metadata.content | b64decode | from_json).get('conduit_push', {}).get('pinned', false) }}
   when:
     - state | default('present') == 'present'
     - composition_hermes_jarvis_conduit_push
@@ -413,6 +415,9 @@
 
 # --force reinstalls over the existing copy from the same source, keeping
 # untracked files; the pairing lives outside the plugin dir and survives.
+# Re-pin when the SHA differs OR when the install is not a --ref pin: the
+# metadata can carry a matching revision from an app-era update without the
+# pinned marker, and without it `hermes plugins update` could still move it.
 - name: Re-pin the Conduit push plugin to the pinned commit
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
@@ -425,5 +430,7 @@
     - state | default('present') == 'present'
     - composition_hermes_jarvis_conduit_push
     - _hermes_jarvis_conduit_push.stat.exists
-    - _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
+    - >-
+      {{ _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
+         or not (_hermes_jarvis_conduit_pinned | default(false) | bool) }}
   notify: Restart Hermes
