@@ -1,0 +1,24 @@
+---
+- name: Read processor models for dashboard labels
+  hosts: infra
+  gather_facts: false
+  tasks:
+    - name: Read Linux CPU information
+      ansible.builtin.command: lscpu --json
+      environment:
+        LC_ALL: C
+      register: linux_cpu
+      changed_when: false
+      when: "'ubuntu_servers' in group_names"
+
+    - name: Read the macOS processor model
+      ansible.builtin.command: /usr/sbin/sysctl -n machdep.cpu.brand_string
+      register: mac_cpu
+      changed_when: false
+      when: "'macos_servers' in group_names"
+
+    - name: Show processor model
+      ansible.builtin.debug:
+        msg: >-
+          {{ mac_cpu.stdout if not mac_cpu.skipped | default(false) else
+             ((linux_cpu.stdout | from_json).lscpu | selectattr('field', 'equalto', 'Model name:') | map(attribute='data') | list) }}
