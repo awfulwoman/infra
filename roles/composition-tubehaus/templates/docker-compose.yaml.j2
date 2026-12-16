@@ -1,0 +1,67 @@
+# code: language=ansible-jinja
+name: "{{ composition_name }}"
+services:
+  # The web app and its Caddy front door, and the only service Traefik talks
+  # to. Caddy splits each request itself: pages from /srv/web, everything else
+  # to the server below (TUBEHAUS_SERVER defaults to tubehaus:3010).
+  web:
+    container_name: tubehaus-web
+    image: ghcr.io/biolend83/tubehaus-web:2.10.0
+    restart: unless-stopped
+    env_file: .environment_vars
+    depends_on:
+      tubehaus:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.tubehaus.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.tubehaus.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.tubehaus.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.tubehaus.loadbalancer.server.port=8080"
+    networks:
+      - "{{ default_docker_network }}"
+    # No healthcheck: upstream declares none for this image and it only proxies
+    # to the server, which is healthchecked below. Guessing a probe here risks a
+    # permanently unhealthy container, which blocks Traefik routing entirely.
+
+  # The server: YouTube engine, library, live captions, downloads. WARP is off
+  # (see .environment_vars), so it needs no NET_ADMIN and YouTube sees the
+  # house's own address.
+  tubehaus:
+    container_name: tubehaus
+    image: ghcr.io/biolend83/tubehaus:2.10.0
+    restart: unless-stopped
+    init: true
+    env_file: .environment_vars
+    volumes:
+      # /data holds the library, config.json, the subtitle cache and saves
+      # (HT_DOWNLOAD_DIR=/data/dl, set in the image).
+      - "{{ composition_config }}/data:/data"
+    networks:
+      - "{{ default_docker_network }}"
+    healthcheck:
+      # Upstream's own probe; the image ships curl and this path answers when
+      # the server is up.
+      test: ["CMD", "curl", "-fsS", "-m", "5", "-o", "/dev/null", "http://127.0.0.1:3010/api/p/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # PO tokens for yt-dlp, which fetches live streams. It shares the server's
+  # network namespace so yt-dlp finds it on 127.0.0.1:4416; that is also why it
+  # takes no networks of its own.
+  bgutil:
+    container_name: tubehaus-bgutil
+    image: brainicism/bgutil-ytdlp-pot-provider:2.0.2
+    restart: unless-stopped
+    network_mode: "service:tubehaus"
+    depends_on:
+      tubehaus:
+        condition: service_started
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

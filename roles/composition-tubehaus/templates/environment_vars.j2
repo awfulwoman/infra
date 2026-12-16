@@ -1,0 +1,15 @@
+TZ="Europe/Berlin"
+# auto: the settings page decides. A new server asks on first visit how it will
+# be used (just me / family / anyone / no sign-in) and makes the account, after
+# a 6-digit setup code from: docker compose logs tubehaus
+TUBEHAUS_AUTH=auto
+# Where browsers open it, so links and redirects use the public address.
+HT_PUBLIC_URL=https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}
+# No WARP: the entrypoint then sends YouTube traffic out directly, with no
+# NET_ADMIN capability and no warp-data volume. Set to 1 (and add the
+# capability and volume) if YouTube starts refusing the house's address.
+HT_WARP=0
+# The addresses Caddy accepts X-Forwarded-For from; Traefik is the only one.
+TUBEHAUS_TRUSTED_PROXIES={{ composition_tubehaus_trusted_proxies }}
+# Nothing public sits in front of Traefik.
+HT_PUBLIC_PROXIES=0

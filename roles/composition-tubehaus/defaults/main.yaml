@@ -1,0 +1,14 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: tubehaus
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - tubehaus
+
+# Only Traefik sits in front of the web service, and it is what adds
+# X-Forwarded-For. Caddy passes that header on only from the addresses it is
+# told to trust, so without this every visitor looks like Traefik and they all
+# share one set of sign-in and rate limits. 172.16.0.0/12 is the block Docker
+# allocates guineanet from.
+composition_tubehaus_trusted_proxies: "172.16.0.0/12"

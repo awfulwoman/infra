@@ -115,6 +115,11 @@ zfs:
             policy: critical
           github2karakeep:
             policy: high
+          # Accounts, subscriptions, history and playlists in one small JSON
+          # library. Videos are streamed, never stored. Re-creating the library
+          # by hand is the only other option, so it gets a second copy.
+          tubehaus:
+            policy: high
           # A monitoring history database is rewritten constantly, so every
           # snapshot pins a fresh copy of the whole file. Peekaping's 326M
           # of data had accumulated 10.2G across 45 critical-policy
@@ -434,6 +439,7 @@ compositions:
   - freshrss
   - tubesync
   - podderton
+  - tubehaus
   - homepage
   - piper
   - libretranslate
