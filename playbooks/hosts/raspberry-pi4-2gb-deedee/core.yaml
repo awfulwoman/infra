@@ -18,6 +18,11 @@
     tags: [system, system-sshkey]
   - role: system-zfs
     tags: [system, zfs, system-zfs]
+  - role: system-zfs-policy
+    system_zfs_policy_snapshots_enable: false
+    system_zfs_policy_healthchecksio_enabled: false
+    system_zfs_policy_mqtt_snapshots_enabled: false
+    tags: [system, zfs, system-zfs-policy]
   - role: infra-public-resources
     tags: [infra, infra-public-resources]
   - role: infra-named
