@@ -1,0 +1,20 @@
+# code: language=ansible
+
+- name: Remove stranded Created containers without stopping any running containers
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'rm'] + _playrunner_created.stdout_lines }}"
+  when: _playrunner_created.stdout_lines | length > 0
+  changed_when: true
+
+- name: Start the single Playrunner service and wait for its health check
+  ansible.builtin.command:
+    argv: >-
+      {{ ['docker', 'compose', '--file', 'docker-compose.yaml', '--project-name', composition_name,
+          'up', '--detach', '--no-deps', '--no-build', '--pull', _playrunner_pull_policy,
+          '--wait', '--wait-timeout', _playrunner_wait_timeout | string]
+         + (['--force-recreate'] if _playrunner_unhealthy else [])
+         + [_playrunner_service] }}
+    chdir: "{{ _playrunner_project_path }}"
+  environment:
+    COMPOSE_REMOVE_ORPHANS: 'false'
+  changed_when: true

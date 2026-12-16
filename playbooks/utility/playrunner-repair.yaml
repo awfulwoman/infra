@@ -1,0 +1,9 @@
+---
+- name: Repair one Playrunner service on the control node
+  hosts: minipc-8gb-camina
+  gather_facts: false
+  tasks:
+    - name: Repair Playrunner from the installed Compose configuration
+      ansible.builtin.include_role:
+        name: composition-playrunner
+        tasks_from: repair

@@ -1,0 +1,132 @@
+# code: language=ansible
+
+- name: Refuse to update an active Playrunner service with an unknown runner identity
+  ansible.builtin.assert:
+    that: _playrunner_self_service == '' or _playrunner_self_service in composition_playrunner_runners
+    quiet: true
+
+- name: Prepare Playrunner composition paths and shared network
+  ansible.builtin.include_role:
+    name: composition-common
+  vars:
+    composition_name: playrunner
+  when: not ansible_check_mode
+
+- name: Prepare Playrunner secrets
+  ansible.builtin.include_tasks: secrets.yaml
+  when: not ansible_check_mode
+
+- name: Prepare Playrunner monitoring
+  ansible.builtin.include_tasks: monitoring.yaml
+
+- name: Stage and validate the Playrunner configuration
+  vars:
+    composition_root: "{{ composition_playrunner_root }}"
+    composition_config: "{{ composition_playrunner_root }}/config"
+  block:
+    - name: Create a directory for the candidate configuration
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: playrunner-config-
+      check_mode: false
+      changed_when: false
+      register: _playrunner_stage
+
+    - name: Render the candidate schedules
+      become: true
+      ansible.builtin.template:
+        src: schedules.yaml.j2
+        dest: "{{ _playrunner_stage.path }}/schedules.yaml.new"
+        owner: "{{ composition_playrunner_uid }}"
+        group: "{{ composition_playrunner_gid }}"
+        mode: "0440"
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: Check whether the installed mirror has been created
+      become: true
+      ansible.builtin.stat:
+        path: "{{ composition_root }}/state/mirror/HEAD"
+        get_checksum: false
+        get_mime: false
+      register: _playrunner_mirror_head
+
+    - name: Validate the candidate schedules in the Playrunner image
+      # Use only the candidate and optional read-only mirror mounts. Neither
+      # starts a service nor inherits the controller's credentials.
+      ansible.builtin.command:
+        argv: >-
+          {{ ['docker', 'run', '--rm', '--pull=missing', '--network=none', '--read-only',
+              '--cap-drop=ALL', '--security-opt=no-new-privileges', '--entrypoint=playrunner',
+              '--user', composition_playrunner_uid ~ ':' ~ composition_playrunner_gid,
+              '--env', 'TZ=Europe/Berlin',
+              '--env', 'PLAYRUNNER_BASE_DIR=' ~ composition_playrunner_base_dir,
+              '--env', 'PLAYRUNNER_REF=' ~ composition_playrunner_ref,
+              '--mount', 'type=bind,src=' ~ _playrunner_stage.path ~ '/schedules.yaml.new,dst=/schedules.yaml.new,readonly']
+              + (['--mount', 'type=bind,src=' ~ composition_root ~ '/state/mirror,dst=/mirror,readonly']
+                 if _playrunner_mirror_head.stat.exists else [])
+              + [composition_playrunner_image, 'check-schedules', '/schedules.yaml.new',
+                 '--extra-vars-allowed=' ~ composition_playrunner_extra_vars_allowed]
+              + (['--mirror', '/mirror'] if _playrunner_mirror_head.stat.exists else []) }}
+      # Only the temporary container and image cache can change in check mode.
+      check_mode: false
+      changed_when: false
+
+    - name: Render the candidate Compose configuration
+      ansible.builtin.template:
+        src: "{{ playrunner_config.src }}"
+        dest: "{{ _playrunner_stage.path }}/{{ playrunner_config.dest }}"
+        mode: "0600"
+      loop:
+        - { src: docker-compose.yaml.j2, dest: docker-compose.yaml }
+        - { src: environment_vars.j2, dest: .environment_vars }
+        - { src: controller-vars.j2, dest: .controller_vars }
+        - { src: tokens.yaml.j2, dest: tokens.yaml }
+      loop_control:
+        loop_var: playrunner_config
+        label: "{{ playrunner_config.dest }}"
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: Install checked Compose and controller files
+      become: true
+      ansible.builtin.copy:
+        src: "{{ _playrunner_stage.path }}/{{ playrunner_config.src | default(playrunner_config.dest) }}"
+        dest: "{{ playrunner_config.path }}/{{ playrunner_config.dest }}"
+        remote_src: true
+        owner: "{{ playrunner_config.owner }}"
+        group: "{{ playrunner_config.group }}"
+        mode: "{{ playrunner_config.mode }}"
+      loop:
+        - { dest: .environment_vars, path: "{{ composition_root }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0600" }
+        - { dest: .controller_vars, path: "{{ composition_root }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0600" }
+        - { dest: tokens.yaml, path: "{{ composition_config }}", owner: "{{ composition_playrunner_uid }}", group: "{{ composition_playrunner_gid }}", mode: "0400" }
+        - { dest: schedules.yaml, src: schedules.yaml.new, path: "{{ composition_config }}/playrunner", owner: "{{ composition_playrunner_uid }}", group: "{{ composition_playrunner_gid }}", mode: "0440" }
+        - { dest: docker-compose.yaml, path: "{{ composition_root }}", owner: "{{ ansible_user }}", group: "{{ ansible_user }}", mode: "0644" }
+      loop_control:
+        loop_var: playrunner_config
+        label: "{{ playrunner_config.dest }}"
+      no_log: true
+      when: not ansible_check_mode
+
+    - name: Reconcile siblings, then the controller, then the executing runner
+      ansible.builtin.include_tasks: apply-service.yaml
+      loop: >-
+        {{ composition_playrunner_runners | reject('equalto', _playrunner_self_service) | list
+           + ['playrunner'] + ([_playrunner_self_service] if _playrunner_self_service else []) }}
+      loop_control:
+        loop_var: _playrunner_service
+      vars:
+        _playrunner_compose_path: "{{ _playrunner_stage.path if ansible_check_mode else composition_root }}"
+        _playrunner_project_path: "{{ composition_root }}"
+
+  always:
+    - name: Remove the temporary candidate configuration
+      ansible.builtin.file:
+        path: "{{ _playrunner_stage.path }}"
+        state: absent
+      when: _playrunner_stage.path is defined
+      check_mode: false
+      changed_when: false

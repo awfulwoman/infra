@@ -1,25 +1,39 @@
 # code: language=ansible-jinja
 name: "{{ composition_name }}"
+x-playrunner: &playrunner
+  image: "{{ composition_playrunner_image }}"
+  user: "{{ composition_playrunner_uid }}:{{ composition_playrunner_gid }}"
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp:exec]
+  networks: ["{{ default_docker_network }}"]
+x-volumes:
+  state: &state "{{ composition_root }}/state:/var/lib/playrunner"
+  vault: &vault "{{ composition_config }}/vaultpassword:{{ ansible_vault_password_file }}:ro"
+  galaxy: &galaxy "{{ ansible_path }}/galaxy:{{ ansible_path }}/galaxy:ro"
+  localtime: &localtime /etc/localtime:/etc/localtime:ro
+
 services:
+  # Keep the existing service label as well as the container name. A first
+  # split deploy can replace the old container without deleting any orphans.
   playrunner:
-    container_name: playrunner
-    image: "{{ composition_playrunner_image }}"
-    restart: unless-stopped
-    # tini -g is the image's entrypoint: stopping the container must reach
-    # ansible-playbook inside the run child's session, not just the API.
-    init: true
-    env_file: .environment_vars
-    # The container is the boundary (§8): read-only root filesystem, no
-    # capabilities, no new privileges, one writable volume.
-    read_only: true
-    cap_drop:
-      - ALL
-    security_opt:
-      - "no-new-privileges:true"
-    # SIGTERM stops claiming and waits for the active run up to
-    # PLAYRUNNER_DRAIN_SECONDS, which must stay below this. Anything still
-    # running after it is killed with the container and recovered as errored.
-    stop_grace_period: "{{ composition_playrunner_stop_grace_period }}s"
+    <<: *playrunner
+    container_name: "{{ composition_name }}"
+    command: [playrunner, controller]
+    env_file: [.environment_vars, .controller_vars]
+    environment:
+      PLAYRUNNER_COMPONENT: controller
+      PLAYRUNNER_SERVICE: playrunner
+    stop_grace_period: 10s
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=4).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.playrunner.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
@@ -28,25 +42,41 @@ services:
       - "traefik.http.routers.playrunner.tls.certresolver=letsencrypt"
 {% endif %}
       - "traefik.http.services.playrunner.loadbalancer.server.port=8080"
+      # Content changes require a new process. A hash also lets a later deploy
+      # detect a restart that was interrupted after the files were installed.
+      - "com.awfulwoman.playrunner.config-revision={{ (lookup('ansible.builtin.template', 'tokens.yaml.j2') ~ lookup('ansible.builtin.template', 'schedules.yaml.j2')) | hash('sha256') }}"
     volumes:
-      # SQLite, run artifacts, per-run worktrees, the bare mirror and the
-      # service's HOME. The only writable mount.
-      - "{{ composition_root }}/state:/var/lib/playrunner"
-      # The deploy key and the vault password, both at the paths the repo's
-      # ansible.cfg already names, read-only.
-      - "{{ composition_config }}/ssh/id_ed25519:/run/secrets/ssh/id_ed25519:ro"
-      - "{{ composition_config }}/vaultpassword:{{ ansible_vault_password_file }}:ro"
-      # The tokens file: per-agent callers, loaded once at start-up (§6.3).
+      - *state
+      - *vault
+      - *galaxy
+      - *localtime
       - "{{ composition_config }}/tokens.yaml:/var/lib/playrunner/tokens.yaml:ro"
-      # Roles and collections at the path ansible.cfg names, read-only.
-      - "{{ ansible_path }}/galaxy:{{ ansible_path }}/galaxy:ro"
-      - /etc/localtime:/etc/localtime:ro
-    tmpfs:
-      # Ansible's local tmp and its ssh control sockets. exec because a play
-      # using `connection: local` runs its module from here.
-      - /tmp:exec
-    networks:
-      - "{{ default_docker_network }}"
+      - "{{ composition_config }}/playrunner:/etc/playrunner:ro"
+{% for runner in composition_playrunner_runners %}
+  {{ runner }}:
+    <<: *playrunner
+    container_name: "{{ composition_name }}-{{ runner }}"
+    command: [playrunner, runner]
+    env_file: .environment_vars
+    environment:
+      PLAYRUNNER_COMPONENT: {{ runner }}
+      PLAYRUNNER_SERVICE: {{ runner }}
+      PLAYRUNNER_ANSIBLE_KEY_FILE: /run/secrets/ssh/id_ed25519
+      PLAYRUNNER_MAX_PARALLEL: "2"
+    stop_grace_period: "{{ composition_playrunner_stop_grace_period }}s"
+    healthcheck:
+      test: [CMD, playrunner, runner-health]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    volumes:
+      - *state
+      - *vault
+      - *galaxy
+      - *localtime
+      - "{{ composition_config }}/ssh/id_ed25519:/run/secrets/ssh/id_ed25519:ro"
+{% endfor %}
 
 networks:
   "{{ default_docker_network }}":

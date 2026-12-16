@@ -1,0 +1,18 @@
+# code: language=ansible
+
+- name: Find stranded Created containers for the requested Playrunner service
+  ansible.builtin.command:
+    argv:
+      - docker
+      - ps
+      - --all
+      - --quiet
+      - --filter
+      - status=created
+      - --filter
+      - "label=com.docker.compose.project={{ composition_name }}"
+      - --filter
+      - "label=com.docker.compose.service={{ _playrunner_service }}"
+  register: _playrunner_created
+  changed_when: false
+  check_mode: false

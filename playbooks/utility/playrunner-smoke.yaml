@@ -13,3 +13,8 @@
     - name: Report what playrunner reached
       ansible.builtin.debug:
         msg: "playrunner reached {{ inventory_hostname }}: {{ playrunner_smoke_uname.stdout }}"
+
+    - name: Hold the smoke run open for a recovery test
+      ansible.builtin.command: sleep 120
+      changed_when: false
+      tags: [never, playrunner-smoke-hold]

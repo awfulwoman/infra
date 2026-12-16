@@ -21,7 +21,8 @@ composition_gatus_service_conditions:
   - "[CONNECTED] == true"
   - "[STATUS] < 500"
 
-# name (without the domain) -> {path, conditions}
+# name (without the domain) -> {path, conditions, additional_checks}
+# Each additional check uses the same URL with its own name and conditions.
 composition_gatus_service_overrides:
   connect:
     path: /health
@@ -29,6 +30,12 @@ composition_gatus_service_overrides:
   semaphore:
     path: /api/ping
     conditions: ["[STATUS] == 200", "[BODY] == pong"]
+  playrunner:
+    path: /healthz
+    conditions: ["[STATUS] == 200"]
+    additional_checks:
+      - name: playrunner-runners
+        conditions: ["[STATUS] == 200", "[BODY].runners_online >= 1"]
   gluetun:
     path: /v1/publicip/ip
     conditions: ["[STATUS] == 200"]

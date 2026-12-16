@@ -10,6 +10,13 @@ accepted with. It replaced the deployer's ID-only catalog in the meta#41
 cutover (the deployer role and its `deployments.yaml` catalog are gone).
 Design: `meta/specs/playrunner/01-design.md`.
 
+## Services
+
+The Compose project `playrunner` has one controller and two runners. The
+controller keeps the Compose service and container name `playrunner`.
+Its component identity is `controller`. The runners use `runner-a` and
+`runner-b` for both their service and component identities.
+
 ## Ports
 
 None published. Traefik routes `playrunner.{{ domainname_infra }}` to the
@@ -21,12 +28,16 @@ the public internet. `/healthz` is unauthenticated; everything under
 
 | Host path | Container path | Mode | Purpose |
 |-----------|----------------|------|---------|
-| `{{ composition_root }}/state` | `/var/lib/playrunner` | `rw` | SQLite, run artifacts, per-run worktrees, the bare mirror, HOME — the only writable mount |
-| `{{ composition_config }}/ssh/id_ed25519` | `/run/secrets/ssh/id_ed25519` | `ro` | The deploy key |
+| `{{ composition_root }}/state` | `/var/lib/playrunner` | `rw` | Shared SQLite, run artifacts, worktrees, Git mirror, and HOME |
+| `{{ composition_config }}/ssh/id_ed25519` | `/run/secrets/ssh/id_ed25519` | `ro` | Deploy key, runners only |
 | `{{ composition_config }}/vaultpassword` | `{{ ansible_vault_password_file }}` | `ro` | The Ansible vault password |
-| `{{ composition_config }}/tokens.yaml` | `/var/lib/playrunner/tokens.yaml` | `ro` | Per-agent tokens → named actors |
+| `{{ composition_config }}/tokens.yaml` | `/var/lib/playrunner/tokens.yaml` | `ro` | Actor tokens, controller only |
+| `{{ composition_config }}/playrunner` | `/etc/playrunner` | `ro` | Schedules, controller only |
 | `{{ ansible_path }}/galaxy` | `{{ ansible_path }}/galaxy` | `ro` | Roles and collections, at the path `ansible.cfg` names |
 | — | `/tmp` | `tmpfs` | Ansible's local tmp and SSH control sockets |
+
+Keep the state directory on local ZFS. SQLite WAL cannot use a network file
+system. The controller and runners must share the same state directory.
 
 Unlike the deployer, there is **no checkout mount**: the service owns its bare
 `--mirror` of `awfulwoman/infra` on the state volume. The repo is public, so
@@ -73,8 +84,38 @@ composition_playrunner_actors:
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 ```
 
-A token change restarts the service, so token churn is auditable rather than
-silent (§6.3).
+Changes to actor tokens or schedules replace only the controller. An image or
+shared Compose configuration change can also replace the runners.
+
+## Deploy and recover
+
+For the first split deployment, wait until Playrunner has no queued or active runs.
+Use a shell or the Semaphore local template. Target Playrunner explicitly:
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-camina/core.yaml \
+  --tags composition -e target_composition=playrunner
+```
+
+The role changes one service at a time and waits for its health check. When a
+runner deploys Playrunner, it updates its siblings first, then the controller.
+If the executing runner also needs replacement, it writes a handoff for a
+sibling. The handoff and its retry target that service in the installed Compose
+file. A Compose plugin update can change every service hash and cause a rollout.
+
+If a handoff fails, submit the targeted deployment again. If no runner can
+claim it, run `playbooks/utility/playrunner-repair.yaml` from a shell with
+`-e playrunner_service=<service>`. Run it once per service that needs recovery.
+The playbook uses the installed image and removes stranded `Created` containers
+only for that project and service. It waits for the service to become healthy.
+
+The role validates schedules in the Playrunner image before it installs them.
+Schedule times use `Europe/Berlin`. The nine nightly schedules on camina are
+disabled. The clock check is separate from the per-schedule checks. Set
+`healthcheck: true` on an enabled schedule to provision its check. The
+application error check accepts explicit failure pings and has a one-year
+period. The clock check monitors availability. The role can use an existing
+application error check through `composition_playrunner_alert_ping_url`.
 
 ## The smoke playbook
 
@@ -86,6 +127,9 @@ curl -fsS -X POST -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
   -d '{"playbook":{"limit":["minipc-8gb-camina"]}}' \
   "https://playrunner.{{ domainname_infra }}/api/v1/playbooks/utility/playrunner-smoke/run"
 ```
+
+For a recovery test, submit a non-check smoke run with the tag
+`playrunner-smoke-hold`. The run waits for two minutes on its target host.
 
 Semaphore keeps the nightly runs until its own replacement phase. The deployer
 is retired: the meta#41 cutover removed the role and its catalog, and its old

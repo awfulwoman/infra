@@ -1,5 +1,0 @@
-# code: language=ansible
-dependencies:
-  - role: composition-common
-    vars:
-      composition_name: playrunner

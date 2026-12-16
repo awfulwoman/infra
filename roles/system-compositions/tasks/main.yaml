@@ -12,5 +12,5 @@
   loop_control:
     label: "{{ item.composition | default(item) }}"
   when: >-
-    not (target_composition | default(''))
-    or (item.composition | default(item)) in (target_composition | default('') | split(','))
+    (item.composition | default(item)) in (target_composition | default('') | split(','))
+    or (not (target_composition | default('')) and not (item.only_when_targeted | default(false) | bool))

@@ -1,0 +1,91 @@
+# code: language=ansible
+
+- name: Resolve the repair target from the internal run or manual invocation
+  ansible.builtin.set_fact:
+    _playrunner_repair_target: >-
+      {{ lookup('ansible.builtin.env', 'PLAYRUNNER_UPDATE_SERVICE') or (playrunner_service | default('')) }}
+
+- name: Require a valid repair target other than the executing Playrunner service
+  ansible.builtin.assert:
+    that:
+      - _playrunner_repair_target in (composition_playrunner_runners + ['playrunner'])
+      - lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_SERVICE') != _playrunner_repair_target
+      - >-
+        not lookup('ansible.builtin.env', 'PLAYRUNNER_UPDATE_SERVICE')
+        or (lookup('ansible.builtin.env', 'PLAYRUNNER_TRIGGER') in ['repair', 'retry']
+            and lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_HOST') == inventory_hostname)
+    quiet: true
+    fail_msg: Supply one configured Playrunner service other than the executing runner.
+
+- name: Check and recover the requested Playrunner service
+  vars:
+    _playrunner_service: "{{ _playrunner_repair_target }}"
+    _playrunner_project_path: "{{ composition_playrunner_root }}"
+    _playrunner_container_name: "{{ composition_name if _playrunner_service == 'playrunner' else composition_name ~ '-' ~ _playrunner_service }}"
+  block:
+    - name: Inspect the requested Playrunner container
+      community.docker.docker_container_info:
+        name: "{{ _playrunner_container_name }}"
+      register: _playrunner_container
+      no_log: true
+
+    - name: Refuse to repair a container outside the intended Compose service
+      ansible.builtin.assert:
+        that:
+          - _playrunner_container.container.Config.Labels.get('com.docker.compose.project') == composition_name
+          - _playrunner_container.container.Config.Labels.get('com.docker.compose.service') == _playrunner_service
+        quiet: true
+      when: _playrunner_container.exists
+
+    - name: Confirm the healthy container still has a fresh component heartbeat
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - "{{ _playrunner_container_name }}"
+          - python
+          - -c
+          - |
+            import os
+            import sqlite3
+            import sys
+            import time
+
+            database = os.environ.get("PLAYRUNNER_STATE_DIR", "/var/lib/playrunner") + "/state.db"
+            with sqlite3.connect("file:" + database + "?mode=ro", uri=True, timeout=5) as conn:
+                row = conn.execute(
+                    "SELECT heartbeat_at FROM components WHERE name = ? AND service = ?",
+                    (os.environ["PLAYRUNNER_COMPONENT"], os.environ["PLAYRUNNER_SERVICE"]),
+                ).fetchone()
+            stale_after = float(os.environ.get("PLAYRUNNER_STALE_SECONDS", 30))
+            sys.exit(0 if row and time.time() - row[0] <= stale_after else 1)
+      register: _playrunner_heartbeat
+      check_mode: false
+      failed_when: false
+      changed_when: false
+      when:
+        - _playrunner_container.exists
+        - (_playrunner_container.container.State.Health | default({})).get('Status') == 'healthy'
+
+    - name: Query stranded Created containers for the requested service
+      ansible.builtin.include_tasks: created.yaml
+
+    - name: Report an already healthy service
+      ansible.builtin.debug:
+        msg: "Playrunner repair no-op: {{ _playrunner_service }} is healthy"
+      when:
+        - _playrunner_heartbeat.rc | default(1) == 0
+        - _playrunner_created.stdout_lines | length == 0
+
+    - name: Bring back the requested Playrunner service
+      ansible.builtin.include_tasks: start-service.yaml
+      vars:
+        _playrunner_pull_policy: never
+        _playrunner_wait_timeout: 180
+        _playrunner_unhealthy: >-
+          {{ _playrunner_container.exists and _playrunner_container.container.State.Running
+             and (_playrunner_container.container.State.Health | default({})).get('Status') != 'starting'
+             and _playrunner_heartbeat.rc | default(1) != 0 }}
+      when:
+        - not ansible_check_mode
+        - _playrunner_heartbeat.rc | default(1) != 0 or _playrunner_created.stdout_lines | length > 0

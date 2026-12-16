@@ -189,7 +189,7 @@ compositions:
   # allowlisted extra vars and a limit validated at submit, host-set locking
   # with informative 409s, streamed output, per-agent tokens. The deployer's
   # replacement (awfulwoman/deployer, archived); agents call it directly. See roles/composition-playrunner.
-  - playrunner
+  - {composition: playrunner, only_when_targeted: true}
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
@@ -207,6 +207,21 @@ composition_playrunner_actors:
   - actor: opencode
     scopes: [read, run]
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
+
+composition_playrunner_monitor_clock: true
+composition_playrunner_monitor_alerts: true
+# Staged for cutover. Semaphore still owns the live nightly runs.
+composition_playrunner_schedules:
+  - {name: galaxy-refresh, playbook: hosts/minipc-8gb-camina/core, tags: [ansible-core], cron: "30 1 * * *", enabled: false}
+  - {name: camina-core, playbook: hosts/minipc-8gb-camina/core, cron: "0 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: storage-core, playbook: hosts/server-64gb-storage/core, cron: "20 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: homebrain-core, playbook: hosts/minipc-8gb-homebrain/core, cron: "40 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: agatha-core, playbook: hosts/minipc-8gb-agatha/core, cron: "0 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: public01-core, playbook: hosts/vps-hetzner-public01/core, cron: "20 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: bertha-core, playbook: hosts/router-4gb-bertha/core, cron: "40 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: backups-core, playbook: hosts/server-8gb-backups/core, cron: "0 4 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  # Deedee's core applies Terraform for public01 and DNS when its plan differs.
+  - {name: deedee-core, playbook: hosts/raspberry-pi4-2gb-deedee/core, cron: "20 4 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
 
 # -------------------------------------------------------------------
 # CLAUDE CODE

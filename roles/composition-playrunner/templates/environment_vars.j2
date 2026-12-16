@@ -2,10 +2,12 @@ TZ="Europe/Berlin"
 
 # Paths are the mounts declared in docker-compose.yaml.j2.
 PLAYRUNNER_STATE_DIR="/var/lib/playrunner"
-PLAYRUNNER_TOKENS_FILE="/var/lib/playrunner/tokens.yaml"
-PLAYRUNNER_ANSIBLE_KEY_FILE="/run/secrets/ssh/id_ed25519"
 PLAYRUNNER_ANSIBLE_TMP="/tmp/ansible"
 PLAYRUNNER_ANSIBLE_CONTROL_DIR="/tmp/ansible-cp"
+PLAYRUNNER_HOST="{{ inventory_hostname }}"
+PLAYRUNNER_CONTROLLER_SERVICE="playrunner"
+PLAYRUNNER_RUNNERS="{{ composition_playrunner_runners | join(',') }}"
+PLAYRUNNER_ALERT_PING_URL={{ _playrunner_alert_ping_url | to_json }}
 
 # What the service runs (§3): the composition decides, never a request.
 PLAYRUNNER_REPO_URL="{{ composition_playrunner_repo_url }}"

@@ -1,223 +1,45 @@
 # code: language=ansible
 
-# ----------------------------
-# Core tasks
-# ----------------------------
-
-- name: "Create the state and secret directories"
-  become: true
-  ansible.builtin.file:
-    path: "{{ dir_item.path }}"
-    state: directory
-    owner: "{{ dir_item.owner }}"
-    group: "{{ dir_item.group }}"
-    mode: "{{ dir_item.mode }}"
-  loop_control:
-    loop_var: dir_item
-    label: "{{ dir_item.path }}"
-  loop:
-    # SQLite, run artifacts, worktrees, the bare mirror and the service's
-    # HOME — the only writable mount.
-    - { path: "{{ composition_root }}/state", owner: "{{ composition_playrunner_uid }}", group: "{{ composition_playrunner_gid }}", mode: "0700" }
-    # The private half of the deploy key.
-    - { path: "{{ composition_config }}/ssh", owner: "{{ composition_playrunner_uid }}", group: "{{ composition_playrunner_gid }}", mode: "0700" }
-
-# ----------------------------
-# The vault password: a copy, checked against the controller
-# ----------------------------
-# 1Password holds a copy so this role can provision playrunner's own file; the
-# controller's file remains the trust anchor. A rotation applied in one place
-# and not the other would leave the service unable to decrypt, so compare
-# before writing and fail naming both copies. The comparison itself is hidden
-# (`no_log`): the verdict is a boolean, the failure message names no value.
-
-- name: "Read the controller's vault password"
-  become: true
-  ansible.builtin.slurp:
-    src: "{{ ansible_vault_password_file }}"
-  register: _playrunner_vault
-  no_log: true
-
-- name: "Compare it with the 1Password copy"
-  ansible.builtin.set_fact:
-    _playrunner_vault_matches: >-
-      {{ ((_playrunner_vault.content | b64decode) | trim)
-         == (composition_playrunner_vault_password | trim) }}
-  no_log: true
-
-- name: "Refuse to deploy a vault password that has drifted"
+- name: Validate Playrunner runner configuration
   ansible.builtin.assert:
-    that: _playrunner_vault_matches | bool
-    fail_msg: >-
-      The vault password in 1Password ({{ composition_playrunner_secret_item }} ›
-      "vault password") does not match {{ ansible_vault_password_file }} on
-      {{ inventory_hostname }}. The controller's file is the trust anchor: copy
-      it into 1Password, then rerun. Until then playrunner cannot decrypt the
-      inventory.
+    that:
+      - composition_playrunner_runners | type_debug == 'list'
+      - composition_playrunner_runners | unique | length == composition_playrunner_runners | length
+      - composition_playrunner_runners | select('match', '^runner-[a-z0-9]+$') | list == composition_playrunner_runners
+      - composition_playrunner_runners | length >= 2
+      - composition_playrunner_stop_grace_period | int > composition_playrunner_drain_seconds | int
     quiet: true
 
-- name: "Write the vault password for the container"
-  become: true
-  ansible.builtin.copy:
-    content: "{{ composition_playrunner_vault_password }}\n"
-    dest: "{{ composition_config }}/vaultpassword"
-    owner: "{{ composition_playrunner_uid }}"
-    group: "{{ composition_playrunner_gid }}"
-    mode: "0400"
-  no_log: true
-  # Written even under --check so the comparison above has something to talk
-  # about on a host that has never run this role.
-  check_mode: false
+- name: Apply Playrunner configuration
+  ansible.builtin.include_tasks: deploy.yaml
+  when: _playrunner_update_service == '' and _playrunner_trigger != 'handoff'
+  vars:
+    _playrunner_update_service: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_UPDATE_SERVICE') }}"
+    _playrunner_trigger: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_TRIGGER') }}"
+    _playrunner_self_service: >-
+      {{ lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_SERVICE')
+         if inventory_hostname == lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_HOST') else '' }}
 
-# ----------------------------
-# The deploy key: both halves must agree
-# ----------------------------
+- name: Apply a Playrunner handoff or its retry
+  when: _playrunner_update_service != '' or _playrunner_trigger == 'handoff'
+  vars:
+    _playrunner_update_service: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_UPDATE_SERVICE') }}"
+    _playrunner_trigger: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_TRIGGER') }}"
+    _playrunner_self_service: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_SERVICE') }}"
+    _playrunner_project_path: "{{ composition_playrunner_root }}"
+  block:
+    - name: Require a handoff to target one sibling runner on this host
+      ansible.builtin.assert:
+        that:
+          - _playrunner_trigger in ['handoff', 'retry']
+          - lookup('ansible.builtin.env', 'PLAYRUNNER_SELF_HOST') == inventory_hostname
+          - _playrunner_self_service in composition_playrunner_runners
+          - _playrunner_update_service in composition_playrunner_runners
+          - _playrunner_update_service != _playrunner_self_service
+        quiet: true
 
-- name: "Read the shape of the `private key` field"
-  ansible.builtin.set_fact:
-    # Split so the pre-commit private-key scanner does not read this as one.
-    _playrunner_key_header: "{{ '-----BEGIN OPENSSH ' ~ 'PRIVATE KEY-----' }}"
-    _playrunner_key_lines: "{{ composition_playrunner_private_key.splitlines() | map('trim') | list }}"
-  no_log: true
-
-- name: "Check the `private key` field is one whole OpenSSH private key"
-  ansible.builtin.set_fact:
-    _playrunner_key_shape_ok: >-
-      {{ _playrunner_key_lines | length > 2
-         and _playrunner_key_lines[0] == _playrunner_key_header }}
-  no_log: true
-
-- name: "Refuse a `private key` field that is not a private key"
-  ansible.builtin.assert:
-    that: _playrunner_key_shape_ok | bool
-    fail_msg: >-
-      {{ composition_playrunner_secret_item }} › "private key" is not one whole
-      OpenSSH key: it should start with the `-----BEGIN` header line and span
-      several lines. A 1Password *Password* field collapses a pasted
-      multi-line value onto one line — store this one as a *Text* field. If it
-      holds the public half or a PEM key, replace it: `ssh-keygen -t ed25519`
-      writes the OpenSSH format and the `.pub` file belongs in "public key".
-    quiet: true
-
-- name: "Write the deploy key for the container"
-  become: true
-  ansible.builtin.copy:
-    content: "{{ composition_playrunner_private_key }}\n"
-    dest: "{{ composition_config }}/ssh/id_ed25519"
-    owner: "{{ composition_playrunner_uid }}"
-    group: "{{ composition_playrunner_gid }}"
-    mode: "0400"
-  no_log: true
-  # As with the vault password: written even under --check, because the check
-  # below derives the public half from the installed file.
-  check_mode: false
-
-- name: "Derive the public half of the installed key"
-  become: true
-  ansible.builtin.command: "ssh-keygen -y -f {{ composition_config }}/ssh/id_ed25519"
-  register: _playrunner_derived_public
-  changed_when: false
-  # The failure is reported by the next task with ssh-keygen's reason attached;
-  # ssh-keygen never prints key material on stderr, so that is safe to show.
-  failed_when: false
-  no_log: true
-
-- name: "Report a key ssh-keygen cannot read"
-  ansible.builtin.fail:
-    msg: >-
-      ssh-keygen cannot read the installed private key:
-      {{ _playrunner_derived_public.stderr | default('') | trim }}
-      Fix "private key" in {{ composition_playrunner_secret_item }}, then rerun.
-  when: _playrunner_derived_public.rc != 0
-
-- name: "Compare it with the public key in 1Password"
-  ansible.builtin.set_fact:
-    _playrunner_key_matches: >-
-      {{ (_playrunner_derived_public.stdout | trim).split()[:2] | join(' ')
-         == (composition_playrunner_public_key | trim).split()[:2] | join(' ') }}
-  no_log: true
-
-- name: "Refuse to deploy a deploy key whose halves disagree"
-  ansible.builtin.assert:
-    that: _playrunner_key_matches | bool
-    fail_msg: >-
-      The private key in {{ composition_playrunner_secret_item }} does not
-      belong to its "public key" field (comments ignored). Replace both halves
-      together, or hosts will accept a key the container cannot use.
-    quiet: true
-
-# ----------------------------
-# The actor tokens: per-agent, loaded once at start-up
-# ----------------------------
-
-- name: "Refuse to deploy with no actors"
-  ansible.builtin.assert:
-    that: composition_playrunner_actors | length > 0
-    fail_msg: >-
-      composition_playrunner_actors is empty: playrunner would start with no
-      caller able to authenticate (fail closed, §6.3) — which is almost
-      certainly a missing configuration, not a deployment. Name at least one
-      actor in the host's core.yaml, or set composition_playrunner_actors
-      deliberately and comment why.
-    quiet: true
-
-- name: "Write the tokens file"
-  become: true
-  ansible.builtin.template:
-    src: tokens.yaml.j2
-    dest: "{{ composition_config }}/tokens.yaml"
-    owner: "{{ composition_playrunner_uid }}"
-    group: "{{ composition_playrunner_gid }}"
-    mode: "0400"
-  no_log: true
-  register: _playrunner_tokens
-
-# ----------------------------
-# Configuration
-# ----------------------------
-
-- name: "Create compose file"
-  ansible.builtin.template:
-    src: docker-compose.yaml.j2
-    dest: "{{ composition_root }}/docker-compose.yaml"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0644"
-
-- name: "Create .env file"
-  ansible.builtin.template:
-    src: environment_vars.j2
-    dest: "{{ composition_root }}/.environment_vars"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    mode: "0600"
-
-# ----------------------------
-# Start composition
-# ----------------------------
-
-- name: Start Docker Compose project
-  community.docker.docker_compose_v2:
-    project_src: "{{ composition_root }}"
-    state: present
-    build: never
-    pull: missing
-    remove_orphans: true
-    wait: true
-    wait_timeout: 180
-
-# The tokens file and the env file are not part of the compose config's
-# identity, so a token change alone would sit unread until something else
-# restarted the service. Recreate explicitly when the tokens file changed —
-# token churn should be a redeploy, auditable rather than silent (§6.3).
-- name: "Restart the service when its tokens change"
-  community.docker.docker_compose_v2:
-    project_src: "{{ composition_root }}"
-    services:
-      - playrunner
-    state: restarted
-    wait: true
-    wait_timeout: 180
-  when:
-    - _playrunner_tokens is defined
-    - _playrunner_tokens.changed | default(False)
+    - name: Apply just the handed-off service from the installed configuration
+      ansible.builtin.include_tasks: apply-service.yaml
+      vars:
+        _playrunner_service: "{{ _playrunner_update_service }}"
+        _playrunner_compose_path: "{{ _playrunner_project_path }}"

@@ -64,18 +64,21 @@ endpoints:
 {% for name in composition_gatus_service_names %}
 {% set override = composition_gatus_service_overrides.get(name, {}) %}
 {% set path = override.path | default(composition_gatus_zfs_api_path if name.startswith('zfs-api-') else '/') %}
-  - name: "{{ name }}"
+{% set primary = {'name': name, 'conditions': override.conditions | default(composition_gatus_service_conditions)} %}
+{% for check in [primary] + (override.additional_checks | default([])) %}
+  - name: "{{ check.name }}"
     group: services
     url: "https://{{ name }}.{{ domainname_infra }}{{ path }}"
     interval: {{ composition_gatus_service_interval }}
     client:
       insecure: true
     conditions:
-{% for condition in override.conditions | default(composition_gatus_service_conditions) %}
+{% for condition in check.conditions %}
       - "{{ condition }}"
 {% endfor %}
     alerts:
       - type: email
+{% endfor %}
 {% endfor %}
 {% for check in composition_gatus_url_checks %}
   - name: "{{ check.name }}"

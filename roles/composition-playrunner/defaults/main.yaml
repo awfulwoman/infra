@@ -10,9 +10,19 @@ composition_name: playrunner
 composition_dns_subdomains:
   - playrunner
 
-# Pinned literally so Renovate can bump it. The image is built, tested and
-# pushed by playrunner/.github/workflows/docker.yml on a v* tag.
-composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.1.1
+# Pin all three services and schedule validation to the same image. The
+# Playrunner repository publishes images from v* tags.
+composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.2.0
+
+composition_playrunner_runners: [runner-a, runner-b]
+composition_playrunner_schedules: []
+composition_playrunner_monitor_clock: false
+composition_playrunner_monitor_alerts: false
+# Override the Playrunner application-error check with an existing ping URL.
+composition_playrunner_alert_ping_url: ""
+# Resolve the same path as composition-common without running its setup in a
+# handoff, repair or check-mode run.
+composition_playrunner_root: "/{{ compositions_dataset | default('fastpool/compositions') }}/{{ composition_name }}"
 
 # The image builds this user (Dockerfile ARG USER_UID). Everything the
 # container reads must be readable by it, and the state directory writable.
@@ -32,7 +42,7 @@ composition_playrunner_stop_grace_period: 260
 
 # Extra vars callers may set, the global allowlist (§6.2). A change here is a
 # redeploy, which is auditable rather than silent.
-composition_playrunner_extra_vars_allowed: "target_composition"
+composition_playrunner_extra_vars_allowed: "target_composition,playrunner_service"
 
 # One item holds the key pair and the vault password; the actor tokens are
 # fields on the same item, one per caller. Made by hand (it holds a key pair):

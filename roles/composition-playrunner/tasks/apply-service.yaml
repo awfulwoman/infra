@@ -1,0 +1,79 @@
+# code: language=ansible
+
+- name: Read the intended Compose service hash
+  ansible.builtin.command:
+    argv: [docker, compose, --file, docker-compose.yaml, --project-name, "{{ composition_name }}", config, "--hash={{ _playrunner_service }}"]
+    chdir: "{{ _playrunner_compose_path }}"
+  register: _playrunner_hash
+  check_mode: false
+  changed_when: false
+  failed_when: >-
+    _playrunner_hash.rc != 0
+    or _playrunner_hash.stdout.split() | length != 2
+    or _playrunner_hash.stdout.split()[0] != _playrunner_service
+
+- name: Inspect the running Playrunner container
+  community.docker.docker_container_info:
+    name: "{{ composition_name if _playrunner_service == 'playrunner' else composition_name ~ '-' ~ _playrunner_service }}"
+  register: _playrunner_container
+  no_log: true
+
+- name: Refuse to replace a container outside the intended Compose service
+  ansible.builtin.assert:
+    that:
+      - _playrunner_container.container.Config.Labels.get('com.docker.compose.project') == composition_name
+      - _playrunner_container.container.Config.Labels.get('com.docker.compose.service') == _playrunner_service
+    quiet: true
+  when: _playrunner_container.exists
+
+- name: Query stranded Created containers for this project and service
+  ansible.builtin.include_tasks: created.yaml
+
+- name: Reconcile this Playrunner service if needed
+  vars:
+    _playrunner_unhealthy: >-
+      {{ _playrunner_container.exists
+         and (_playrunner_container.container.State.Health | default({})).get('Status') == 'unhealthy' }}
+    _playrunner_health_pending: >-
+      {{ _playrunner_container.exists and _playrunner_service != _playrunner_self_service
+         and (_playrunner_container.container.State.Health | default({})).get('Status') == 'starting' }}
+    _playrunner_needs_apply: >-
+      {{ _playrunner_created.stdout_lines | length > 0
+         or not _playrunner_container.exists
+         or not _playrunner_container.container.State.Running
+         or _playrunner_unhealthy
+         or _playrunner_health_pending
+         or _playrunner_container.container.Config.Labels.get('com.docker.compose.config-hash') != _playrunner_hash.stdout.split()[1] }}
+  block:
+    - name: Report the Playrunner service rollout plan
+      ansible.builtin.debug:
+        msg: >-
+          {{ _playrunner_service }}: {{ 'current' if not _playrunner_needs_apply else
+             ('hand off' if _playrunner_service == _playrunner_self_service else 'apply and wait for health') }}
+      changed_when: _playrunner_needs_apply | bool
+      when: ansible_check_mode
+
+    - name: Apply the changed Playrunner service and wait for health
+      ansible.builtin.include_tasks: start-service.yaml
+      vars:
+        _playrunner_pull_policy: missing
+        _playrunner_wait_timeout: "{{ 180 if _playrunner_service == 'playrunner' else (composition_playrunner_stop_grace_period | int) + 60 }}"
+      when:
+        - not ansible_check_mode
+        - _playrunner_needs_apply
+        - _playrunner_service != _playrunner_self_service
+
+    - name: Write the runner handoff manifest inside the executing Playrunner container
+      delegate_to: localhost
+      connection: local
+      become: false
+      ansible.builtin.copy:
+        content: "{{ {'version': 1, 'recreate': [_playrunner_service], 'host': inventory_hostname} | to_json }}\n"
+        dest: "{{ lookup('ansible.builtin.env', 'PLAYRUNNER_HANDOFF_FILE') | mandatory }}"
+        mode: "0600"
+      vars:
+        ansible_connection: local
+      when:
+        - not ansible_check_mode
+        - _playrunner_needs_apply
+        - _playrunner_service == _playrunner_self_service
