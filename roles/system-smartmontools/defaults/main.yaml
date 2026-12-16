@@ -1,6 +1,7 @@
 smartmontools_drives:
   - DEVICESCAN
 smartmontools_mqtt_device: ""
+smartmontools_mqtt_fastpool_usb_device: ""
 smartmontools_mqtt_host: "mqtt.{{ domainname_infra }}"
 smartmontools_email: "charlie@{{ domainname_personal }}"
 # smartmontools_ntfy: true

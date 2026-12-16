@@ -1,11 +1,14 @@
 [Unit]
-Description=Publish internal drive SMART readings to MQTT
+Description=Publish SMART readings to MQTT
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/smart-health-mqtt "{{ smartmontools_mqtt_host }}" "{{ host_name }}" "{{ smartmontools_mqtt_device }}"
+{% if smartmontools_mqtt_fastpool_usb_device %}
+ExecStart=/usr/local/sbin/smart-health-mqtt "{{ smartmontools_mqtt_host }}" "{{ host_name }}" "{{ smartmontools_mqtt_fastpool_usb_device }}" --device-type scsi --label "Fast Pool USB" --id-prefix fastpool_usb_ --health-only
+{% endif %}
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
