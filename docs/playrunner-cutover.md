@@ -19,6 +19,10 @@ their deployment checks. Semaphore owns the live schedules until the switch.
 
 ## Rehearse
 
+Before enabling schedule alerts, confirm the Healthchecks.io project can create
+the required checks. Camina stages both clock and application alert provisioning
+disabled until this is resolved.
+
 1. Use a harmless smoke playbook to verify schedule history, Healthchecks.io
    notifications and recovery after a controller restart.
 2. Audit each real playbook before using it in a check-mode rehearsal. Ansible

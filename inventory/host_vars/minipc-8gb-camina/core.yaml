@@ -208,8 +208,10 @@ composition_playrunner_actors:
     scopes: [read, run]
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 
-composition_playrunner_monitor_clock: true
-composition_playrunner_monitor_alerts: true
+# Enable before cutover, once Healthchecks.io can provision the checks.
+# The current project has 20 checks and rejects new ones with HTTP 403.
+composition_playrunner_monitor_clock: false
+composition_playrunner_monitor_alerts: false
 # Staged for cutover. Semaphore still owns the live nightly runs.
 composition_playrunner_schedules:
   - {name: galaxy-refresh, playbook: hosts/minipc-8gb-camina/core, tags: [ansible-core], cron: "30 1 * * *", enabled: false}
