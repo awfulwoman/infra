@@ -131,3 +131,6 @@ service rather than silently publishing nothing.
   apple-*-server roles require the same session for EventKit.
 - macOS temperature and fan sensors are not published: psutil implements
   `sensors_temperatures`/`sensors_fans` on Linux and FreeBSD only.
+- macOS swap reads high (95 % on Malcolm). That is psutil's `swap_memory` on the
+  dynamic swap file, which grows under memory pressure instead of staying a fixed
+  size, so the percentage is not comparable with Linux swap.
