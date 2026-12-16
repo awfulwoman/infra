@@ -43,6 +43,25 @@
           - _playrunner_matching_clock_checks[0].uuid is defined
         fail_msg: The configured Playrunner clock check must already exist and be unique.
 
+    - name: Look up a fallback email integration for a check without alerts
+      ansible.builtin.uri:
+        url: https://healthchecks.io/api/v3/channels/
+        headers:
+          X-Api-Key: "{{ healthchecks_api_key }}"
+      register: _playrunner_clock_integrations
+      check_mode: false
+      when: _playrunner_matching_clock_checks[0].channels | default('', true) | length == 0
+
+    - name: Require one existing email integration when no integrations are assigned
+      ansible.builtin.assert:
+        that: _playrunner_clock_email_integrations | length == 1
+        fail_msg: Assign an alert integration to the existing Playrunner clock check.
+      vars:
+        _playrunner_clock_email_integrations: >-
+          {{ _playrunner_clock_integrations.json.channels
+             | selectattr('kind', 'equalto', 'email') | list }}
+      when: _playrunner_matching_clock_checks[0].channels | default('', true) | length == 0
+
     - name: Convert the check to a five-minute heartbeat
       ansible.builtin.uri:
         url: "https://healthchecks.io/api/v3/checks/{{ _playrunner_existing_check.uuid }}"
@@ -50,27 +69,32 @@
         headers:
           X-Api-Key: "{{ healthchecks_api_key }}"
         body_format: json
-        body:
-          timeout: 300
-          grace: 600
-          desc: Monitors the Playrunner schedule clock. The name is retained for rollback to Semaphore.
+        body: >-
+          {{ {'timeout': 300, 'grace': 600,
+              'desc': 'Monitors the Playrunner schedule clock. The name is retained for rollback to Semaphore.'}
+             | combine({'channels': _playrunner_clock_email_id} if _playrunner_clock_email_id else {}) }}
       vars:
         _playrunner_existing_check: "{{ _playrunner_matching_clock_checks[0] }}"
+        _playrunner_clock_email_id: >-
+          {{ _playrunner_clock_integrations.json.channels | default([])
+             | selectattr('kind', 'equalto', 'email') | map(attribute='id') | first | default('') }}
       register: _playrunner_clock_conversion
       changed_when: true
       when:
         - not ansible_check_mode
         - >-
-          _playrunner_existing_check.schedule | default('')
+          (_playrunner_existing_check.schedule | default('', true) | length > 0)
           or _playrunner_existing_check.timeout | default(0) | int != 300
           or _playrunner_existing_check.grace | default(0) | int != 600
+          or _playrunner_clock_email_id | length > 0
 
     - name: Confirm the clock check uses the heartbeat interval
       ansible.builtin.assert:
         that:
-          - not (_playrunner_clock_settings.schedule | default(''))
+          - _playrunner_clock_settings.schedule | default('', true) | length == 0
           - _playrunner_clock_settings.timeout | int == 300
           - _playrunner_clock_settings.grace | int == 600
+          - _playrunner_clock_settings.channels | default('', true) | length > 0
         fail_msg: Healthchecks.io did not apply the Playrunner clock interval.
       vars:
         _playrunner_clock_settings: >-

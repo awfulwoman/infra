@@ -20,8 +20,9 @@ their deployment checks. Semaphore owns the live schedules until the switch.
 ## Rehearse
 
 Camina reuses the existing `Semaphore scheduled runs (camina)` check for the
-Playrunner clock. It retains the name and integrations and switches the check
-to a five-minute interval with ten minutes of grace. No new checks are needed.
+Playrunner clock. It retains the name and any existing integrations. If none
+are assigned, the role uses the project's existing email integration. The
+check uses a five-minute interval with ten minutes of grace.
 Individual job outcomes are available through the Playrunner API; there is no
 per-job email alert from this setup.
 
