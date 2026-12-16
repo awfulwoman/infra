@@ -1,0 +1,103 @@
+# {{ ansible_managed }}
+#
+# psmqtt config for {{ host_name }}. Rendered by roles/system-psmqtt; edit the
+# role, not this file. Each task is published on its own topic under
+# {{ system_psmqtt_topic_prefix }}/ and, because it has ha_discovery metadata,
+# as a Home Assistant entity on the device "{{ system_psmqtt_ha_device_name }}".
+logging:
+  level: WARNING
+
+mqtt:
+  broker:
+    host: {{ system_psmqtt_broker_host }}
+    port: {{ system_psmqtt_broker_port }}
+  clientid: psmqtt-{{ host_name }}
+  publish_topic_prefix: {{ system_psmqtt_topic_prefix }}
+  ha_discovery:
+    enabled: true
+    topic: {{ system_psmqtt_ha_discovery_topic }}
+    device_name: {{ system_psmqtt_ha_device_name }}
+
+schedule:
+  - cron: "{{ system_psmqtt_interval_fast }}"
+    tasks:
+      - task: cpu_percent
+        params: [ total ]
+        topic: cpu/percent
+        ha_discovery:
+          name: CPU Usage
+          platform: sensor
+          unit_of_measurement: "%"
+          state_class: measurement
+          icon: mdi:speedometer
+      - task: getloadavg
+        params: [ last1min ]
+        topic: load/1min
+        ha_discovery:
+          name: Load Average (1 minute)
+          platform: sensor
+          unit_of_measurement: "%"
+          state_class: measurement
+          icon: mdi:chart-line
+      - task: virtual_memory
+        params: [ percent ]
+        topic: memory/percent
+        ha_discovery:
+          name: Memory Usage
+          platform: sensor
+          unit_of_measurement: "%"
+          state_class: measurement
+          icon: mdi:memory
+      - task: virtual_memory
+        params: [ available ]
+        topic: memory/available
+        ha_discovery:
+          name: Memory Available
+          platform: sensor
+          device_class: data_size
+          unit_of_measurement: B
+          state_class: measurement
+          icon: mdi:memory
+      - task: swap_memory
+        params: [ percent ]
+        topic: memory/swap/percent
+        ha_discovery:
+          name: Swap Usage
+          platform: sensor
+          unit_of_measurement: "%"
+          state_class: measurement
+          icon: mdi:swap-horizontal
+
+  - cron: "{{ system_psmqtt_interval_slow }}"
+    tasks:
+      - task: boot_time
+        topic: boot_time/uptime
+        formatter: "{{ '{{' }}x|uptime_sec{{ '}}' }}"
+        ha_discovery:
+          name: Uptime
+          platform: sensor
+          device_class: duration
+          unit_of_measurement: s
+          state_class: total_increasing
+          icon: mdi:clock-outline
+{% for disk in system_psmqtt_disks %}
+      - task: disk_usage
+        params: [ percent, "{{ disk.mount }}" ]
+        topic: disk/{{ disk.topic }}/percent
+        ha_discovery:
+          name: {{ disk.name }} Disk Usage
+          platform: sensor
+          unit_of_measurement: "%"
+          state_class: measurement
+          icon: mdi:harddisk
+      - task: disk_usage
+        params: [ free, "{{ disk.mount }}" ]
+        topic: disk/{{ disk.topic }}/free
+        ha_discovery:
+          name: {{ disk.name }} Disk Free
+          platform: sensor
+          device_class: data_size
+          unit_of_measurement: B
+          state_class: measurement
+          icon: mdi:harddisk
+{% endfor %}

@@ -234,6 +234,15 @@
   ansible.builtin.include_role:
     name: system-git
 
+# Host metrics to MQTT for Home Assistant. `apply` puts the tags on the tasks
+# the include inserts, which is what `--tags system-psmqtt` needs to reach.
+- name: psmqtt (host metrics to MQTT)
+  ansible.builtin.include_role:
+    name: system-psmqtt
+    apply:
+      tags: [system, system-psmqtt]
+  tags: [system, system-psmqtt]
+
 # - name: "Allow the user to sudo rsync with no password"
 #   become: true
 #   community.general.sudoers:

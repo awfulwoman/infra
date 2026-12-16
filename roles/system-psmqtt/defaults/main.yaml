@@ -1,0 +1,43 @@
+---
+# https://github.com/eschava/psmqtt - publishes psutil metrics to MQTT, with
+# Home Assistant MQTT discovery, so every host appears in HA as a device.
+# renovate: datasource=pypi depName=psmqtt
+system_psmqtt_version: "2.6.2"
+
+system_psmqtt_base_dir: /opt/psmqtt
+system_psmqtt_venv_dir: "{{ system_psmqtt_base_dir }}/venv"
+system_psmqtt_config_dir: /etc/psmqtt
+system_psmqtt_config_path: "{{ system_psmqtt_config_dir }}/psmqtt.yaml"
+system_psmqtt_executable: "{{ system_psmqtt_venv_dir }}/bin/psmqtt"
+
+# Unprivileged: every metric published here is readable without root. SMART
+# data is not published, since that does need root.
+system_psmqtt_user: psmqtt
+
+# The broker is anonymous on the LAN, like the other MQTT publishers here.
+system_psmqtt_broker_host: "mqtt.{{ domainname_infra }}"
+system_psmqtt_broker_port: 1883
+
+# HA discovery groups every sensor under one device named after the host.
+system_psmqtt_topic_prefix: "psmqtt/{{ host_name }}"
+system_psmqtt_ha_discovery_topic: homeassistant
+system_psmqtt_ha_device_name: "{{ host_name }}"
+
+# psmqtt requires each cron expression to be unique, so metrics sharing a
+# period share a schedule block.
+system_psmqtt_interval_fast: every 1 minute
+system_psmqtt_interval_slow: every 5 minutes
+
+# Filesystems to report. Only the ones actually mounted are published, so a
+# host without a ZFS pool simply gets no entity for it. `topic` must be unique
+# per entry; it is the MQTT topic segment, not the mount path.
+system_psmqtt_disk_candidates:
+  - mount: /
+    name: Root
+    topic: root
+  - mount: /fastpool
+    name: Fast Pool
+    topic: fastpool
+  - mount: /slowpool
+    name: Slow Pool
+    topic: slowpool

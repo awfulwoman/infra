@@ -1,0 +1,25 @@
+# {{ ansible_managed }}
+[Unit]
+Description=psmqtt - publish host metrics to MQTT
+Documentation=https://github.com/eschava/psmqtt
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User={{ system_psmqtt_user }}
+Group={{ system_psmqtt_user }}
+Environment=PSMQTTCONFIG={{ system_psmqtt_config_path }}
+ExecStart={{ system_psmqtt_executable }}
+Restart=always
+RestartSec=10
+
+# Reads /proc, /sys and the config, writes nothing. The broker connection is
+# outbound, so no other capability is needed.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
