@@ -1,0 +1,20 @@
+---
+- name: Read capacity for the infra dashboard labels
+  hosts: infra
+  gather_facts: false
+  tasks:
+    - name: Gather memory facts
+      ansible.builtin.setup:
+        gather_subset: ['!all', 'hardware']
+        filter: ansible_memtotal_mb
+
+    - name: Read total root filesystem size in KiB
+      ansible.builtin.command: df -kP /
+      register: root_capacity
+      changed_when: false
+
+    - name: Report memory and root capacity
+      ansible.builtin.debug:
+        msg:
+          ram_mib: "{{ ansible_facts.memtotal_mb }}"
+          root_kib: "{{ root_capacity.stdout_lines[-1].split()[1] }}"
