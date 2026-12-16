@@ -4,8 +4,8 @@ After=zfs.target
 
 [Service]
 Type=oneshot
-ExecStart={{ system_zfs_policy_script_path }}/zfs-snapshot-report \
-  --cache-file {{ system_zfs_policy_cache_file }}{% if system_zfs_policy_mqtt_enabled %} \
+ExecStart={{ system_zfs_policy_script_path }}/zfs-snapshot-report{% if not system_zfs_policy_mqtt_enabled or system_zfs_policy_mqtt_snapshots_enabled %} \
+  --cache-file {{ system_zfs_policy_cache_file }}{% endif %}{% if system_zfs_policy_mqtt_enabled %} \
   --mqtt-host {{ system_zfs_policy_mqtt_host }}{% if system_zfs_policy_mqtt_snapshots_enabled %} \
   --mqtt-publish \
   --mqtt-topic {{ system_zfs_policy_mqtt_topic_prefix }}/{{ host_name }}/snapshots{% endif %} \

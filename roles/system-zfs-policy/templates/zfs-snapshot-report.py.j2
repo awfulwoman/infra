@@ -612,6 +612,13 @@ def main():
 
     _debug = args.debug
 
+    if args.mqtt_pool_topic:
+        publish_pool_capacity("{{ host_name }}", args.mqtt_host,
+                              args.mqtt_pool_topic, get_pool_capacity(),
+                              args.mqtt_discovery_prefix)
+        if not (args.mqtt_publish or args.cache_file or args.json):
+            return
+
     report = gather_report_data()
 
     if args.mqtt_publish:
@@ -630,11 +637,6 @@ def main():
             mqtt_host=args.mqtt_host,
             mqtt_topic=args.mqtt_topic,
         )
-    if args.mqtt_pool_topic:
-        publish_pool_capacity("{{ host_name }}", args.mqtt_host,
-                              args.mqtt_pool_topic, get_pool_capacity(),
-                              args.mqtt_discovery_prefix)
-
     # If cache file specified, write JSON to it atomically
     if args.cache_file:
         import tempfile
