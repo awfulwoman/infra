@@ -24,6 +24,7 @@ Each row is one Home Assistant entity: `sensor.<host>_<name>`.
 | CPU Usage (%) | `cpu_percent total` | `cpu/percent` | 1 min |
 | Load Average, 1 minute (%) | `getloadavg last1min` | `load/1min` | 1 min |
 | Memory Usage (%) | `virtual_memory percent` | `memory/percent` | 1 min |
+| Memory Free (%) | `virtual_memory percent`, `100 - x` formatter | `memory/free/percent` | 1 min |
 | Memory Available (bytes) | `virtual_memory available` | `memory/available` | 1 min |
 | Swap Usage (%) | `swap_memory percent` | `memory/swap/percent` | 1 min |
 | Uptime (seconds) | `boot_time` | `boot_time/uptime` | 5 min |
@@ -56,6 +57,12 @@ on `/fastpool/compositions` reads 0.0 while the pool holds 4.4 GB. Free space is
 pool-wide and correct (24.8 GB on camina, matching `zfs-api`), so the percentage
 is rendered only for non-ZFS filesystems. For pool size and allocation, `zfs-api`
 already has the authoritative numbers.
+
+Memory Free is derived rather than read: it formats `virtual_memory percent`
+(used) as `100 - x`, which is available/total. psutil's own `free` field is
+deliberately not used — on Linux it is `MemFree`, which excludes the reclaimable
+page cache and therefore reads far lower than the memory a process can actually
+use.
 
 psmqtt sets `expire_after` on every entity it discovers, to 1.5× that metric's
 interval. If psmqtt stops (or the broker cannot be reached), the entities turn
