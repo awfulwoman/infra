@@ -4,14 +4,27 @@
 # renovate: datasource=pypi depName=psmqtt
 system_psmqtt_version: "2.6.2"
 
-system_psmqtt_base_dir: /opt/psmqtt
+# Linux keeps its own /opt path; macOS follows the /opt/awfulwoman convention
+# the other Mac service roles use.
+system_psmqtt_base_dir: >-
+  {{ (awfulwoman_opt_dir ~ '/psmqtt') if ansible_facts['os_family'] == 'Darwin'
+     else '/opt/psmqtt' }}
 system_psmqtt_venv_dir: "{{ system_psmqtt_base_dir }}/venv"
-system_psmqtt_config_dir: /etc/psmqtt
-system_psmqtt_config_path: "{{ system_psmqtt_config_dir }}/psmqtt.yaml"
 system_psmqtt_executable: "{{ system_psmqtt_venv_dir }}/bin/psmqtt"
+system_psmqtt_config_dir: >-
+  {{ '/usr/local/etc/psmqtt' if ansible_facts['os_family'] == 'Darwin'
+     else '/etc/psmqtt' }}
+system_psmqtt_config_path: "{{ system_psmqtt_config_dir }}/psmqtt.yaml"
 
-# Unprivileged: every metric published here is readable without root. SMART
-# data is not published, since that does need root.
+# macOS only: the interpreter uv builds the venv with, where the LaunchAgent
+# lives, and where the service writes its output.
+system_psmqtt_python_version: "3.13"
+system_psmqtt_log_dir: "{{ system_psmqtt_base_dir }}/logs"
+system_psmqtt_plist_label: com.awfulwoman.psmqtt
+system_psmqtt_plist_path: "{{ ansible_facts.user_dir }}/Library/LaunchAgents/{{ system_psmqtt_plist_label }}.plist"
+
+# Linux only: unprivileged, because every metric published here is readable
+# without root. SMART data is not published, since that does need root.
 system_psmqtt_user: psmqtt
 
 # The broker is anonymous on the LAN, like the other MQTT publishers here.

@@ -1,0 +1,114 @@
+---
+- name: Ensure Python packaging tools are installed
+  become: true
+  ansible.builtin.apt:
+    name:
+      - python3
+      # venv brings ensurepip, so the virtualenv gets its own pip
+      - python3-venv
+    state: present
+    update_cache: false
+
+- name: Ensure psmqtt directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ system_psmqtt_base_dir }}"
+    - "{{ system_psmqtt_config_dir }}"
+
+- name: Ensure the psmqtt virtual environment exists
+  become: true
+  ansible.builtin.command:
+    cmd: python3 -m venv {{ system_psmqtt_venv_dir }}
+    creates: "{{ system_psmqtt_venv_dir }}/bin/python"
+
+- name: Check the installed psmqtt version
+  ansible.builtin.command:
+    cmd: >-
+      {{ system_psmqtt_venv_dir }}/bin/python -c
+      'import importlib.metadata as m; print(m.version("psmqtt"))'
+  register: _psmqtt_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install psmqtt
+  become: true
+  ansible.builtin.command:
+    cmd: >-
+      {{ system_psmqtt_venv_dir }}/bin/python -m pip install
+      --disable-pip-version-check --no-input
+      psmqtt=={{ system_psmqtt_version }}
+  when: _psmqtt_installed.stdout | trim != system_psmqtt_version
+  changed_when: true
+
+- name: Check psmqtt runs
+  ansible.builtin.command:
+    cmd: "{{ system_psmqtt_executable }} --version"
+  register: _psmqtt_version_check
+  changed_when: false
+  failed_when: _psmqtt_version_check.rc != 0
+  check_mode: false
+
+# findmnt, not ansible_facts.mounts: the fact collector silently drops every
+# ZFS mount, because /proc/mounts lists the dataset name ("fastpool") as the
+# device and it skips devices that are neither a path nor host:/path. That left
+# storage and camina with no pool entities at all.
+- name: Read the mount table
+  ansible.builtin.command:
+    cmd: findmnt --list --noheadings --output TARGET,FSTYPE
+  register: _psmqtt_mount_table
+  changed_when: false
+  check_mode: false
+
+- name: Set the mount table
+  ansible.builtin.set_fact:
+    _psmqtt_mounts: "{{ _psmqtt_mount_table.stdout_lines }}"
+
+- name: Resolve the monitored filesystems
+  ansible.builtin.include_tasks: resolve-disks.yaml
+
+- name: Ensure the psmqtt system user exists
+  become: true
+  ansible.builtin.user:
+    name: "{{ system_psmqtt_user }}"
+    comment: psmqtt metrics publisher
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    state: present
+
+- name: Deploy the psmqtt configuration
+  become: true
+  ansible.builtin.template:
+    src: psmqtt.yaml.j2
+    dest: "{{ system_psmqtt_config_path }}"
+    owner: root
+    group: "{{ system_psmqtt_user }}"
+    mode: "0640"
+  notify: Restart psmqtt
+
+- name: Deploy the psmqtt service
+  become: true
+  ansible.builtin.template:
+    src: psmqtt.service.j2
+    dest: /etc/systemd/system/psmqtt.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd daemon
+    - Restart psmqtt
+
+- name: Ensure psmqtt is running
+  become: true
+  ansible.builtin.systemd_service:
+    name: psmqtt
+    state: started
+    enabled: true
+    daemon_reload: true

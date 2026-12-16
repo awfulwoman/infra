@@ -1,0 +1,42 @@
+---
+# Only filesystems the host actually mounts are published: psmqtt reports a task
+# error for a path that does not exist, and disk_usage() on a plain directory
+# reports the filesystem above it (so an unmounted /fastpool would duplicate
+# Root's numbers).
+#
+# A pool root is not always mounted either -- camina mounts
+# fastpool/compositions, not /fastpool -- so each candidate resolves to the
+# shallowest mount at or below it. Every dataset in a pool reports the same free
+# space, so measuring whichever one is mounted describes the pool.
+#
+# Expects _psmqtt_mounts: one "<target> <fstype>" line per mount.
+- name: Start with no monitored filesystems
+  ansible.builtin.set_fact:
+    system_psmqtt_disks: []
+
+- name: Find the filesystem backing each monitored path
+  ansible.builtin.set_fact:
+    system_psmqtt_disks: >-
+      {{ system_psmqtt_disks
+         + ([item | combine({'path': _backing[0].split()[0],
+                             'fstype': _backing[0].split()[1]})]
+            if _backing | length > 0 else []) }}
+  loop: "{{ system_psmqtt_disk_candidates }}"
+  vars:
+    # Sorted so the first match is the shallowest mount at or below the
+    # candidate: /fastpool before /fastpool/compositions. The target is the
+    # first column, and the prefix must be followed by "/" for a child,
+    # whitespace for the fstype column, or end of line. macOS allows a space in
+    # a volume name, which only matters for a candidate that has one; the
+    # candidates here do not.
+    _backing: >-
+      {{ _psmqtt_mounts | map('trim') | reject('equalto', '')
+         | select('search', '^' ~ (item.mount | regex_escape) ~ '(/|\s|$)')
+         | sort | list }}
+
+- name: Warn when no filesystems were detected
+  when: system_psmqtt_disks | length == 0
+  ansible.builtin.debug:
+    msg: >-
+      No mount matched system_psmqtt_disk_candidates. Disk usage sensors are
+      not published. Check the mount table on the host.

@@ -1,0 +1,131 @@
+---
+# macOS: Homebrew's uv builds the virtualenv, and a LaunchAgent in the login
+# session runs it. Same shape as the other macOS service roles here
+# (system-tts-*, system-apple-*-server), and it needs a logged-in session -- the
+# apple-*-server roles require one anyway, so Malcolm always has one.
+- name: Ensure uv is installed via Homebrew
+  community.general.homebrew:
+    name: uv
+    state: present
+
+- name: Ensure psmqtt directories exist
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+    owner: "{{ ansible_user }}"
+    group: staff
+  loop:
+    - "{{ system_psmqtt_base_dir }}"
+    - "{{ system_psmqtt_log_dir }}"
+    - "{{ system_psmqtt_config_dir }}"
+
+- name: Check the venv interpreter resolves
+  ansible.builtin.command:
+    cmd: "{{ system_psmqtt_venv_dir }}/bin/python --version"
+  register: _psmqtt_venv_python
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Ensure the psmqtt virtual environment exists
+  ansible.builtin.command:
+    cmd: >-
+      /opt/homebrew/bin/uv venv --clear
+      "{{ system_psmqtt_venv_dir }}" --python {{ system_psmqtt_python_version }}
+  when: _psmqtt_venv_python.rc != 0
+  changed_when: true
+
+- name: Check the installed psmqtt version
+  ansible.builtin.command:
+    cmd: >-
+      {{ system_psmqtt_venv_dir }}/bin/python -c
+      'import importlib.metadata as m; print(m.version("psmqtt"))'
+  register: _psmqtt_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install psmqtt
+  ansible.builtin.command:
+    cmd: >-
+      /opt/homebrew/bin/uv pip install
+      --python "{{ system_psmqtt_venv_dir }}/bin/python"
+      "psmqtt=={{ system_psmqtt_version }}"
+  when: _psmqtt_installed.stdout | trim != system_psmqtt_version
+  changed_when: true
+
+- name: Check psmqtt runs
+  ansible.builtin.command:
+    cmd: "{{ system_psmqtt_executable }} --version"
+  register: _psmqtt_version_check
+  changed_when: false
+  failed_when: _psmqtt_version_check.rc != 0
+  check_mode: false
+
+# `mount` prints "<device> on <target> (<fstype>, <options...>)". Rewrite to the
+# "<target> <fstype>" shape resolve-disks.yaml expects. A volume that is not
+# mounted does not appear, which is the point.
+# Read-only: `mount` with no arguments prints the table, so the mount module
+# does not apply.
+- name: Read the mount table  # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: /sbin/mount
+  register: _psmqtt_mount_table
+  changed_when: false
+  check_mode: false
+
+- name: Set the mount table
+  ansible.builtin.set_fact:
+    _psmqtt_mounts: >-
+      {{ _psmqtt_mount_table.stdout_lines
+         | map('regex_replace', '^.* on (.*) \(([^,)]*).*$', '\1 \2')
+         | list }}
+
+- name: Resolve the monitored filesystems
+  ansible.builtin.include_tasks: resolve-disks.yaml
+
+- name: Deploy the psmqtt configuration
+  become: true
+  ansible.builtin.template:
+    src: psmqtt.yaml.j2
+    dest: "{{ system_psmqtt_config_path }}"
+    owner: root
+    group: wheel
+    mode: "0644"
+  notify: Reload psmqtt launchd agent
+
+- name: Ensure LaunchAgents directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/Library/LaunchAgents"
+    state: directory
+    mode: "0755"
+
+- name: Deploy the psmqtt LaunchAgent
+  ansible.builtin.template:
+    src: psmqtt.plist.j2
+    dest: "{{ system_psmqtt_plist_path }}"
+    mode: "0644"
+  notify: Reload psmqtt launchd agent
+
+- name: Check whether the LaunchAgent is loaded
+  ansible.builtin.shell:
+    cmd: launchctl print gui/$(id -u)/{{ system_psmqtt_plist_label }}
+  register: _psmqtt_launchd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Load the psmqtt LaunchAgent
+  ansible.builtin.shell:
+    cmd: >-
+      launchctl bootstrap gui/$(id -u) {{ system_psmqtt_plist_path }}
+  when: _psmqtt_launchd.rc != 0
+  changed_when: true
+
+- name: Ensure psmqtt is running
+  ansible.builtin.shell:
+    cmd: launchctl print gui/$(id -u)/{{ system_psmqtt_plist_label }} > /dev/null
+  changed_when: false
+  check_mode: false

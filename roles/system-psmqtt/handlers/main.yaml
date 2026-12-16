@@ -9,3 +9,10 @@
   ansible.builtin.systemd_service:
     name: psmqtt
     state: restarted
+
+- name: Reload psmqtt launchd agent
+  ansible.builtin.shell:
+    cmd: >-
+      launchctl bootout gui/$(id -u)/{{ system_psmqtt_plist_label }} 2>/dev/null || true;
+      launchctl bootstrap gui/$(id -u) {{ system_psmqtt_plist_path }}
+  changed_when: true

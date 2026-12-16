@@ -2,16 +2,18 @@
 
 Installs [psmqtt](https://github.com/eschava/psmqtt), which publishes host
 metrics (CPU, memory, load, uptime, disk usage) to the MQTT broker, and runs it
-as a systemd service. It speaks Home Assistant's MQTT discovery protocol, so
-every host turns up in Home Assistant as a device named after the inventory
-name, with an entity per metric and no manual configuration in HA.
+as a service: a systemd unit on Linux, a LaunchAgent on macOS. It speaks Home
+Assistant's MQTT discovery protocol, so every host turns up in Home Assistant as
+a device named after the inventory name, with an entity per metric and no manual
+configuration in HA.
 
-psmqtt is installed from PyPI into its own virtualenv under `/opt/psmqtt` and
-runs as the unprivileged `psmqtt` system user. It reads `/proc`, `/sys` and its
-config and writes nothing, so the unit is sandboxed accordingly.
+psmqtt is installed from PyPI into its own virtualenv and runs unprivileged —
+as the `psmqtt` system user on Linux, as the login user on macOS. It reads the
+host's counters and its config and writes nothing, so the Linux unit is
+sandboxed accordingly.
 
-The role is included by `bootstrap-ubuntu-server`, which puts it on every
-Ubuntu host in the inventory.
+The role is included by `bootstrap-ubuntu-server` and `bootstrap-macos-server`,
+which puts it on every managed host in the inventory.
 
 ## Published metrics
 
@@ -42,10 +44,11 @@ A ZFS pool root is not always a mount point: camina mounts
 the shallowest mount at or below it, and free space is pool-wide, so the pool is
 measured whichever dataset happens to be mounted.
 
-The mount table is read from `findmnt`, not from `ansible_facts.mounts`. The
-fact collector drops every ZFS mount, because `/proc/mounts` gives the dataset
-name (`fastpool`) as the device and it skips devices that are neither a path nor
-`host:/path`.
+On Linux the mount table is read from `findmnt`, not from
+`ansible_facts.mounts`. The fact collector drops every ZFS mount, because
+`/proc/mounts` gives the dataset name (`fastpool`) as the device and it skips
+devices that are neither a path nor `host:/path`. macOS has no `findmnt`; the
+role rewrites `mount` output into the same one-line-per-mount shape.
 
 ZFS pools get a free-space entity but no percentage. `statvfs` on a dataset
 counts only that dataset's own referenced bytes as used, so `disk_usage percent`
@@ -65,12 +68,16 @@ interval. If psmqtt stops (or the broker cannot be reached), the entities turn
 | `system_psmqtt_version` | pinned in `defaults` | psmqtt version to install |
 | `system_psmqtt_broker_host` | `mqtt.{{ domainname_infra }}` | MQTT broker |
 | `system_psmqtt_broker_port` | `1883` | MQTT broker port |
-| `system_psmqtt_user` | `psmqtt` | Unprivileged user the service runs as |
+| `system_psmqtt_user` | `psmqtt` | Linux: user the systemd unit runs as |
 | `system_psmqtt_topic_prefix` | `psmqtt/<host_name>` | Root of every published topic |
 | `system_psmqtt_ha_device_name` | `<host_name>` | HA device name and discovery ID |
 | `system_psmqtt_interval_fast` | `every 1 minute` | Period for CPU, load and memory |
 | `system_psmqtt_interval_slow` | `every 5 minutes` | Period for disks and uptime |
 | `system_psmqtt_disk_candidates` | `/`, `/fastpool`, `/slowpool` | Filesystems to report, with the HA name and topic segment for each |
+| `system_psmqtt_base_dir` | `/opt/psmqtt`, or `/opt/awfulwoman/psmqtt` on macOS | Virtualenv and log location |
+| `system_psmqtt_config_dir` | `/etc/psmqtt`, or `/usr/local/etc/psmqtt` on macOS | Where the config is written |
+| `system_psmqtt_python_version` | `3.13` | macOS: interpreter `uv` builds the venv with |
+| `system_psmqtt_plist_label` | `com.awfulwoman.psmqtt` | macOS: LaunchAgent label |
 
 The two interval variables must stay different: psmqtt uses the cron expression
 as the schedule key, so two schedules with the same period collapse into one
@@ -83,12 +90,14 @@ no credential to set.
 
 ```bash
 ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags system-psmqtt
+ansible-playbook playbooks/hosts/apple-macmini-m4-16gb-malcolm/core.yaml --tags system-psmqtt
 ```
 
 Then check the service and, on the broker, that data is arriving:
 
 ```bash
-systemctl status psmqtt
+systemctl status psmqtt                      # Linux
+launchctl print gui/$(id -u)/com.awfulwoman.psmqtt   # macOS
 mosquitto_sub -h mqtt.<domain> -t 'psmqtt/<host>/#'
 ```
 
@@ -115,4 +124,10 @@ service rather than silently publishing nothing.
   Python.
 - SMART data is deliberately not published. `smartctl` needs root, and the
   role keeps the service unprivileged; `system-smartmontools` covers drive
-  health by mail.
+  health by mail. It would not work on Apple hardware either: internal NVMe
+  wants `-d nvme` and root, and USB bridges usually pass nothing through.
+- The macOS LaunchAgent lives in the login session, like every other Mac
+  service role here, so it needs someone logged in. Malcolm always is — the
+  apple-*-server roles require the same session for EventKit.
+- macOS temperature and fan sensors are not published: psutil implements
+  `sensors_temperatures`/`sensors_fans` on Linux and FreeBSD only.

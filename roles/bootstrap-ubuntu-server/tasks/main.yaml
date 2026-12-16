@@ -236,7 +236,7 @@
 
 # Host metrics to MQTT for Home Assistant. `apply` puts the tags on the tasks
 # the include inserts, which is what `--tags system-psmqtt` needs to reach.
-- name: psmqtt (host metrics to MQTT)
+- name: Host metrics to MQTT (psmqtt)
   ansible.builtin.include_role:
     name: system-psmqtt
     apply:

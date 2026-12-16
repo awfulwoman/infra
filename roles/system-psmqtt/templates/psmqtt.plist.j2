@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{ system_psmqtt_plist_label }}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ system_psmqtt_executable }}</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>{{ system_psmqtt_base_dir }}</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>{{ system_psmqtt_log_dir }}/psmqtt.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ system_psmqtt_log_dir }}/psmqtt.err</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PSMQTTCONFIG</key>
+        <string>{{ system_psmqtt_config_path }}</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+</dict>
+</plist>
