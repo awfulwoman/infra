@@ -82,7 +82,7 @@ schedule:
           icon: mdi:clock-outline
 {% for disk in system_psmqtt_disks %}
       - task: disk_usage
-        params: [ percent, "{{ disk.mount }}" ]
+        params: [ percent, "{{ disk.path }}" ]
         topic: disk/{{ disk.topic }}/percent
         ha_discovery:
           name: {{ disk.name }} Disk Usage
@@ -91,7 +91,7 @@ schedule:
           state_class: measurement
           icon: mdi:harddisk
       - task: disk_usage
-        params: [ free, "{{ disk.mount }}" ]
+        params: [ free, "{{ disk.path }}" ]
         topic: disk/{{ disk.topic }}/free
         ha_discovery:
           name: {{ disk.name }} Disk Free

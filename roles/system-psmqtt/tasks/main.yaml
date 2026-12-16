@@ -58,15 +58,29 @@
   failed_when: _psmqtt_version_check.rc != 0
   check_mode: false
 
-# Only the filesystems the host actually mounts are published: psmqtt reports a
-# task error for a path that does not exist, so a host without a pool must not
-# get an entity for it.
-- name: Determine which monitored filesystems are mounted
+# Only filesystems the host actually mounts are published: psmqtt reports a
+# task error for a path that does not exist, and disk_usage() on a plain
+# directory reports the filesystem above it (so an unmounted /fastpool would
+# duplicate Root's numbers). A ZFS pool root is not always mounted itself --
+# camina's is not, only fastpool/compositions is -- so each candidate resolves
+# to the shallowest mount at or below it. Every dataset in a pool reports the
+# same free/used space, so measuring whichever one is mounted describes the
+# pool.
+- name: Start with no monitored filesystems
+  ansible.builtin.set_fact:
+    system_psmqtt_disks: []
+
+- name: Find the filesystem backing each monitored path
   ansible.builtin.set_fact:
     system_psmqtt_disks: >-
-      {{ system_psmqtt_disk_candidates
-         | selectattr('mount', 'in',
-             ansible_facts.mounts | default([]) | map(attribute='mount') | list)
+      {{ system_psmqtt_disks
+         + ([item | combine({'path': _backing | min})] if _backing | length > 0 else []) }}
+  loop: "{{ system_psmqtt_disk_candidates }}"
+  vars:
+    _backing: >-
+      {{ ansible_facts.mounts | default([])
+         | map(attribute='mount')
+         | select('search', '^' ~ (item.mount | regex_escape) ~ '(/|$)')
          | list }}
 
 - name: Warn when no filesystems were detected

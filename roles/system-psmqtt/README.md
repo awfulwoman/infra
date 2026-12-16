@@ -32,8 +32,15 @@ Topics are published under `psmqtt/<host_name>/`. The load average is a
 percentage of all cores, which is what psmqtt's `percent` mode reports.
 
 Only mounted filesystems are published: a host without `/fastpool` or
-`/slowpool` simply gets no entity for it. psmqtt itself is strict, and a task
-pointing at a path that does not exist only ends up in its error topic.
+`/slowpool` gets no entity for it. psmqtt itself is strict — a task pointing at
+a path that does not exist only ends up in its error topic — and `disk_usage`
+on a plain directory reports the filesystem above it, so an unmounted
+`/fastpool` would simply repeat Root's numbers.
+
+A ZFS pool root is not always mounted itself: camina's is not, only
+`fastpool/compositions` is. Each candidate therefore resolves to the shallowest
+mount at or below it, and every dataset in a pool reports the same free and
+used space, so the entity describes the pool either way.
 
 psmqtt sets `expire_after` on every entity it discovers, to 1.5× that metric's
 interval. If psmqtt stops (or the broker cannot be reached), the entities turn
