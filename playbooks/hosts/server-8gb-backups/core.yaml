@@ -16,6 +16,12 @@
     tags: [system, system-wakeonlan]
   - role: system-zfs
     tags: [system, zfs, system-zfs]
+  - role: system-zfs-policy
+    # The backup roles own the lifecycle of replicated snapshots.
+    system_zfs_policy_snapshots_enable: false
+    system_zfs_policy_mqtt_enabled: true
+    system_zfs_policy_mqtt_snapshots_enabled: false
+    tags: [system, zfs, system-zfs-policy]
     # - role: system-msmtp
   - role: system-mqtt2cmd
     tags: [system, system-mqtt2cmd]

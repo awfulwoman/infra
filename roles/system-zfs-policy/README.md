@@ -180,6 +180,7 @@ Find all variables in `defaults/main.yaml`:
 | `system_zfs_policy_healthchecksio_enabled` | `false` | Create a dead-man's-switch check per host and ping it after each successful snapshot run |
 | `system_zfs_policy_healthchecksio_api_key` | `{{ healthchecks_api_key }}` | healthchecks.io API key |
 | `system_zfs_policy_mqtt_enabled` | `false` | Publish snapshot staleness and pool capacity to MQTT after each cache update |
+| `system_zfs_policy_mqtt_snapshots_enabled` | `true` | Include snapshot staleness when MQTT publishing is enabled |
 | `system_zfs_policy_mqtt_host` | `mqtt.{{ domainname_infra }}` | MQTT broker |
 | `system_zfs_policy_mqtt_topic_prefix` | `homeinfra/monitoring/zfs` | Topic prefix for staleness messages |
 | `system_zfs_policy_stale_threshold_multiplier` | `2` | A dataset is stale when its newest snapshot is this many times older than its policy interval |
