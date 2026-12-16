@@ -1,0 +1,42 @@
+---
+- name: Set up the SMART MQTT collector
+  become: true
+  block:
+    - name: Install the MQTT client
+      ansible.builtin.apt:
+        name: mosquitto-clients
+        state: present
+
+    - name: Install the SMART collector
+      ansible.builtin.copy:
+        src: smart-health-mqtt.py
+        dest: /usr/local/sbin/smart-health-mqtt
+        owner: root
+        group: root
+        mode: '0755'
+      register: smartmontools_mqtt_script
+
+    - name: Install the SMART collector units
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - smart-health-mqtt.service
+        - smart-health-mqtt.timer
+      register: smartmontools_mqtt_units
+
+    - name: Enable the SMART collector timer
+      ansible.builtin.systemd_service:
+        daemon_reload: "{{ smartmontools_mqtt_units.changed }}"
+        name: smart-health-mqtt.timer
+        enabled: true
+        state: started
+
+    - name: Publish the first SMART reading when the collector changes
+      ansible.builtin.systemd_service:
+        name: smart-health-mqtt.service
+        state: started
+      when: smartmontools_mqtt_script.changed or smartmontools_mqtt_units.changed

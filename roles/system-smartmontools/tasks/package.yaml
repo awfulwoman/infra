@@ -1,0 +1,22 @@
+---
+- name: Install smartmontools on Ubuntu
+  become: true
+  ansible.builtin.apt:
+    name: smartmontools
+    state: present
+    policy_rc_d: 101
+  when: ansible_facts['distribution'] == 'Ubuntu'
+
+- name: Install smartmontools on macOS
+  community.general.homebrew:
+    name: smartmontools
+    state: present
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Install smartmontools on PiKVM
+  ansible.builtin.include_tasks: package-pikvm.yaml
+  when: inventory_hostname == 'raspberry-pi4-2gb-pikvm'
+
+- name: Configure SMART reporting to MQTT
+  ansible.builtin.include_tasks: mqtt.yaml
+  when: smartmontools_mqtt_device | length > 0

@@ -1,0 +1,12 @@
+[Unit]
+Description=Publish internal drive SMART readings to MQTT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/smart-health-mqtt "{{ smartmontools_mqtt_host }}" "{{ host_name }}" "{{ smartmontools_mqtt_device }}"
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

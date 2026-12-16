@@ -1,0 +1,11 @@
+---
+- name: Install SMART tools on managed on-premises physical machines
+  hosts: infra
+  tasks:
+    - name: Install SMART tools
+      ansible.builtin.import_role:
+        name: system-smartmontools
+        tasks_from: package
+      when:
+        - host_type == 'baremetal'
+        - host_site == 'xberg'

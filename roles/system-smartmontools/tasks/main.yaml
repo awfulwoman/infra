@@ -1,8 +1,5 @@
-- name: Ensure smartmontools is installed
-  become: true
-  ansible.builtin.apt:
-    name: smartmontools
-    state: present
+- name: Install SMART tools
+  ansible.builtin.import_tasks: package.yaml
 
 - name: Ensure /etc/smartd.conf exists
   become: true

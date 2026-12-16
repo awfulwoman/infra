@@ -5,3 +5,8 @@
     tags: [always, preflight-onepassword]
   - role: system-pikvm
     tags: [system, system-pikvm]
+  tasks:
+  - name: Install SMART tools
+    ansible.builtin.import_role:
+      name: system-smartmontools
+      tasks_from: package

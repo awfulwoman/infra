@@ -34,6 +34,9 @@ ansible_become_password: "{{ lookup('onepassword_connect', 'Host - Camina', 'pas
 # -------------------------------------------------------------------
 ubuntupro_attach: true
 
+# Internal SATA drive. The USB stick backing fastpool is not monitored here.
+smartmontools_mqtt_device: /dev/sda
+
 # -------------------------------------------------------------------
 # ZFS
 # fastpool: the whole 32GB SanDisk USB 3.2 stick as a single-disk stripe

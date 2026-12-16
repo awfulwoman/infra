@@ -1,0 +1,29 @@
+---
+- name: Check whether smartctl is installed on PiKVM
+  ansible.builtin.stat:
+    path: /usr/bin/smartctl
+  register: smartmontools_pikvm_binary
+
+- name: Install the package on the PiKVM root filesystem
+  when: not smartmontools_pikvm_binary.stat.exists
+  block:
+    - name: Read PiKVM root mount options
+      ansible.builtin.command: findmnt --noheadings --output OPTIONS --mountpoint /
+      register: smartmontools_root_mount
+      changed_when: false
+      check_mode: false
+
+    - name: Make the PiKVM root filesystem writable for installation
+      ansible.builtin.command: rw
+      changed_when: false
+      when: "'ro' in smartmontools_root_mount.stdout.split(',')"
+
+    - name: Install smartmontools using PiKVM's package database
+      community.general.pacman:
+        name: smartmontools
+        state: present
+  always:
+    - name: Restore PiKVM root to read-only if it was read-only before installation
+      ansible.builtin.command: ro
+      changed_when: false
+      when: "'ro' in (smartmontools_root_mount.stdout | default('')).split(',')"

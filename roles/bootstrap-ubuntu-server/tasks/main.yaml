@@ -66,6 +66,14 @@
     # installer) and must be refreshed before any package lookup is valid.
     cache_valid_time: "{{ 0 if (ubuntu_repo.changed or ubuntu_security_repo.changed) else 3600 }}"
 
+- name: Install SMART tools on on-premises physical machines
+  ansible.builtin.import_role:
+    name: system-smartmontools
+    tasks_from: package
+  when:
+    - host_type | default('') == 'baremetal'
+    - host_site | default('') == 'xberg'
+
 - name: Automation key updater (GitHub SSH keys)
   ansible.builtin.include_role:
     name: automation-key-updater

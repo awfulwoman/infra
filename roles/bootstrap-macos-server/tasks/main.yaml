@@ -18,6 +18,14 @@
   when: item.stdout != host_name_short
   changed_when: true
 
+- name: Install SMART tools on on-premises physical machines
+  ansible.builtin.import_role:
+    name: system-smartmontools
+    tasks_from: package
+  when:
+    - host_type | default('') == 'baremetal'
+    - host_site | default('') == 'xberg'
+
 - name: Env vars
   ansible.builtin.include_role:
     name: system-environment
