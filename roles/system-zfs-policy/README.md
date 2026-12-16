@@ -179,7 +179,7 @@ Find all variables in `defaults/main.yaml`:
 | `system_zfs_policy_timer_cache` | `*:0/5` | Report-cache refresh schedule |
 | `system_zfs_policy_healthchecksio_enabled` | `false` | Create a dead-man's-switch check per host and ping it after each successful snapshot run |
 | `system_zfs_policy_healthchecksio_api_key` | `{{ healthchecks_api_key }}` | healthchecks.io API key |
-| `system_zfs_policy_mqtt_enabled` | `false` | Publish snapshot staleness to MQTT after each cache update |
+| `system_zfs_policy_mqtt_enabled` | `false` | Publish snapshot staleness and pool capacity to MQTT after each cache update |
 | `system_zfs_policy_mqtt_host` | `mqtt.{{ domainname_infra }}` | MQTT broker |
 | `system_zfs_policy_mqtt_topic_prefix` | `homeinfra/monitoring/zfs` | Topic prefix for staleness messages |
 | `system_zfs_policy_stale_threshold_multiplier` | `2` | A dataset is stale when its newest snapshot is this many times older than its policy interval |
@@ -188,6 +188,9 @@ Find all variables in `defaults/main.yaml`:
 
 - **healthchecks.io** (`system_zfs_policy_healthchecksio_enabled`): creates one dead-man's-switch check named `<host> - ZFS snapshots` and pings it after each successful snapshot run. Enabled on every host that runs this role.
 - **MQTT** (`system_zfs_policy_mqtt_enabled`): the report script publishes per-dataset staleness (and Home Assistant discovery payloads) to the broker at `mqtt.{{ domainname_infra }}`. A dataset counts as stale when its newest snapshot is more than `system_zfs_policy_stale_threshold_multiplier` times its policy interval.
+- **Pool capacity over MQTT**: the same run publishes one `sensor.<host>_<pool>_capacity` per pool, from `zpool list`. The state is the used percentage; `size_bytes`, `allocated_bytes`, `free_bytes`, `used_percent`, `free_percent` and `health` are attributes of the retained state message on `<prefix>/<host>/pools/<pool>`. The sensor is attached to the host's device, so HA shows it as "<host> <pool> Capacity".
+
+  A percentage cannot come from psutil: `statvfs` reports a dataset's own used space plus the pool's available space as its "size", so `disk_usage percent` measures the dataset, not the pool — camina's fastpool read 0.0 % while 16 % of the pool was allocated. Only `zpool` knows the pool-wide figures. `used_percent` and `free_percent` are both calculated against the pool size, so they do not sum to 100: ZFS reserves space that neither counts.
 
 ## Integration with Backups
 

@@ -283,10 +283,24 @@ def check_staleness(managed_datasets, all_snapshots_grouped):
     return stale, healthy
 
 
-def publish_mqtt_discovery(host_name, mqtt_host, state_topic):
+def publish_message(mqtt_host, topic, payload):
+    """Publish a retained message with mosquitto_pub. Returns True on success."""
+    cmd = ["mosquitto_pub", "-h", mqtt_host, "-t", topic, "-m", payload, "-r"]
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=10, check=False)
+        if result.returncode != 0:
+            error(f"mosquitto_pub failed for {topic}: {result.stderr.decode().strip()}")
+            return False
+        return True
+    except Exception as e:
+        error(f"Failed to publish to {topic}: {e}")
+        return False
+
+
+def publish_mqtt_discovery(host_name, mqtt_host, state_topic, discovery_prefix="homeassistant"):
     """Publish HA MQTT discovery config for the snapshot binary sensor."""
     safe_id = host_name.replace('-', '_').replace('.', '_')
-    discovery_topic = f"homeassistant/binary_sensor/zfs_snapshots_{safe_id}/config"
+    discovery_topic = f"{discovery_prefix}/binary_sensor/zfs_snapshots_{safe_id}/config"
     payload = json.dumps({
         "name": f"{host_name} ZFS Snapshots",
         "state_topic": state_topic,
@@ -297,13 +311,7 @@ def publish_mqtt_discovery(host_name, mqtt_host, state_topic):
         "unique_id": f"zfs_snapshots_{safe_id}",
         "json_attributes_topic": state_topic,
     })
-    cmd = ["mosquitto_pub", "-h", mqtt_host, "-t", discovery_topic, "-m", payload, "-r"]
-    try:
-        result = subprocess.run(cmd, capture_output=True, timeout=10, check=False)
-        if result.returncode != 0:
-            error(f"mosquitto_pub discovery failed: {result.stderr.decode().strip()}")
-    except Exception as e:
-        error(f"Failed to publish MQTT discovery: {e}")
+    publish_message(mqtt_host, discovery_topic, payload)
 
 
 def publish_mqtt(host_name, stale, healthy, managed, mqtt_host, mqtt_topic):
@@ -316,13 +324,87 @@ def publish_mqtt(host_name, stale, healthy, managed, mqtt_host, mqtt_topic):
         "healthy": healthy,
         "datasets": [d for d in managed if d["policy"] != "none"],
     })
-    cmd = ["mosquitto_pub", "-h", mqtt_host, "-t", mqtt_topic, "-m", payload, "-r"]
+    publish_message(mqtt_host, mqtt_topic, payload)
+
+
+def get_pool_capacity():
+    """Capacity of every pool, from zpool list.
+
+    psutil cannot supply this: statvfs reports a dataset's own used space plus
+    the pool's available space as its "size", so a percentage computed from it
+    measures that dataset, not the pool (camina's fastpool read 0.0% while 16%
+    of the pool was allocated). zpool knows the real figures.
+    """
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=10, check=False)
-        if result.returncode != 0:
-            error(f"mosquitto_pub failed: {result.stderr.decode().strip()}")
+        result = subprocess.run(
+            ["zpool", "list", "-Hp", "-o", "name,size,allocated,free,health"],
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
     except Exception as e:
-        error(f"Failed to publish MQTT: {e}")
+        error(f"Failed to run zpool list: {e}")
+        return []
+
+    if result.returncode != 0:
+        error(f"zpool list failed: {result.stderr.decode().strip()}")
+        return []
+
+    pools = []
+    for line in result.stdout.decode().splitlines():
+        fields = line.split("\t")
+        if len(fields) != 5:
+            debug(f"Skipping unexpected zpool line: {line}")
+            continue
+        name, size, allocated, free, health = fields
+        try:
+            size_bytes = int(size)
+            allocated_bytes = int(allocated)
+            free_bytes = int(free)
+        except ValueError:
+            error(f"Unexpected zpool numbers for '{name}': {line}")
+            continue
+        pools.append({
+            "name": name,
+            "size_bytes": size_bytes,
+            "allocated_bytes": allocated_bytes,
+            "free_bytes": free_bytes,
+            "used_percent": round(allocated_bytes / size_bytes * 100, 1) if size_bytes else None,
+            "free_percent": round(free_bytes / size_bytes * 100, 1) if size_bytes else None,
+            "health": health,
+        })
+
+    return pools
+
+
+def publish_pool_capacity(host_name, mqtt_host, pool_topic, pools, discovery_prefix="homeassistant"):
+    """Publish one HA sensor and one retained state message per pool.
+
+    The state payload carries size/allocated/free/health as attributes, so the
+    raw figures stay available without an entity each.
+    """
+    safe_host = host_name.replace('-', '_').replace('.', '_')
+    for pool in pools:
+        safe_pool = re.sub(r'[^A-Za-z0-9]+', '_', pool["name"]).strip('_')
+        entity_id = f"zfs_pool_{safe_host}_{safe_pool}"
+        state_topic = f"{pool_topic}/{pool['name']}"
+        debug(f"Publishing capacity for pool '{pool['name']}' to {state_topic}")
+        publish_message(
+            mqtt_host,
+            f"{discovery_prefix}/sensor/{entity_id}/config",
+            json.dumps({
+                "name": f"{pool['name']} Capacity",
+                "state_topic": state_topic,
+                "value_template": "{{ '{{' }} value_json.used_percent {{ '}}' }}",
+                "json_attributes_topic": state_topic,
+                "unit_of_measurement": "%",
+                "state_class": "measurement",
+                "icon": "mdi:harddisk",
+                "unique_id": entity_id,
+                "device": {"identifiers": [host_name], "name": host_name},
+            }),
+        )
+        publish_message(mqtt_host, state_topic, json.dumps({**pool, "host": host_name}))
 
 
 def gather_report_data():
@@ -515,6 +597,17 @@ def main():
         type=str,
         help='MQTT topic to publish to'
     )
+    parser.add_argument(
+        '--mqtt-pool-topic',
+        type=str,
+        help='MQTT topic prefix to publish per-pool capacity under'
+    )
+    parser.add_argument(
+        '--mqtt-discovery-prefix',
+        type=str,
+        default='homeassistant',
+        help='Home Assistant MQTT discovery prefix'
+    )
     args = parser.parse_args()
 
     _debug = args.debug
@@ -527,7 +620,8 @@ def main():
             sys.exit(1)
         all_snaps = get_all_snapshots_grouped()
         stale, healthy = check_staleness(report['managed'], all_snaps)
-        publish_mqtt_discovery("{{ host_name }}", args.mqtt_host, args.mqtt_topic)
+        publish_mqtt_discovery("{{ host_name }}", args.mqtt_host, args.mqtt_topic,
+                               args.mqtt_discovery_prefix)
         publish_mqtt(
             host_name="{{ host_name }}",
             stale=stale,
@@ -536,6 +630,10 @@ def main():
             mqtt_host=args.mqtt_host,
             mqtt_topic=args.mqtt_topic,
         )
+        if args.mqtt_pool_topic:
+            publish_pool_capacity("{{ host_name }}", args.mqtt_host,
+                                  args.mqtt_pool_topic, get_pool_capacity(),
+                                  args.mqtt_discovery_prefix)
 
     # If cache file specified, write JSON to it atomically
     if args.cache_file:
