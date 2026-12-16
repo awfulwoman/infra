@@ -37,10 +37,15 @@ a path that does not exist only ends up in its error topic — and `disk_usage`
 on a plain directory reports the filesystem above it, so an unmounted
 `/fastpool` would simply repeat Root's numbers.
 
-A ZFS pool root is not always mounted itself: camina's is not, only
-`fastpool/compositions` is. Each candidate therefore resolves to the shallowest
-mount at or below it, and every dataset in a pool reports the same free and
-used space, so the entity describes the pool either way.
+A ZFS pool root is not always mounted either: camina mounts
+`fastpool/compositions`, not `/fastpool`. Each candidate therefore resolves to
+the shallowest mount at or below it, and every dataset in a pool reports the
+same free and used space, so the entity describes the pool either way.
+
+The mount table is read from `findmnt`, not from `ansible_facts.mounts`. The
+fact collector drops every ZFS mount, because `/proc/mounts` gives the dataset
+name (`fastpool`) as the device and it skips devices that are neither a path nor
+`host:/path`.
 
 psmqtt sets `expire_after` on every entity it discovers, to 1.5× that metric's
 interval. If psmqtt stops (or the broker cannot be reached), the entities turn

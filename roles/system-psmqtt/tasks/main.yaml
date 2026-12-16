@@ -61,11 +61,25 @@
 # Only filesystems the host actually mounts are published: psmqtt reports a
 # task error for a path that does not exist, and disk_usage() on a plain
 # directory reports the filesystem above it (so an unmounted /fastpool would
-# duplicate Root's numbers). A ZFS pool root is not always mounted itself --
-# camina's is not, only fastpool/compositions is -- so each candidate resolves
-# to the shallowest mount at or below it. Every dataset in a pool reports the
-# same free/used space, so measuring whichever one is mounted describes the
-# pool.
+# duplicate Root's numbers).
+#
+# The mount table comes from findmnt rather than ansible_facts.mounts, which
+# silently drops every ZFS mount: /proc/mounts lists the dataset name
+# ("fastpool") as the device, and the fact collector skips any entry whose
+# device is neither a path nor host:/path. That left storage and camina with no
+# pool entities at all.
+#
+# A pool root is not always mounted either -- camina mounts
+# fastpool/compositions, not /fastpool -- so each candidate resolves to the
+# shallowest mount at or below it. Every dataset in a pool reports the same
+# free and used space, so measuring whichever one is mounted describes the pool.
+- name: Read the mount table
+  ansible.builtin.command:
+    cmd: findmnt --list --noheadings --output TARGET
+  register: _psmqtt_mount_table
+  changed_when: false
+  check_mode: false
+
 - name: Start with no monitored filesystems
   ansible.builtin.set_fact:
     system_psmqtt_disks: []
@@ -78,8 +92,7 @@
   loop: "{{ system_psmqtt_disk_candidates }}"
   vars:
     _backing: >-
-      {{ ansible_facts.mounts | default([])
-         | map(attribute='mount')
+      {{ _psmqtt_mount_table.stdout_lines | map('trim') | unique
          | select('search', '^' ~ (item.mount | regex_escape) ~ '(/|$)')
          | list }}
 
@@ -87,9 +100,8 @@
   when: system_psmqtt_disks | length == 0
   ansible.builtin.debug:
     msg: >-
-      No mounted filesystem matched system_psmqtt_disk_candidates. Disk usage
-      sensors are not published. This happens when facts were not gathered
-      (ansible_facts.mounts is unset).
+      No mount matched system_psmqtt_disk_candidates. Disk usage sensors are
+      not published. Check "findmnt --output TARGET" on the host.
 
 - name: Ensure the psmqtt system user exists
   become: true
