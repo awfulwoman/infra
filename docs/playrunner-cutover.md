@@ -19,9 +19,11 @@ their deployment checks. Semaphore owns the live schedules until the switch.
 
 ## Rehearse
 
-Before enabling schedule alerts, confirm the Healthchecks.io project can create
-the required checks. Camina stages both clock and application alert provisioning
-disabled until this is resolved.
+Camina reuses the existing `Semaphore scheduled runs (camina)` check for the
+Playrunner clock. It retains the name and integrations and switches the check
+to a five-minute interval with ten minutes of grace. No new checks are needed.
+Individual job outcomes are available through the Playrunner API; there is no
+per-job email alert from this setup.
 
 1. Use a harmless smoke playbook to verify schedule history, Healthchecks.io
    notifications and recovery after a controller restart.
@@ -51,8 +53,11 @@ disabled until this is resolved.
 2. Inspect Playrunner's waiting, running and lost runs, including retries and
    handoffs. Wait for them to finish, or cancel them and confirm execution
    stopped. A stale heartbeat alone does not prove a runner stopped.
-3. Re-enable the Semaphore schedules and verify their next fire times.
+3. Re-enable the Semaphore schedules and verify their next fire times. Restore
+   the reused heartbeat check to the nightly configuration by running
+   `playbooks/utility/semaphore-heartbeat.yaml` from outside Semaphore.
 
 Keep Semaphore and its state during the fallback period in the spec. Before
 removing it, verify the state backup can be restored. Remove gateway tools,
 monitoring references and Semaphore credentials only after the fallback period.
+Keep the reused Healthchecks.io check: it now monitors Playrunner.

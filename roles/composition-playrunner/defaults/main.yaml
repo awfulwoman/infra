@@ -17,6 +17,8 @@ composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.2.0
 composition_playrunner_runners: [runner-a, runner-b]
 composition_playrunner_schedules: []
 composition_playrunner_monitor_clock: false
+# Convert an existing check in place. Leave empty to provision a new check.
+composition_playrunner_clock_existing_check: ""
 composition_playrunner_monitor_alerts: false
 # Override the Playrunner application-error check with an existing ping URL.
 composition_playrunner_alert_ping_url: ""

@@ -146,26 +146,19 @@ traefik_providers:
 onepassword_connect_data_bind_mount: true
 composition_semaphore_local_repo_path: /home/awful/Code/awfulwoman/infra
 
-# Semaphore nightly runs, Europe/Berlin. Galaxy first so the core runs use
-# current collections; heartbeat last so its ping proves the night ran.
-# Before pushing a change that must be applied by hand first (a renumber
-# from the LAN address plan, say), pause that host's schedule here with
-# `active: false` and deploy semaphore: camina's own nightly core run
-# re-applies this list, so a pause made only in the UI does not last.
+# Inactive during the Playrunner cutover. Keep the entries for rollback:
+# Semaphore's project deploy does not delete schedules removed from this list.
 composition_semaphore_schedules:
-  - {template: "minipc-8gb-camina: galaxy refresh", cron: "30 1 * * *"}
-  - {template: "minipc-8gb-camina: core", cron: "0 2 * * *"}
-  - {template: "server-64gb-storage: core", cron: "20 2 * * *"}
-  - {template: "minipc-8gb-homebrain: core", cron: "40 2 * * *"}
-  - {template: "minipc-8gb-agatha: core", cron: "0 3 * * *"}
-  - {template: "vps-hetzner-public01: core", cron: "20 3 * * *"}
-  - {template: "router-4gb-bertha: core", cron: "40 3 * * *"}
-  - {template: "server-8gb-backups: core", cron: "0 4 * * *"}
-  # deedee's core run includes Terraform: it applies, unattended, whenever
-  # the plan differs. Set `active: false` here before switching deedee off,
-  # or every night reports a failed run.
-  - {template: "raspberry-pi4-2gb-deedee: core", cron: "20 4 * * *"}
-  - {template: "semaphore heartbeat", cron: "50 4 * * *"}
+  - {template: "minipc-8gb-camina: galaxy refresh", cron: "30 1 * * *", active: false}
+  - {template: "minipc-8gb-camina: core", cron: "0 2 * * *", active: false}
+  - {template: "server-64gb-storage: core", cron: "20 2 * * *", active: false}
+  - {template: "minipc-8gb-homebrain: core", cron: "40 2 * * *", active: false}
+  - {template: "minipc-8gb-agatha: core", cron: "0 3 * * *", active: false}
+  - {template: "vps-hetzner-public01: core", cron: "20 3 * * *", active: false}
+  - {template: "router-4gb-bertha: core", cron: "40 3 * * *", active: false}
+  - {template: "server-8gb-backups: core", cron: "0 4 * * *", active: false}
+  - {template: "raspberry-pi4-2gb-deedee: core", cron: "20 4 * * *", active: false}
+  - {template: "semaphore heartbeat", cron: "50 4 * * *", active: false}
 compositions:
   # camina is in the zfs group, so victoriametrics scrapes zfs-api-{host}.
   - zfs-api
@@ -189,7 +182,7 @@ compositions:
   # allowlisted extra vars and a limit validated at submit, host-set locking
   # with informative 409s, streamed output, per-agent tokens. The deployer's
   # replacement (awfulwoman/deployer, archived); agents call it directly. See roles/composition-playrunner.
-  - {composition: playrunner, only_when_targeted: true}
+  - playrunner
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
@@ -208,22 +201,22 @@ composition_playrunner_actors:
     scopes: [read, run]
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 
-# Enable before cutover, once Healthchecks.io can provision the checks.
-# The current project has 20 checks and rejects new ones with HTTP 403.
-composition_playrunner_monitor_clock: false
+# Reuse the old heartbeat: the Healthchecks.io project has no free slots.
+composition_playrunner_monitor_clock: true
+composition_playrunner_clock_existing_check: "Semaphore scheduled runs (camina)"
 composition_playrunner_monitor_alerts: false
-# Staged for cutover. Semaphore still owns the live nightly runs.
+# Nightly runs use reviewed main. Pause a host with enabled: false and deploy Playrunner.
 composition_playrunner_schedules:
-  - {name: galaxy-refresh, playbook: hosts/minipc-8gb-camina/core, tags: [ansible-core], cron: "30 1 * * *", enabled: false}
-  - {name: camina-core, playbook: hosts/minipc-8gb-camina/core, cron: "0 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: storage-core, playbook: hosts/server-64gb-storage/core, cron: "20 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: homebrain-core, playbook: hosts/minipc-8gb-homebrain/core, cron: "40 2 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: agatha-core, playbook: hosts/minipc-8gb-agatha/core, cron: "0 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: public01-core, playbook: hosts/vps-hetzner-public01/core, cron: "20 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: bertha-core, playbook: hosts/router-4gb-bertha/core, cron: "40 3 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
-  - {name: backups-core, playbook: hosts/server-8gb-backups/core, cron: "0 4 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: galaxy-refresh, playbook: hosts/minipc-8gb-camina/core, tags: [ansible-core], cron: "30 1 * * *"}
+  - {name: camina-core, playbook: hosts/minipc-8gb-camina/core, cron: "0 2 * * *", timeout_seconds: 3600}
+  - {name: storage-core, playbook: hosts/server-64gb-storage/core, cron: "20 2 * * *", timeout_seconds: 3600}
+  - {name: homebrain-core, playbook: hosts/minipc-8gb-homebrain/core, cron: "40 2 * * *", timeout_seconds: 3600}
+  - {name: agatha-core, playbook: hosts/minipc-8gb-agatha/core, cron: "0 3 * * *", timeout_seconds: 3600}
+  - {name: public01-core, playbook: hosts/vps-hetzner-public01/core, cron: "20 3 * * *", timeout_seconds: 3600}
+  - {name: bertha-core, playbook: hosts/router-4gb-bertha/core, cron: "40 3 * * *", timeout_seconds: 3600}
+  - {name: backups-core, playbook: hosts/server-8gb-backups/core, cron: "0 4 * * *", timeout_seconds: 3600}
   # Deedee's core applies Terraform for public01 and DNS when its plan differs.
-  - {name: deedee-core, playbook: hosts/raspberry-pi4-2gb-deedee/core, cron: "20 4 * * *", timeout_seconds: 3600, healthcheck: true, enabled: false}
+  - {name: deedee-core, playbook: hosts/raspberry-pi4-2gb-deedee/core, cron: "20 4 * * *", timeout_seconds: 3600}
 
 # -------------------------------------------------------------------
 # CLAUDE CODE
