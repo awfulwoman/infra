@@ -305,3 +305,11 @@ composition_hermes_jarvis_matrix_allowed_users:
 composition_open_webui_openai_apis:
   - url: "http://hermes-jarvis:8642/v1"
     key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"
+
+# -------------------------------------------------------------------
+# ZFS POLICY
+# -------------------------------------------------------------------
+# Publish snapshot health and pool capacity to MQTT for Home Assistant.
+# Pool capacity comes from zpool list: statvfs cannot report it (see
+# roles/system-zfs-policy/README.md).
+system_zfs_policy_mqtt_enabled: true

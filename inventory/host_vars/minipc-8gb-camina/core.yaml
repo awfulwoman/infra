@@ -260,3 +260,11 @@ system_mise_tools:
 # Used by the site repo's pre-commit hook to strip location data from photos.
 system_mise_apt_packages:
   - libimage-exiftool-perl
+
+# -------------------------------------------------------------------
+# ZFS POLICY
+# -------------------------------------------------------------------
+# Publish snapshot health and pool capacity to MQTT for Home Assistant.
+# Pool capacity comes from zpool list: statvfs cannot report it (see
+# roles/system-zfs-policy/README.md).
+system_zfs_policy_mqtt_enabled: true
