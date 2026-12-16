@@ -49,16 +49,6 @@ schedule:
           state_class: measurement
           icon: mdi:memory
       - task: virtual_memory
-        params: [ percent ]
-        topic: memory/free/percent
-        formatter: "{{ '{{' }} (100 - (x|float))|round(1) {{ '}}' }}"
-        ha_discovery:
-          name: Memory Free
-          platform: sensor
-          unit_of_measurement: "%"
-          state_class: measurement
-          icon: mdi:memory
-      - task: virtual_memory
         params: [ available ]
         topic: memory/available
         ha_discovery:
