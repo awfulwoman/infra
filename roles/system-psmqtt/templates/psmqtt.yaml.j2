@@ -81,6 +81,7 @@ schedule:
           state_class: total_increasing
           icon: mdi:clock-outline
 {% for disk in system_psmqtt_disks %}
+{% if disk.fstype != 'zfs' %}
       - task: disk_usage
         params: [ percent, "{{ disk.path }}" ]
         topic: disk/{{ disk.topic }}/percent
@@ -90,6 +91,7 @@ schedule:
           unit_of_measurement: "%"
           state_class: measurement
           icon: mdi:harddisk
+{% endif %}
       - task: disk_usage
         params: [ free, "{{ disk.path }}" ]
         topic: disk/{{ disk.topic }}/free

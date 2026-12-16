@@ -25,8 +25,8 @@ Each row is one Home Assistant entity: `sensor.<host>_<name>`.
 | Memory Available (bytes) | `virtual_memory available` | `memory/available` | 1 min |
 | Swap Usage (%) | `swap_memory percent` | `memory/swap/percent` | 1 min |
 | Uptime (seconds) | `boot_time` | `boot_time/uptime` | 5 min |
-| Root/Fast Pool/Slow Pool Disk Usage (%) | `disk_usage percent <path>` | `disk/<pool>/percent` | 5 min |
-| Root/Fast Pool/Slow Pool Disk Free (bytes) | `disk_usage free <path>` | `disk/<pool>/free` | 5 min |
+| Root Disk Usage (%) | `disk_usage percent <path>` | `disk/<pool>/percent` | 5 min |
+| Disk Free (bytes) | `disk_usage free <path>` | `disk/<pool>/free` | 5 min |
 
 Topics are published under `psmqtt/<host_name>/`. The load average is a
 percentage of all cores, which is what psmqtt's `percent` mode reports.
@@ -34,18 +34,25 @@ percentage of all cores, which is what psmqtt's `percent` mode reports.
 Only mounted filesystems are published: a host without `/fastpool` or
 `/slowpool` gets no entity for it. psmqtt itself is strict — a task pointing at
 a path that does not exist only ends up in its error topic — and `disk_usage`
-on a plain directory reports the filesystem above it, so an unmounted
-`/fastpool` would simply repeat Root's numbers.
+on a plain directory reports the filesystem above it, so measuring an unmounted
+`/fastpool` would just repeat Root's numbers.
 
-A ZFS pool root is not always mounted either: camina mounts
+A ZFS pool root is not always a mount point: camina mounts
 `fastpool/compositions`, not `/fastpool`. Each candidate therefore resolves to
-the shallowest mount at or below it, and every dataset in a pool reports the
-same free and used space, so the entity describes the pool either way.
+the shallowest mount at or below it, and free space is pool-wide, so the pool is
+measured whichever dataset happens to be mounted.
 
 The mount table is read from `findmnt`, not from `ansible_facts.mounts`. The
 fact collector drops every ZFS mount, because `/proc/mounts` gives the dataset
 name (`fastpool`) as the device and it skips devices that are neither a path nor
 `host:/path`.
+
+ZFS pools get a free-space entity but no percentage. `statvfs` on a dataset
+counts only that dataset's own referenced bytes as used, so `disk_usage percent`
+on `/fastpool/compositions` reads 0.0 while the pool holds 4.4 GB. Free space is
+pool-wide and correct (24.8 GB on camina, matching `zfs-api`), so the percentage
+is rendered only for non-ZFS filesystems. For pool size and allocation, `zfs-api`
+already has the authoritative numbers.
 
 psmqtt sets `expire_after` on every entity it discovers, to 1.5× that metric's
 interval. If psmqtt stops (or the broker cannot be reached), the entities turn

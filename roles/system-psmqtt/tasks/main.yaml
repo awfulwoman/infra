@@ -75,7 +75,7 @@
 # free and used space, so measuring whichever one is mounted describes the pool.
 - name: Read the mount table
   ansible.builtin.command:
-    cmd: findmnt --list --noheadings --output TARGET
+    cmd: findmnt --list --noheadings --output TARGET,FSTYPE
   register: _psmqtt_mount_table
   changed_when: false
   check_mode: false
@@ -88,13 +88,19 @@
   ansible.builtin.set_fact:
     system_psmqtt_disks: >-
       {{ system_psmqtt_disks
-         + ([item | combine({'path': _backing | min})] if _backing | length > 0 else []) }}
+         + ([item | combine({'path': _backing[0].split()[0],
+                             'fstype': _backing[0].split()[1]})]
+            if _backing | length > 0 else []) }}
   loop: "{{ system_psmqtt_disk_candidates }}"
   vars:
+    # Sorted so the first match is the shallowest mount at or below the
+    # candidate: /fastpool before /fastpool/compositions. findmnt separates the
+    # columns with a space and escapes any space in a target, so the prefix is
+    # followed by "/" (a child), whitespace (the fstype column) or end of line.
     _backing: >-
-      {{ _psmqtt_mount_table.stdout_lines | map('trim') | unique
-         | select('search', '^' ~ (item.mount | regex_escape) ~ '(/|$)')
-         | list }}
+      {{ _psmqtt_mount_table.stdout_lines | map('trim') | reject('equalto', '')
+         | select('search', '^' ~ (item.mount | regex_escape) ~ '(/|\s|$)')
+         | sort | list }}
 
 - name: Warn when no filesystems were detected
   when: system_psmqtt_disks | length == 0
