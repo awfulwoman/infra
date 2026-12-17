@@ -62,7 +62,7 @@
       // The dev-ops trio (Semaphore inspection, repos overview, meta issues)
       // split out of gateway (meta#74). Same token pattern as gateway: this
       // client's own, read from the environment via a 0600 file.
-      "mcp-devops": {
+      "devops": {
         "type": "remote",
         "url": {{ system_opencode_mcp_devops_url | to_json }},
         "headers": {
@@ -74,7 +74,7 @@
 {% if system_opencode_mcp_email %}
       // The email tools, split out of gateway (meta#75). The most sensitive
       // personal-data surface: this client's token is its off-switch.
-      "mcp-email": {
+      "email": {
         "type": "remote",
         "url": {{ system_opencode_mcp_email_url | to_json }},
         "headers": {

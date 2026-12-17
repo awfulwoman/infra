@@ -220,7 +220,7 @@ composition_hermes_jarvis_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${GATEWAY_MCP_TOKEN}"
-  mcp-devops:
+  devops:
     # The dev-ops trio (Semaphore inspection, repos overview, meta issues)
     # split out of gateway (meta#74). Labels this client "hermes" in its
     # /mcp usage log, like the gateway entry above.
@@ -228,7 +228,7 @@ composition_hermes_jarvis_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_DEVOPS_TOKEN}"
-  mcp-email:
+  email:
     # The email tools, split out of gateway (meta#75). Thin proxy over
     # mail-archive-server; labels this client "hermes" in its usage log.
     url: "https://mcp-email.{{ domainname_infra }}/mcp"
