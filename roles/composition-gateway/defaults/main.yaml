@@ -48,7 +48,6 @@ composition_gateway_owntracks_password: ""
 composition_gateway_owntracks_user: charlie
 composition_gateway_owntracks_device: iphone
 
-composition_gateway_reminders_api_tokens: "{{ lookup('onepassword_connect', 'App - Gateway', 'reminders api token iphone') }}"
 # Hosted public API (the local composition never worked, see #299).
 # nominatim.org is docs-only; the API lives at nominatim.openstreetmap.org.
 composition_gateway_reminders_nominatim_url: "https://nominatim.openstreetmap.org"

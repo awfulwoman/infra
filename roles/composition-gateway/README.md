@@ -3,18 +3,14 @@
 This role deploys the [`gateway`](https://github.com/awfulwoman/gateway) MCP server and reminders
 API as a Docker container, built and published to `ghcr.io/awfulwoman/gateway`.
 
-It serves two surfaces on one port (4000), fronted by a single Traefik router:
-
-- `/mcp` — streamable-HTTP MCP for the callers in
-  `composition_gateway_server_auth_clients` (Claude Code, opencode, hermes,
-  chives, laptop), with bearer auth: one labelled token per caller.
-- `/v1/*` — the native reminders JSON-HTTP API for phone and iPad clients, with auth through
-  `composition_gateway_reminders_api_tokens`.
+It serves one surface on port 4000, fronted by a Traefik router: `/mcp`,
+streamable-HTTP MCP for the callers in `composition_gateway_server_auth_clients`
+(Claude Code, opencode, hermes, chives, laptop), with bearer auth: one labelled
+token per caller. The old `/v1/*` reminders sync API was removed (gateway#1).
 
 Every `/mcp` request is logged one-JSON-line-per-call (caller label, tool, full arguments,
 status, duration) — to `docker compose logs gateway` prefixed `usage `, and to
-`{{ composition_root }}/logs/usage.jsonl` (rotating). `/v1/*` is not logged; it is slated for
-removal (gateway issue [#1](https://github.com/awfulwoman/gateway/issues/1)).
+`{{ composition_root }}/logs/usage.jsonl` (rotating).
 
 [`system-apple-reminders-server`](../system-apple-reminders-server),
 [`system-apple-calendar-server`](../system-apple-calendar-server), and
@@ -36,7 +32,6 @@ Google Calendar OAuth backend. Contacts replaces the previous Radicale/CardDAV b
 | `composition_gateway_webmentions_base_url/token` | `webmention.{{ domainname_personal }}` + 1Password `App - Webmention Server` › `admin api token` | Webmention review tools: list, approve, reject, send |
 | `composition_gateway_ebay_client_id/client_secret/marketplace` | 1Password `External - eBay` + `EBAY_DE` | eBay Browse API (read-only listings and search) |
 | `composition_gateway_owntracks_*` | owntracks-recorder subdomain | Location tool |
-| `composition_gateway_reminders_api_tokens` | 1Password `App - Gateway` › `reminders api token iphone` | Bearer tokens for `/v1/*` (device clients) |
 | `composition_gateway_reminders_nominatim_url` | `https://nominatim.openstreetmap.org` | Geocoding for the reminders API (hosted public API; the local composition never worked, #299) |
 | `composition_gateway_reminders_server_base_url` | Malcolm's infra-zone FQDN, port 4100 | apple-reminders-server backend for Reminders (see `system-apple-reminders-server`) |
 | `composition_gateway_reminders_server_bearer_token` | 1Password `App - Apple Reminders Server` › `gateway token` | Shared secret with `system-apple-reminders-server` |

@@ -54,7 +54,6 @@ provision_items:
       - { label: mcp token hermes, type: concealed, value: "{{ vault_gateway_mcp_token_hermes }}" }
       - { label: mcp token laptop, type: concealed, value: "{{ vault_gateway_mcp_token_laptop }}" }
       - { label: mcp token opencode, type: concealed, value: "{{ vault_gateway_mcp_token_opencode }}" }
-      - { label: reminders api token iphone, type: concealed, value: "{{ vault_gateway_reminders_api_token_iphone }}" }
   - title: "App - Gitea"
     category: secure_note
     tags: [app, ansible]
