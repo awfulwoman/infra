@@ -1,0 +1,10 @@
+# Removes the retired gw CLI's gateway token (gateway MCP split Phase 0,
+# awfulwoman/meta#73). Delete this file once the spec has been run and the
+# field verified gone, like the wiki cleanup spec was (4f35ab04).
+provision_items:
+  - title: "App - Gateway"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: mcp token gw-cli
+        state: absent

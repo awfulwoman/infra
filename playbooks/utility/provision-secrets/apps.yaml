@@ -51,7 +51,6 @@ provision_items:
     fields:
       - { label: mcp token, type: concealed, value: "{{ vault_gateway_mcp_token }}" }
       - { label: mcp token claude, type: concealed, value: "{{ vault_gateway_mcp_token_claude }}" }
-      - { label: mcp token gw-cli, type: concealed, value: "{{ vault_gateway_mcp_token_gw_cli }}" }
       - { label: mcp token hermes, type: concealed, value: "{{ vault_gateway_mcp_token_hermes }}" }
       - { label: mcp token laptop, type: concealed, value: "{{ vault_gateway_mcp_token_laptop }}" }
       - { label: mcp token opencode, type: concealed, value: "{{ vault_gateway_mcp_token_opencode }}" }

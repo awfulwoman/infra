@@ -7,7 +7,7 @@ It serves two surfaces on one port (4000), fronted by a single Traefik router:
 
 - `/mcp` — streamable-HTTP MCP for the callers in
   `composition_gateway_server_auth_clients` (Claude Code, opencode, hermes,
-  chives, laptop, `gw` CLI), with bearer auth: one labelled token per caller.
+  chives, laptop), with bearer auth: one labelled token per caller.
 - `/v1/*` — the native reminders JSON-HTTP API for phone and iPad clients, with auth through
   `composition_gateway_reminders_api_tokens`.
 
@@ -55,7 +55,7 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 | `composition_gateway_contacts_server_bearer_token` | 1Password `App - Apple Contacts Server` › `gateway token` | Shared secret with `system-apple-contacts-server` |
 | `composition_gateway_semaphore_base_url` | `https://semaphore.{{ domainname_infra }}` | Ansible Semaphore UI (see `composition-semaphore`) |
 | `composition_gateway_semaphore_token` | 1Password `App - Semaphore` › `gateway api token` | Semaphore API token (Admin → API Tokens), not the admin password. Read-only inspection tools; starting a run is playrunner's job. Empty drops the tools |
-| `composition_gateway_server_auth_clients` | `jarvis`, `laptop`, `gw-cli`, `hermes`, `claude`, `opencode` — each a field on 1Password `App - Gateway` | Labelled bearer tokens for `/mcp`; the label is the caller name in the usage log. Empty-valued entries are dropped |
+| `composition_gateway_server_auth_clients` | `jarvis`, `laptop`, `hermes`, `claude`, `opencode` — each a field on 1Password `App - Gateway` | Labelled bearer tokens for `/mcp`; the label is the caller name in the usage log. Empty-valued entries are dropped |
 | `composition_gateway_usage_log_container_path` | `/var/log/gateway/usage.jsonl` | In-container path for the JSONL usage log; bind-mounted from `{{ composition_root }}/logs` |
 
 ## Secrets
@@ -68,14 +68,14 @@ token`). To rotate any secret, change it in 1Password and run the role again.
 
 `composition_gateway_server_auth_clients` holds one labelled secret per
 `/mcp` caller, each a field on the `App - Gateway` item in 1Password:
-`mcp token` (jarvis), `mcp token laptop`, `mcp token gw-cli`,
-`mcp token hermes`, `mcp token claude` and `mcp token opencode`. Make each
+`mcp token` (jarvis), `mcp token laptop`, `mcp token hermes`,
+`mcp token claude` and `mcp token opencode`. Make each
 with `openssl rand -hex 32`.
 
 Each new secret must also be set on the client: `Authorization: Bearer
 <secret>` in the client's `mcpServers.gateway` config (laptop, Claude Code),
-`GATEWAY_TOKEN=<secret>` where the `gw` CLI runs, `mcp token hermes` is
-consumed by [`composition-hermes-agent`](../composition-hermes-agent), and
+`mcp token hermes` is consumed by
+[`composition-hermes-agent`](../composition-hermes-agent), and
 `mcp token opencode` by [`system-opencode`](../system-opencode) —
 `jarvis` reuses the original `mcp token` so
 [`composition-jarvis`](../composition-jarvis) is unchanged.
