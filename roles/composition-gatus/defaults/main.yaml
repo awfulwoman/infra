@@ -98,6 +98,24 @@ composition_gatus_url_checks:
     conditions:
       - "[STATUS] == 200"
       - "[BODY].status == ok"
+  # GoToSocial on public01, the instance behind Phanpy at fedi.<infra>. One
+  # check covers the process, the certificate and Traefik on that host: a 5xx
+  # here is what a client sees while the server is up but its database is not.
+  # The body assertion proves GoToSocial answered, not a proxy error page.
+  - name: gts
+    url: "https://gts.{{ domainname_personal }}/api/v2/instance"
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].domain == gts.{{ domainname_personal }}"
+  # A read that cannot be answered from memory: webfinger looks the account up
+  # in sqlite.db, which is the file that failed with "disk I/O error" when
+  # fastpool filled on 2026-12-17. The instance endpoint alone would not notice
+  # an unusable database.
+  - name: gts-db
+    url: "https://gts.{{ domainname_personal }}/.well-known/webfinger?resource=acct:charlie@gts.{{ domainname_personal }}"
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].subject == acct:charlie@gts.{{ domainname_personal }}"
 
 # zfs-api-<host> serves Prometheus metrics; check that, not /.
 composition_gatus_zfs_api_path: /metrics

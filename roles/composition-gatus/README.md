@@ -55,6 +55,11 @@ Public services outside `domainname_infra` (e.g. `micropub-server`, whose
 `/health` must report `store == ok`) go in `composition_gatus_url_checks`
 as full URLs.
 
+A service whose failure mode is its datastore, not its process, needs a check
+that reads the datastore. `gts-db` does this with GoToSocial's webfinger
+endpoint, which resolves the account out of `sqlite.db`: the instance
+endpoint alone stays green while the database cannot be written to.
+
 `zfs-api-<host>` names are checked on `/metrics` automatically.
 
 **A host that is deliberately down is not monitored.** `gatus_monitor: false`
