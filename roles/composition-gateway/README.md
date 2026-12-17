@@ -35,8 +35,6 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `composition_gateway_obsidian_vault_path` | *(none — required)* | Host path to a synced Obsidian vault, bind-mounted at `/vault` |
-| `composition_gateway_mail_archive_server_base_url` | `http://mail-archive-server:4103` | Email tool backend (`composition-mail-archive-server`), reached by container name on the shared Docker network — the archive is the sole holder of mail credentials |
-| `composition_gateway_mail_archive_server_bearer_token` | 1Password `App - Mail Archive Server` › `gateway token` | Bearer token the archive checks |
 | `composition_gateway_malcolm_host` | Malcolm's infra-zone FQDN | Name bertha answers split-horizon; backs the three Apple-server base URLs below |
 | `composition_gateway_calendar_server_base_url` | Malcolm's infra-zone FQDN, port 4101 | apple-calendar-server backend for Calendar (see `system-apple-calendar-server`) |
 | `composition_gateway_calendar_server_bearer_token` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret with `system-apple-calendar-server` |
