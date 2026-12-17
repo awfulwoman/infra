@@ -1,0 +1,66 @@
+# Read-only diagnostic. Shows each container's state, the time it started and
+# its restart count, then the tail of its log. Nothing is changed.
+#
+# The container filter is `playrunner_service`, matched by Docker as a regex
+# against container names. Leave it empty to cover every container on the
+# host. Always pass a limit: this playbook targets the whole `infra` group.
+#
+#   path:  utility/container-logs
+#   limit: ["vps-hetzner-public01"]
+#   extra vars: {"playrunner_service": "gotosocial"}
+- name: Container state and recent logs
+  hosts: infra
+  gather_facts: false
+  vars:
+    _match: "{{ playrunner_service | default('') }}"
+    _log_since: "{{ playrunner_log_since | default('6h') }}"
+
+  tasks:
+    - name: List containers
+      ansible.builtin.command:
+        cmd: >-
+          docker ps -a
+          {{ ('--filter name=' ~ _match) if _match else '' }}
+          --format '{% raw %}{{ .Names }}|{{ .Status }}|{{ .Image }}{% endraw %}'
+      register: _ps
+      changed_when: false
+
+    - name: Show container state
+      ansible.builtin.debug:
+        msg: "{{ _ps.stdout_lines }}"
+
+    - name: Select matching containers
+      ansible.builtin.set_fact:
+        _selected: "{{ _ps.stdout_lines | map('regex_replace', '\\|.*$', '') | list }}"
+
+    - name: Read start time and restart count
+      ansible.builtin.command:
+        cmd: >-
+          docker inspect --format
+          '{% raw %}{{ .Name }} started={{ .State.StartedAt }} restarts={{ .RestartCount }} status={{ .State.Status }}{% endraw %}'
+          {{ item }}
+      loop: "{{ _selected }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _inspect
+      changed_when: false
+
+    - name: Show start time and restart count
+      ansible.builtin.debug:
+        msg: "{{ _inspect.results | map(attribute='stdout') | list }}"
+
+    - name: Tail container logs
+      ansible.builtin.command:
+        cmd: "docker logs --timestamps --since {{ _log_since }} --tail 200 {{ item }}"
+      loop: "{{ _selected }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _logs
+      changed_when: false
+
+    - name: Print container logs
+      ansible.builtin.debug:
+        msg: "===== {{ item.item }} =====\n{{ item.stdout }}\n{{ item.stderr }}"
+      loop: "{{ _logs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
