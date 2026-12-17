@@ -155,9 +155,24 @@ def expand_datasets_with_children(datasets):
     return expanded
 
 
-def prune_dataset(dataset, policy):
+def resolve_retention(policy_name, override=None):
+    """Return a policy's retention counts with a dataset's overrides applied.
+
+    `override` maps snapshot type -> count. A type it does not name keeps the
+    policy's value, so a dataset can tune one count without restating the rest.
+    Overriding retention never changes the policy name, so it never changes
+    whether the dataset is replicated (see ADR-0001).
+    """
+    policy = dict(POLICIES.get(policy_name, POLICIES['none']))
+    for snap_type, count in (override or {}).items():
+        if snap_type in ('hourly', 'daily', 'monthly', 'yearly'):
+            policy[snap_type] = count
+    return policy
+
+
+def prune_dataset(dataset, policy, retention=None):
     """Prune snapshots for a single dataset based on its policy."""
-    policy = POLICIES.get(policy, POLICIES['none'])
+    policy = resolve_retention(policy, retention)
 
     if not policy.get('autoprune', False):
         debug(f"Skipping {dataset} - autoprune disabled")
@@ -232,8 +247,9 @@ def main():
     for ds_info in all_datasets:
         dataset = ds_info['dataset']
         policy = ds_info['policy']
+        retention = ds_info.get('retention')
 
-        destroyed, kept = prune_dataset(dataset, policy)
+        destroyed, kept = prune_dataset(dataset, policy, retention)
         total_destroyed += destroyed
         total_kept += kept
 

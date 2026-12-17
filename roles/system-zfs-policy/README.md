@@ -39,6 +39,25 @@ zfs:
         policy: low         # Gets 3 hourly, 1 monthly
 ```
 
+#### Overriding retention counts
+
+A dataset can override individual counts of its policy with a `retention:` mapping. The policy name is unchanged, so replication (which keys off the name alone, see [ADR-0001](../../docs/adr/0001-policy-is-the-single-backup-flag.md)) is unchanged too:
+
+```yaml
+zfs:
+  fastpool:
+    datasets:
+      compositions:
+        datasets:
+          gotosocial:
+            policy: critical     # still backed up and sent off-site
+            retention:
+              hourly: 6          # instead of 36
+              daily: 7           # instead of 30
+```
+
+Counts you do not name keep the policy's value. Use this for a dataset whose write pattern makes the policy's frequency expensive — for example a database that rewrites most of itself each day, where ZFS cannot share blocks between snapshots.
+
 ### Advanced Features
 
 #### Policy Inheritance (`children_inherit_policy`)

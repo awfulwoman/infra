@@ -428,3 +428,76 @@ def test_high_parent_counts_as_protected():
     }
 
     assert unprotected_children(zfs) == [('slowpool/metrics/zfs', 'high')]
+
+
+# ---------------------------------------------------------------------------
+# Retention overrides tune snapshot counts without moving a dataset on the
+# replication ladder.
+#
+# A database that rewrites most of itself each day cannot be snapshotted at
+# `critical` frequency without paying for a near-full copy per snapshot. The
+# counts therefore have to be tunable per dataset -- but replication is keyed
+# off the policy name alone (ADR-0001), so an override must never touch it.
+# ---------------------------------------------------------------------------
+
+
+def test_retention_override_is_carried_through():
+    zfs = {
+        'fastpool': {
+            'datasets': {
+                'compositions': {
+                    'policy': 'low',
+                    'datasets': {
+                        'gotosocial': {
+                            'policy': 'critical',
+                            'retention': {'hourly': 6, 'daily': 7},
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+    gotosocial = next(
+        d
+        for d in datasets_with_policy(zfs)
+        if d['dataset'] == 'fastpool/compositions/gotosocial'
+    )
+    assert gotosocial['retention'] == {'hourly': 6, 'daily': 7}
+
+
+def test_dataset_without_retention_override_has_no_retention_key():
+    zfs = {
+        'fastpool': {
+            'datasets': {
+                'scratch': {'policy': 'high'},
+            },
+        },
+    }
+
+    scratch = next(
+        d for d in datasets_with_policy(zfs) if d['dataset'] == 'fastpool/scratch'
+    )
+    assert 'retention' not in scratch
+
+
+def test_retention_override_does_not_change_replication():
+    """The whole point: fewer local snapshots, same off-site protection."""
+    zfs = {
+        'fastpool': {
+            'datasets': {
+                'compositions': {
+                    'policy': 'low',
+                    'datasets': {
+                        'gotosocial': {
+                            'policy': 'critical',
+                            'retention': {'hourly': 6, 'daily': 7},
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+    assert names(offsite_datasets(zfs)) == ['fastpool/compositions/gotosocial']
+    assert names(backup_datasets(zfs)) == ['fastpool/compositions/gotosocial']

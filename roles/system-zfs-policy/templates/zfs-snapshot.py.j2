@@ -71,16 +71,30 @@ def create_snapshot(dataset, snapshot_name):
         return False
 
 
-def should_snapshot(policy, snap_type):
-    """Check if a dataset with given policy should be snapshotted for this type."""
-    policy = POLICIES.get(policy, POLICIES['none'])
+def resolve_retention(policy_name, override=None):
+    """Return a policy's retention counts with a dataset's overrides applied.
+
+    `override` maps snapshot type -> count. A type it does not name keeps the
+    policy's value, so a dataset can tune one count without restating the rest.
+    Overriding retention never changes the policy name, so it never changes
+    whether the dataset is replicated (see ADR-0001).
+    """
+    policy = dict(POLICIES.get(policy_name, POLICIES['none']))
+    for snap_type, count in (override or {}).items():
+        if snap_type in ('hourly', 'daily', 'monthly', 'yearly'):
+            policy[snap_type] = count
+    return policy
+
+
+def should_snapshot(policy, snap_type, retention=None):
+    """Check if a dataset should be snapshotted for this type."""
+    policy = resolve_retention(policy, retention)
 
     if not policy.get('autosnap', False):
         return False
 
     # Check if this type has retention > 0
-    retention = policy.get(snap_type, 0)
-    return retention > 0
+    return policy.get(snap_type, 0) > 0
 
 
 def get_zfs_children(dataset):
@@ -173,10 +187,11 @@ def main():
     for ds_info in all_datasets:
         dataset = ds_info['dataset']
         policy = ds_info['policy']
+        retention = ds_info.get('retention')
 
         debug(f"Checking {dataset} (policy: {policy})")
 
-        if should_snapshot(policy, args.type):
+        if should_snapshot(policy, args.type, retention):
             if create_snapshot(dataset, snapshot_name):
                 success_count += 1
             else:

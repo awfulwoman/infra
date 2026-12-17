@@ -17,6 +17,14 @@ resolve policy the same way:
 Policy is either stated on the dataset or inherited from a parent that sets
 `children_inherit_policy`. Selecting on the stated value alone would make
 replication disagree with retention about what a dataset's policy is.
+
+A dataset may also carry a `retention:` mapping, which overrides individual
+retention counts of its policy without changing the policy itself. That keeps
+a dataset's place on the replication ladder (which is keyed off the policy
+name alone; see ADR-0001) while tuning how much local snapshot history it
+keeps. A database that rewrites most of itself each day needs far fewer
+snapshots than `critical` grants, but its signing keys still have to go
+off-site.
 """
 
 # Policies that earn a copy on the backup server.
@@ -82,6 +90,12 @@ def _visit(name, config, result, path, inherited_policy):
         value = config.get(field)
         if isinstance(value, dict) and value:
             record[field] = value
+
+    # How many snapshots of each type to keep, overriding the policy's counts.
+    # The policy stays as stated: it still decides replication.
+    retention = config.get('retention')
+    if isinstance(retention, dict) and retention:
+        record['retention'] = retention
 
     if config.get('snapshots_discover_children', False):
         record['snapshots_discover_children'] = True
@@ -157,12 +171,14 @@ def datasets_with_config(zfs_dict):
 
 
 def datasets_with_policy(zfs_dict):
-    """Every dataset with its resolved policy and discovery flag."""
+    """Every dataset with its resolved policy, discovery flag and retention."""
     result = []
     for record in resolve_datasets(zfs_dict):
         entry = {'dataset': record['dataset'], 'policy': record['policy']}
         if 'snapshots_discover_children' in record:
             entry['snapshots_discover_children'] = True
+        if 'retention' in record:
+            entry['retention'] = record['retention']
         result.append(entry)
     return result
 

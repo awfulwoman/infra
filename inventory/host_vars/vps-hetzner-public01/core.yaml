@@ -87,8 +87,23 @@ zfs:
           # sqlite.db holds the account signing keys. Losing it breaks
           # federation for good. It also holds every remote account and
           # status we have seen, which cannot be split out of the file.
+          #
+          # Retention is overridden below. `critical` grants 36 hourly and 30
+          # daily snapshots, but this database rewrites almost its whole self
+          # every day, so ZFS cannot share blocks between snapshots and each
+          # one costs a near-full copy of the 388 MB file. At the `critical`
+          # counts that came to 14 GB of a 19.5 GB pool, leaving 619 MB free.
+          # Hourly snapshots of a file that fully churns each day add little
+          # over the dailies, so both counts come down. The policy stays
+          # `critical`: it is what keeps this dataset on the backup server and
+          # off-site, and that is the protection the keys actually need.
           gotosocial:
             policy: critical
+            retention:
+              hourly: 6
+              daily: 7
+              monthly: 3
+              yearly: 5
             datasets:
               # Mount points for the two local accounts' media folders. The
               # remote media cache is a Docker volume on the VM disk instead,

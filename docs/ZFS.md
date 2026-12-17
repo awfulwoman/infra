@@ -50,6 +50,20 @@ A dataset with `policy: none` has no snapshots. As a result, the backup server c
 
 Each composition must state its own policy. See [ADR-0001](adr/0001-policy-is-the-single-backup-flag.md).
 
+### Tuning retention without leaving the replication ladder
+
+A `retention:` key on a dataset overrides individual counts of its policy. It does not change the policy, so it does not change where the dataset sits on the replication ladder:
+
+```yaml
+gotosocial:
+  policy: critical        # still pulled to the backup server and sent off-site
+  retention:
+    hourly: 6             # instead of the 36 `critical` grants
+    daily: 7              # instead of 30
+```
+
+Counts you do not name keep the policy's value. Use this when a dataset's write pattern makes the policy's snapshot frequency expensive. The GoToSocial SQLite database rewrites almost all of itself every day, so ZFS cannot share blocks between its snapshots and each one costs a near-full copy of the file. At the `critical` counts that reached 14 GB on a 19.5 GB pool. Reducing the local counts frees the space while `policy: critical` keeps the database on the backup server and off-site, which is what actually protects the signing keys it holds.
+
 Relevant roles:
 
 - `system-zfs`: configures ZFS on a host by reading the `zfs` dictionary variable and creating the defined pools and datasets.
