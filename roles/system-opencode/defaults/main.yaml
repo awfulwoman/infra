@@ -332,6 +332,16 @@ system_opencode_mcp_email_url: "https://mcp-email.{{ domainname_infra }}/mcp"
 system_opencode_mcp_email_token: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token opencode') }}"
 system_opencode_mcp_email_env_file: "{{ system_opencode_secrets_dir }}/mcp-email.env"
 
+# --- mcp-knowledge -----------------------------------------------------------
+# Obsidian notes and Karakeep bookmarks (https://mcp-knowledge.<domain>/mcp),
+# split out of gateway (meta#77). Same pattern as the other split servers;
+# the client entry is named `knowledge`. Needs the `App - MCP Knowledge` item
+# (provision-secrets mcp-knowledge.yaml) before the role can render its env file.
+system_opencode_mcp_knowledge: true
+system_opencode_mcp_knowledge_url: "https://mcp-knowledge.{{ domainname_infra }}/mcp"
+system_opencode_mcp_knowledge_token: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token opencode') }}"
+system_opencode_mcp_knowledge_env_file: "{{ system_opencode_secrets_dir }}/mcp-knowledge.env"
+
 # --- playrunner ------------------------------------------------------------
 # The playbook runner (https://playrunner.<domain>): agents call its REST API
 # directly with curl — the awfulwoman-playrunner skill in the agents repo is

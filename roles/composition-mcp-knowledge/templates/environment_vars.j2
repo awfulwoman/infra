@@ -1,0 +1,17 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-knowledge
+
+MCP_KNOWLEDGE_OBSIDIAN__VAULT_PATH=/vault
+
+MCP_KNOWLEDGE_KARAKEEP__BASE_URL={{ composition_mcp_knowledge_karakeep_base_url }}
+MCP_KNOWLEDGE_KARAKEEP__API_KEY={{ composition_mcp_knowledge_karakeep_api_key }}
+
+MCP_KNOWLEDGE_SERVER__HOST=0.0.0.0
+MCP_KNOWLEDGE_SERVER__PORT=4202
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_knowledge_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_KNOWLEDGE_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_KNOWLEDGE_USAGE_LOG__PATH={{ composition_mcp_knowledge_usage_log_container_path }}

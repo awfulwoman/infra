@@ -113,6 +113,8 @@ zfs:
             policy: high
           mcp-email:
             policy: high
+          mcp-knowledge:
+            policy: high
           vikunja:
             policy: high
           # Identity provider: every SSO login and app link depends on it.
@@ -367,6 +369,7 @@ composition_syncthing_data_path: /slowpool/charlie/syncthing
 # The Obsidian: Charlie Syncthing folder (see syncthing_folders).
 # -------------------------------------------------------------------
 composition_gateway_obsidian_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
+composition_mcp_knowledge_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
 
 # -------------------------------------------------------------------
 # MISC
@@ -455,6 +458,7 @@ compositions:
   - gateway
   - mcp-devops
   - mcp-email
+  - mcp-knowledge
   - paperless-ngx
   - paperless-mcp
   - vikunja

@@ -1,0 +1,32 @@
+# code: language=ansible-jinja
+name: "{{ composition_name }}"
+services:
+  mcp-knowledge:
+    container_name: "{{ composition_name }}"
+    image: ghcr.io/awfulwoman/mcp-knowledge:latest
+    restart: unless-stopped
+    env_file: .environment_vars
+    volumes:
+      - "{{ composition_mcp_knowledge_vault_path }}:/vault"
+      - "{{ composition_root }}/logs:/var/log/mcp-knowledge"
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.{{ composition_name }}.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.{{ composition_name }}.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.{{ composition_name }}.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.{{ composition_name }}.loadbalancer.server.port=4202"
+    networks:
+      - "{{ default_docker_network }}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/4202'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

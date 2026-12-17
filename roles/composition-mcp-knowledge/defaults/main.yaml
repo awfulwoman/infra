@@ -1,0 +1,35 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-knowledge
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-knowledge
+
+# Absolute path on the host to a synced Obsidian vault (a Syncthing folder),
+# bind-mounted at /vault. Must be set per host; there is no sane default.
+# This role does not sync the vault — see system-syncthing-config. Writes are
+# real: Syncthing carries them to Charlie's devices.
+composition_mcp_knowledge_vault_path: ""
+
+# Karakeep — the same API key gateway used for the bookmark tools; mcp-knowledge
+# inherited the consumer role when the tools moved here (awfulwoman/meta#77).
+composition_mcp_knowledge_karakeep_base_url: "https://karakeep.{{ domainname_infra }}"
+composition_mcp_knowledge_karakeep_api_key: "{{ lookup('onepassword_connect', 'App - Karakeep', 'api token') }}"
+
+# Bearer tokens the server enforces on /mcp, one per calling client, same
+# convention as the other split servers: rendered into
+# MCP_KNOWLEDGE_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names
+# the caller in the per-request usage log. The `App - MCP Knowledge` item is
+# created by provision-secrets/mcp-knowledge.yaml; until that run has
+# happened these lookups fail, and so does the deploy.
+composition_mcp_knowledge_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token hermes') }}"
+
+# Where the server writes its per-request /mcp usage log inside the container.
+# The role bind-mounts {{ composition_root }}/logs here, so it lands on the
+# host at {{ composition_root }}/logs/usage.jsonl (rotating JSONL). It is
+# also always echoed to stdout (docker logs), prefixed `usage `.
+composition_mcp_knowledge_usage_log_container_path: /var/log/mcp-knowledge/usage.jsonl
