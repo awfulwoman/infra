@@ -1,0 +1,15 @@
+# Creates the per-caller /mcp bearer tokens for the mcp-devops server
+# (awfulwoman/meta#74). Fields are generated inside 1Password, so no value is
+# ever seen or logged; the server's usage log names each caller by these
+# labels. Kept as its own spec rather than an apps.yaml entry because apps.yaml
+# still carries value references to vault_* variables that were dropped in the
+# 1Password migration (infra#336) — it cannot be applied wholesale (infra issue
+# for that filed separately).
+provision_items:
+  - title: "App - MCP Devops"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }

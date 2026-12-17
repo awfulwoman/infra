@@ -93,16 +93,6 @@ provision_items:
     tags: [app, ansible]
     fields:
       - { label: gateway token, type: concealed, value: "{{ vault_gateway_mail_archive_server_token }}" }
-  - title: "App - MCP Devops"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      # Per-caller /mcp bearer tokens for the mcp-devops server (meta#74).
-      # Generated inside 1Password; no value is ever seen or logged. The
-      # server's usage log names each caller by these labels.
-      - { label: mcp token opencode, type: concealed, generate: on_create }
-      - { label: mcp token claude, type: concealed, generate: on_create }
-      - { label: mcp token hermes, type: concealed, generate: on_create }
   - title: "App - MCP SearXNG"
     category: secure_note
     tags: [app, ansible]
