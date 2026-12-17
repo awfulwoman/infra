@@ -365,10 +365,9 @@ traefik_providers:
 composition_syncthing_data_path: /slowpool/charlie/syncthing
 
 # -------------------------------------------------------------------
-# MCP GATEWAY
+# MCP KNOWLEDGE
 # The Obsidian: Charlie Syncthing folder (see syncthing_folders).
 # -------------------------------------------------------------------
-composition_gateway_obsidian_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
 composition_mcp_knowledge_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
 
 # -------------------------------------------------------------------

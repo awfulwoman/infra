@@ -1,13 +1,8 @@
 # Managed by Ansible - do not edit manually
 # roles/composition-gateway
 
-GATEWAY_OBSIDIAN__VAULT_PATH=/vault
-
 GATEWAY_CALENDAR_SERVER__BASE_URL={{ composition_gateway_calendar_server_base_url }}
 GATEWAY_CALENDAR_SERVER__BEARER_TOKEN={{ composition_gateway_calendar_server_bearer_token }}
-
-GATEWAY_KARAKEEP__BASE_URL={{ composition_gateway_karakeep_base_url }}
-GATEWAY_KARAKEEP__API_KEY={{ composition_gateway_karakeep_api_key }}
 
 {% if composition_gateway_micropub_token %}
 GATEWAY_MICROPUB__BASE_URL={{ composition_gateway_micropub_base_url }}

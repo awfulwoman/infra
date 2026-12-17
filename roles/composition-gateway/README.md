@@ -25,20 +25,13 @@ of the three can move into the container. Gateway reaches all three over the inf
 that bertha serves, not the shared Docker network. Calendar replaces the previous
 Google Calendar OAuth backend. Contacts replaces the previous Radicale/CardDAV backend.
 
-The Obsidian notes tools read and write a vault bind-mounted from the host.
-This role does **not** sync that vault. It is a Syncthing folder declared in
-`syncthing_folders` (see [`system-syncthing-config`](../system-syncthing-config));
-point `composition_gateway_obsidian_vault_path` at its path on this host.
-
 ## Key variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `composition_gateway_obsidian_vault_path` | *(none — required)* | Host path to a synced Obsidian vault, bind-mounted at `/vault` |
 | `composition_gateway_malcolm_host` | Malcolm's infra-zone FQDN | Name bertha answers split-horizon; backs the three Apple-server base URLs below |
 | `composition_gateway_calendar_server_base_url` | Malcolm's infra-zone FQDN, port 4101 | apple-calendar-server backend for Calendar (see `system-apple-calendar-server`) |
 | `composition_gateway_calendar_server_bearer_token` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret with `system-apple-calendar-server` |
-| `composition_gateway_karakeep_base_url/api_key` | karakeep subdomain + 1Password `App - Karakeep` › `api token` | Karakeep bookmarking service |
 | `composition_gateway_micropub_base_url/token` | `indie.{{ domainname_personal }}` + 1Password `App - Micropub Server` › `gateway token` | Draft-post tools; token carries `draft update media` scopes, not `delete` |
 | `composition_gateway_webmentions_base_url/token` | `webmention.{{ domainname_personal }}` + 1Password `App - Webmention Server` › `admin api token` | Webmention review tools: list, approve, reject, send |
 | `composition_gateway_ebay_client_id/client_secret/marketplace` | 1Password `External - eBay` + `EBAY_DE` | eBay Browse API (read-only listings and search) |
@@ -76,7 +69,6 @@ Each new secret must also be set on the client: `Authorization: Bearer
 
 | Path | Purpose |
 |------|---------|
-| `composition_gateway_obsidian_vault_path` (host) → `/vault` | Obsidian vault, read/write |
 | `{{ composition_root }}/logs` (host) → `/var/log/gateway` | `usage.jsonl` request log, rotating |
 
 Reminders, Calendar, and Contacts have no local volume here. They live in the real
