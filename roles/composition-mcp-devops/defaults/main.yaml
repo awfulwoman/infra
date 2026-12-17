@@ -1,0 +1,41 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-devops
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-devops
+
+# Ansible Semaphore UI on camina — read-only inspection tools (projects, task
+# templates, runs, logs). The token is the same field gateway used (label
+# "gateway api token"); mcp-devops inherited the consumer role when the
+# semaphore tools moved here (awfulwoman/meta#74). Starting a run stays
+# playrunner's job, so the tools keep no such capability on purpose.
+composition_mcp_devops_semaphore_base_url: "https://semaphore.{{ domainname_infra }}"
+composition_mcp_devops_semaphore_token: "{{ lookup('onepassword_connect', 'App - Semaphore', 'gateway api token') }}"
+
+# GitHub REST API — the same PAT gateway used for the issues/repos tools
+# (owner derived from `repo`). `repo` is pinned here so the target is visible
+# in the role rather than buried in the image; changing it is a variable
+# change, not an image change.
+composition_mcp_devops_github_repo: awfulwoman/meta
+composition_mcp_devops_github_item: External - GitHub
+composition_mcp_devops_github_token_field: gateway issues token
+
+# Bearer tokens the server enforces on /mcp, one per calling client, same
+# convention as composition-gateway: rendered into MCP_DEVOPS_SERVER__AUTH_TOKENS
+# as `label:secret` pairs — the label names the caller in the per-request
+# usage log. Every new MCP server connects to Hermes-Jarvis (split spec §0.5),
+# and the two coding agents get their own fields too. The `App - MCP Devops`
+# item is created by provision-secrets/apps.yaml; until that run has happened
+# these lookups fail, and so does the deploy.
+composition_mcp_devops_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
+
+# Where the server writes its per-request /mcp usage log inside the container.
+# The role bind-mounts {{ composition_root }}/logs here, so it lands on the
+# host at {{ composition_root }}/logs/usage.jsonl (rotating JSONL). It is
+# also always echoed to stdout (docker logs), prefixed `usage `.
+composition_mcp_devops_usage_log_container_path: /var/log/mcp-devops/usage.jsonl

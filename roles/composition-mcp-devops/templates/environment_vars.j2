@@ -1,0 +1,18 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-devops
+
+MCP_DEVOPS_SEMAPHORE__BASE_URL={{ composition_mcp_devops_semaphore_base_url }}
+MCP_DEVOPS_SEMAPHORE__TOKEN={{ composition_mcp_devops_semaphore_token }}
+
+MCP_DEVOPS_GITHUB__REPO={{ composition_mcp_devops_github_repo }}
+MCP_DEVOPS_GITHUB__TOKEN={{ composition_mcp_devops_github_token }}
+
+MCP_DEVOPS_SERVER__HOST=0.0.0.0
+MCP_DEVOPS_SERVER__PORT=4200
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_devops_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_DEVOPS_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_DEVOPS_USAGE_LOG__PATH={{ composition_mcp_devops_usage_log_container_path }}

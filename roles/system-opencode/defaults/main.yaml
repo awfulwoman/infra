@@ -309,6 +309,17 @@ system_opencode_gateway_url: "https://gateway.{{ domainname_infra }}/mcp"
 system_opencode_gateway_token: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token opencode') }}"
 system_opencode_gateway_env_file: "{{ system_opencode_secrets_dir }}/gateway.env"
 
+# --- mcp-devops ------------------------------------------------------------
+# The dev-ops MCP (https://mcp-devops.<domain>/mcp: Semaphore inspection, repos
+# overview, meta issues) split out of gateway (meta#74). Same pattern as the
+# gateway entry above: this client's own token, exported by the wrapper from a
+# 0600 file. Needs the `App - MCP Devops` item to exist (provision-secrets
+# apps.yaml) before the role can render its env file.
+system_opencode_mcp_devops: true
+system_opencode_mcp_devops_url: "https://mcp-devops.{{ domainname_infra }}/mcp"
+system_opencode_mcp_devops_token: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token opencode') }}"
+system_opencode_mcp_devops_env_file: "{{ system_opencode_secrets_dir }}/mcp-devops.env"
+
 # --- playrunner ------------------------------------------------------------
 # The playbook runner (https://playrunner.<domain>): agents call its REST API
 # directly with curl — the awfulwoman-playrunner skill in the agents repo is

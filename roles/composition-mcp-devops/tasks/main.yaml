@@ -1,0 +1,44 @@
+# code: language=ansible
+
+- name: "Create compose file"
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+# The container runs as uid 1000 (the Dockerfile's `app` user), which is
+# ansible_user here, so it can write the usage log into this directory.
+- name: "Create usage-log directory"
+  ansible.builtin.file:
+    path: "{{ composition_root }}/logs"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+
+# Fetched at runtime, never stored in the repo: a live GitHub PAT. The
+# lookup runs on the controller, so the Connect token stays there.
+- name: "Fetch GitHub token from 1Password"
+  ansible.builtin.set_fact:
+    composition_mcp_devops_github_token: >-
+      {{ lookup('onepassword_connect', composition_mcp_devops_github_item, composition_mcp_devops_github_token_field) }}
+  no_log: true
+
+- name: "Create .env file"
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    pull: always        # our own :latest image — pull on every deploy
+    remove_orphans: true
+  notify: Restart Traefik

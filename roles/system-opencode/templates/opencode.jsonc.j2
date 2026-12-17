@@ -22,7 +22,7 @@
     {{ rule | to_json }},
 {% endfor %}
   ],
-{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_searxng or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
   "mcp": {
     "servers": {
 {% endif %}
@@ -54,6 +54,19 @@
         "url": {{ system_opencode_gateway_url | to_json }},
         "headers": {
           "Authorization": "Bearer {env:GATEWAY_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
+{% if system_opencode_mcp_devops %}
+      // The dev-ops trio (Semaphore inspection, repos overview, meta issues)
+      // split out of gateway (meta#74). Same token pattern as gateway: this
+      // client's own, read from the environment via a 0600 file.
+      "mcp-devops": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_devops_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:MCP_DEVOPS_MCP_TOKEN}",
         },
         "codemode": false,
       },
@@ -92,7 +105,7 @@
         "codemode": false,
       },
 {% endif %}
-{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_searxng or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
     },
   },
 {% endif %}

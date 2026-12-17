@@ -108,6 +108,9 @@ zfs:
             policy: high
           gateway:
             policy: high
+          # Only the /mcp usage log lives here; same rationale as gateway's.
+          mcp-devops:
+            policy: high
           vikunja:
             policy: high
           # Identity provider: every SSO login and app link depends on it.
@@ -448,6 +451,7 @@ compositions:
   - memorybank
   - mail-archive-server
   - gateway
+  - mcp-devops
   - paperless-ngx
   - paperless-mcp
   - vikunja
