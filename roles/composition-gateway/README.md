@@ -25,7 +25,7 @@ of the three can move into the container. Gateway reaches all three over the inf
 that bertha serves, not the shared Docker network. Calendar replaces the previous
 Google Calendar OAuth backend. Contacts replaces the previous Radicale/CardDAV backend.
 
-The Obsidian notes and issues tools read and write a vault bind-mounted from the host.
+The Obsidian notes tools read and write a vault bind-mounted from the host.
 This role does **not** sync that vault. It is a Syncthing folder declared in
 `syncthing_folders` (see [`system-syncthing-config`](../system-syncthing-config));
 point `composition_gateway_obsidian_vault_path` at its path on this host.
@@ -40,8 +40,6 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 | `composition_gateway_malcolm_host` | Malcolm's infra-zone FQDN | Name bertha answers split-horizon; backs the three Apple-server base URLs below |
 | `composition_gateway_calendar_server_base_url` | Malcolm's infra-zone FQDN, port 4101 | apple-calendar-server backend for Calendar (see `system-apple-calendar-server`) |
 | `composition_gateway_calendar_server_bearer_token` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret with `system-apple-calendar-server` |
-| `composition_gateway_github_repo` | `awfulwoman/meta` | Repo backing the issues tools (`GATEWAY_GITHUB__REPO`) |
-| `composition_gateway_github_item` / `composition_gateway_github_token_field` | `External - GitHub` / `gateway issues token` | 1Password item and field read into `GATEWAY_GITHUB__TOKEN` |
 | `composition_gateway_karakeep_base_url/api_key` | karakeep subdomain + 1Password `App - Karakeep` › `api token` | Karakeep bookmarking service |
 | `composition_gateway_micropub_base_url/token` | `indie.{{ domainname_personal }}` + 1Password `App - Micropub Server` › `gateway token` | Draft-post tools; token carries `draft update media` scopes, not `delete` |
 | `composition_gateway_webmentions_base_url/token` | `webmention.{{ domainname_personal }}` + 1Password `App - Webmention Server` › `admin api token` | Webmention review tools: list, approve, reject, send |
@@ -53,18 +51,14 @@ point `composition_gateway_obsidian_vault_path` at its path on this host.
 | `composition_gateway_reminders_server_bearer_token` | 1Password `App - Apple Reminders Server` › `gateway token` | Shared secret with `system-apple-reminders-server` |
 | `composition_gateway_contacts_server_base_url` | Malcolm's infra-zone FQDN, port 4102 | apple-contacts-server backend for Contacts (see `system-apple-contacts-server`) |
 | `composition_gateway_contacts_server_bearer_token` | 1Password `App - Apple Contacts Server` › `gateway token` | Shared secret with `system-apple-contacts-server` |
-| `composition_gateway_semaphore_base_url` | `https://semaphore.{{ domainname_infra }}` | Ansible Semaphore UI (see `composition-semaphore`) |
-| `composition_gateway_semaphore_token` | 1Password `App - Semaphore` › `gateway api token` | Semaphore API token (Admin → API Tokens), not the admin password. Read-only inspection tools; starting a run is playrunner's job. Empty drops the tools |
 | `composition_gateway_server_auth_clients` | `jarvis`, `laptop`, `hermes`, `claude`, `opencode` — each a field on 1Password `App - Gateway` | Labelled bearer tokens for `/mcp`; the label is the caller name in the usage log. Empty-valued entries are dropped |
 | `composition_gateway_usage_log_container_path` | `/var/log/gateway/usage.jsonl` | In-container path for the JSONL usage log; bind-mounted from `{{ composition_root }}/logs` |
 
 ## Secrets
 
 Every credential is read from 1Password at playbook runtime through
-`onepassword_connect` lookups — nothing is vaulted in the repo anymore. The
-GitHub PAT for the Issues tool is fetched on the controller, so the Connect
-token never reaches the target (`op://Infra/External - GitHub/gateway issues
-token`). To rotate any secret, change it in 1Password and run the role again.
+`onepassword_connect` lookups — nothing is vaulted in the repo anymore. To
+rotate any secret, change it in 1Password and run the role again.
 
 `composition_gateway_server_auth_clients` holds one labelled secret per
 `/mcp` caller, each a field on the `App - Gateway` item in 1Password:
@@ -79,10 +73,6 @@ Each new secret must also be set on the client: `Authorization: Bearer
 `mcp token opencode` by [`system-opencode`](../system-opencode) —
 `jarvis` reuses the original `mcp token` so
 [`composition-jarvis`](../composition-jarvis) is unchanged.
-
-The Semaphore token is a *Semaphore API token* minted in the Semaphore UI under
-Admin → API Tokens for the admin account — it is not the admin password and not the
-`fleet_key` SSH key that `composition-semaphore` installs. It belongs on the `App - Semaphore` item in 1Password, in the field `gateway api token`.
 
 ## Volumes
 

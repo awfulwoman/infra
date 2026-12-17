@@ -9,9 +9,6 @@ GATEWAY_OBSIDIAN__VAULT_PATH=/vault
 GATEWAY_CALENDAR_SERVER__BASE_URL={{ composition_gateway_calendar_server_base_url }}
 GATEWAY_CALENDAR_SERVER__BEARER_TOKEN={{ composition_gateway_calendar_server_bearer_token }}
 
-GATEWAY_GITHUB__REPO={{ composition_gateway_github_repo }}
-GATEWAY_GITHUB__TOKEN={{ composition_gateway_github_token }}
-
 GATEWAY_KARAKEEP__BASE_URL={{ composition_gateway_karakeep_base_url }}
 GATEWAY_KARAKEEP__API_KEY={{ composition_gateway_karakeep_api_key }}
 
@@ -37,11 +34,6 @@ GATEWAY_REMINDERS_SERVER__BEARER_TOKEN={{ composition_gateway_reminders_server_b
 
 GATEWAY_CONTACTS_SERVER__BASE_URL={{ composition_gateway_contacts_server_base_url }}
 GATEWAY_CONTACTS_SERVER__BEARER_TOKEN={{ composition_gateway_contacts_server_bearer_token }}
-
-{% if composition_gateway_semaphore_token %}
-GATEWAY_SEMAPHORE__BASE_URL={{ composition_gateway_semaphore_base_url }}
-GATEWAY_SEMAPHORE__TOKEN={{ composition_gateway_semaphore_token }}
-{% endif %}
 
 GATEWAY_SERVER__HOST=0.0.0.0
 GATEWAY_SERVER__PORT=4000

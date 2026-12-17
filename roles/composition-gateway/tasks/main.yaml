@@ -35,14 +35,6 @@
     group: "{{ ansible_user }}"
     mode: "0755"
 
-# Fetched at runtime, never stored in the repo: this is a live GitHub PAT.
-# The lookup runs on the controller, so the Connect token stays there.
-- name: "Fetch GitHub token from 1Password"
-  ansible.builtin.set_fact:
-    composition_gateway_github_token: >-
-      {{ lookup('onepassword_connect', composition_gateway_github_item, composition_gateway_github_token_field) }}
-  no_log: true
-
 - name: "Create .env file"
   ansible.builtin.template:
     src: environment_vars.j2
