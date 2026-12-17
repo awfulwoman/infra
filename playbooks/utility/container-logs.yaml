@@ -64,3 +64,51 @@
       loop: "{{ _logs.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+    # Post-hoc summary of the whole window: a tail cannot show an outage that
+    # has already recovered while the service stays up and keeps logging.
+    - name: Summarise HTTP status codes
+      ansible.builtin.shell:
+        cmd: >-
+          docker logs --since {{ _log_since }} {{ item }} 2>&1
+          | grep -oE 'statusCode=[0-9]+' | sort | uniq -c | sort -rn
+      loop: "{{ _selected }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _codes
+      changed_when: false
+
+    - name: Show HTTP status summary
+      ansible.builtin.debug:
+        msg: "{{ _codes.results | map(attribute='stdout_lines') | list }}"
+
+    - name: Summarise requests per ten minutes
+      ansible.builtin.shell:
+        cmd: >-
+          docker logs --since {{ _log_since }} {{ item }} 2>&1
+          | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]' | cut -c1-16
+          | sort | uniq -c
+      loop: "{{ _selected }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _perminute
+      changed_when: false
+
+    - name: Show request volume per ten minutes
+      ansible.builtin.debug:
+        msg: "{{ _perminute.results | map(attribute='stdout_lines') | list }}"
+
+    - name: Summarise errors and rate limiting
+      ansible.builtin.shell:
+        cmd: >-
+          docker logs --since {{ _log_since }} {{ item }} 2>&1
+          | grep -E 'statusCode=429|statusCode=5[0-9][0-9]|level=ERROR' | tail -40
+      loop: "{{ _selected }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _errors
+      changed_when: false
+
+    - name: Show errors and rate limiting
+      ansible.builtin.debug:
+        msg: "{{ _errors.results | map(attribute='stdout_lines') | list }}"
