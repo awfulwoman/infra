@@ -185,10 +185,20 @@ def get_policy_name(policy):
     return policy if policy in POLICIES else 'none'
 
 
-def get_policy_retention(policy):
-    """Get retention counts for a policy."""
+def get_policy_retention(policy, override=None):
+    """Get retention counts for a policy, with a dataset's overrides applied.
+
+    `override` maps snapshot type -> count, from the dataset's `retention:` key.
+    A type it does not name keeps the policy's value. This has to match what
+    the prune script enforces, or the report shows a dataset as under-retained
+    (or compliant) when it is not.
+    """
     policy = POLICIES.get(policy, POLICIES['none'])
-    return {t: policy.get(t, 0) for t in SNAPSHOT_TYPES}
+    counts = {t: policy.get(t, 0) for t in SNAPSHOT_TYPES}
+    for snap_type, count in (override or {}).items():
+        if snap_type in SNAPSHOT_TYPES:
+            counts[snap_type] = count
+    return counts
 
 
 def get_all_system_datasets():
@@ -424,7 +434,7 @@ def gather_report_data():
 
         snapshots = get_snapshots(dataset, all_snapshots_grouped)
         counts = count_snapshots_by_type(snapshots)
-        retention = get_policy_retention(policy)
+        retention = get_policy_retention(policy, ds_info.get('retention'))
 
         managed.append({
             'dataset': dataset,
