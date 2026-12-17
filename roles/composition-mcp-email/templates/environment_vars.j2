@@ -1,0 +1,15 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-email
+
+MCP_EMAIL_MAIL_ARCHIVE_SERVER__BASE_URL={{ composition_mcp_email_mail_archive_server_base_url }}
+MCP_EMAIL_MAIL_ARCHIVE_SERVER__BEARER_TOKEN={{ composition_mcp_email_mail_archive_server_bearer_token }}
+
+MCP_EMAIL_SERVER__HOST=0.0.0.0
+MCP_EMAIL_SERVER__PORT=4201
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_email_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_EMAIL_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_EMAIL_USAGE_LOG__PATH={{ composition_mcp_email_usage_log_container_path }}

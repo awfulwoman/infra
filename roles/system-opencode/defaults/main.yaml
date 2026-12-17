@@ -320,6 +320,18 @@ system_opencode_mcp_devops_url: "https://mcp-devops.{{ domainname_infra }}/mcp"
 system_opencode_mcp_devops_token: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token opencode') }}"
 system_opencode_mcp_devops_env_file: "{{ system_opencode_secrets_dir }}/mcp-devops.env"
 
+# --- mcp-email ---------------------------------------------------------------
+# The email MCP (https://mcp-email.<domain>/mcp: the six mail tools, thin proxy
+# over mail-archive-server) split out of gateway (meta#75). Same pattern as the
+# gateway entry: this client's own token, exported by the wrapper from a 0600
+# file. The most sensitive personal-data surface — a caller's token is its
+# off-switch. Needs the `App - MCP Email` item to exist (provision-secrets
+# mcp-email.yaml) before the role can render its env file.
+system_opencode_mcp_email: true
+system_opencode_mcp_email_url: "https://mcp-email.{{ domainname_infra }}/mcp"
+system_opencode_mcp_email_token: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token opencode') }}"
+system_opencode_mcp_email_env_file: "{{ system_opencode_secrets_dir }}/mcp-email.env"
+
 # --- playrunner ------------------------------------------------------------
 # The playbook runner (https://playrunner.<domain>): agents call its REST API
 # directly with curl — the awfulwoman-playrunner skill in the agents repo is

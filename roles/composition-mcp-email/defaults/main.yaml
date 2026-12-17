@@ -1,0 +1,36 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-email
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-email
+
+# mail-archive-server — the sole holder of mail credentials (handoff spec §0).
+# Both compositions run on server-64gb-storage sharing default_docker_network,
+# so it is reached by container name, same as gateway's own mail path was.
+# The token is the archive's own "gateway"-labelled token (the field name is
+# historical; mcp-email inherited the consumer role when the email tools
+# moved here, awfulwoman/meta#75).
+composition_mcp_email_mail_archive_server_base_url: "http://mail-archive-server:4103"
+composition_mcp_email_mail_archive_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Mail Archive Server', 'gateway token') }}"
+
+# Bearer tokens the server enforces on /mcp, one per calling client, same
+# convention as composition-gateway and composition-mcp-devops: rendered into
+# MCP_EMAIL_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names the
+# caller in the per-request usage log. All three callers keep the email
+# capability they had through gateway (Charlie's call, spec §6.3); this is the
+# most sensitive personal-data surface in the split, so a caller's token is
+# also its off-switch. The `App - MCP Email` item is created by
+# provision-secrets/mcp-email.yaml; until that run has happened these lookups
+# fail, and so does the deploy.
+composition_mcp_email_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token hermes') }}"
+
+# Where the server writes its per-request /mcp usage log inside the container.
+# The role bind-mounts {{ composition_root }}/logs here, so it lands on the
+# host at {{ composition_root }}/logs/usage.jsonl (rotating JSONL). It is
+# also always echoed to stdout (docker logs), prefixed `usage `.
+composition_mcp_email_usage_log_container_path: /var/log/mcp-email/usage.jsonl

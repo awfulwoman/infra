@@ -228,6 +228,13 @@ composition_hermes_jarvis_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_DEVOPS_TOKEN}"
+  mcp-email:
+    # The email tools, split out of gateway (meta#75). Thin proxy over
+    # mail-archive-server; labels this client "hermes" in its usage log.
+    url: "https://mcp-email.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_EMAIL_TOKEN}"
   weather:
     # Runs on server-64gb-storage, not this host - bare "mcp-weather"
     # service name wouldn't resolve across hosts, so go via its public
@@ -256,6 +263,8 @@ composition_hermes_jarvis_mcp_env:
   GATEWAY_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token hermes') }}"
   # mcp-devops /mcp token; the item is created by provision-secrets apps.yaml.
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
+  # mcp-email /mcp token; created by provision-secrets mcp-email.yaml.
+  MCP_EMAIL_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token hermes') }}"
   # ha-mcp endpoint; the secret path is the credential.
   HA_MCP_URL: "https://ha-mcp.{{ domainname_infra }}{{ lookup('onepassword_connect', 'App - HA MCP', 'secret path') }}"
   # Token on the dedicated helperbot account, not awfulwoman's. The helperbot

@@ -1,0 +1,13 @@
+# Creates the per-caller /mcp bearer tokens for the mcp-email server
+# (awfulwoman/meta#75). Fields are generated inside 1Password, so no value is
+# ever seen or logged; the server's usage log names each caller by these
+# labels. Standalone spec for the same reason as mcp-devops's: apps.yaml
+# cannot be applied wholesale (infra#498).
+provision_items:
+  - title: "App - MCP Email"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
