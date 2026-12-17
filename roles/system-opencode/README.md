@@ -250,7 +250,9 @@ See `defaults/main.yaml`.
 
 - `system_opencode_ollama_base_url`: OpenAI-compatible endpoint, defaults to `llm_default_openai_uri` (`https://ollama.<domain>/v1`)
 - `system_opencode_sandbox*`: sandbox switches and paths, see above
-- `system_opencode_cli_config`: CLI settings (e.g. keybinds) applied via the wrapper
+- `system_opencode_cli_config`: CLI settings applied via the wrapper: keybinds,
+  and the `plugins` array that disables the sidebar Context block. An array here
+  replaces `cli.json`'s, so keep the two equal
 - `system_opencode_permissions_default`, `_shell_allow`, `_extra`: permission rules, see above
 - `system_opencode_agentmemory*`: agentmemory URL, secret, version and fetched files
 - `system_opencode_clef_classifier`: enable the Clef command classifier (default `true`)

@@ -141,11 +141,18 @@ system_opencode_sandbox_deny: []
 # ("opencode-local (host)") the moment a session starts, and the TUI would
 # otherwise overwrite it with its plain "OpenCode". The TUI clears the title
 # again on exit.
+# plugins hides the sidebar Context block (tokens, percent, session cost) by
+# disabling opencode's built-in opencode.sidebar.context plugin. An array here
+# replaces the whole `plugins` array in cli.json, so keep this list equal to
+# cli.json's "plugins" value; otherwise the wrapper silently drops the TUI's
+# own entries.
 system_opencode_cli_config:
   keybinds:
     app.exit: [ctrl+d, "<leader>q"]
   terminal:
     title: false
+  plugins:
+    - "-opencode.sidebar.context"
 
 # opencode's per-user data dir on this host (XDG data home). The session DB
 # under it is where `opencode-local` sessions live; the wrapper reads it
