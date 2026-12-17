@@ -1,7 +1,7 @@
 # Gateway
 
-This role deploys the [`gateway`](https://github.com/awfulwoman/gateway) MCP server and reminders
-API as a Docker container, built and published to `ghcr.io/awfulwoman/gateway`.
+This role deploys the [`gateway`](https://github.com/awfulwoman/gateway) MCP server
+as a Docker container, built and published to `ghcr.io/awfulwoman/gateway`.
 
 It serves one surface on port 4000, fronted by a Traefik router: `/mcp`,
 streamable-HTTP MCP for the callers in `composition_gateway_server_auth_clients`
