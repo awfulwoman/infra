@@ -102,3 +102,16 @@ endpoints:
     alerts:
       - type: email
 {% endfor %}
+{% for check in composition_gatus_pool_checks %}
+  - name: "{{ check.pool }} on {{ hostvars[check.host].host_name_short | default(check.host) }}"
+    group: services
+    url: "https://zfs-api-{{ check.host }}.{{ domainname_infra }}/api/v1/pools/{{ check.pool }}"
+    interval: {{ composition_gatus_service_interval }}
+    client:
+      insecure: true
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].capacity_percent < {{ composition_gatus_pool_threshold }}"
+    alerts:
+      - type: email
+{% endfor %}

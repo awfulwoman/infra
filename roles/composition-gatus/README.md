@@ -60,6 +60,12 @@ that reads the datastore. `gts-db` does this with GoToSocial's webfinger
 endpoint, which resolves the account out of `sqlite.db`: the instance
 endpoint alone stays green while the database cannot be written to.
 
+**Pool capacity is checked per host and pool**, in
+`composition_gatus_pool_checks`, against `zfs-api-<host>`'s
+`/api/v1/pools/<name>`. A pool above `composition_gatus_pool_threshold`
+(90 %) alerts. Add an entry only for a pool the host actually has: the
+endpoint answers 404 for anything else, which reads as a failing check.
+
 `zfs-api-<host>` names are checked on `/metrics` automatically.
 
 **A host that is deliberately down is not monitored.** `gatus_monitor: false`

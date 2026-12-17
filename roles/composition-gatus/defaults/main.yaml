@@ -117,6 +117,23 @@ composition_gatus_url_checks:
       - "[STATUS] == 200"
       - "[BODY].subject == acct:charlie@gts.{{ domainname_personal }}"
 
+# Pool capacity, per host and pool. This is the failure that has actually
+# bitten: fastpool on public01 reached 96 % on 2026-12-17, GoToSocial's sqlite
+# writes failed with "disk I/O error" and every client got HTTP 500 for two
+# minutes. Alert at 90 %, with 12 checks per hour leaving 20 alerts before the
+# failure-threshold email fires. `capacity_percent` comes from
+# /api/v1/pools/<name>, which returns 404 for a pool that does not exist here —
+# every entry below was read back from the host's zfs-api.
+composition_gatus_pool_threshold: 90
+composition_gatus_pool_checks:
+  - {host: vps-hetzner-public01, pool: fastpool}
+  - {host: server-64gb-storage, pool: fastpool}
+  - {host: server-64gb-storage, pool: slowpool}
+  - {host: server-8gb-backups, pool: slowpool}
+  - {host: minipc-8gb-camina, pool: fastpool}
+  - {host: raspberry-pi4-2gb-deedee, pool: fastpool}
+  - {host: minipc-8gb-homebrain, pool: fastpool}
+
 # zfs-api-<host> serves Prometheus metrics; check that, not /.
 composition_gatus_zfs_api_path: /metrics
 
