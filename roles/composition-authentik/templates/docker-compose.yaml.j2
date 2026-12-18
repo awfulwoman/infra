@@ -6,7 +6,7 @@ name: "{{ composition_name }}"
 services:
   authentik:
     container_name: authentik
-    image: ghcr.io/goauthentik/server:2026.11.0
+    image: ghcr.io/goauthentik/server:2026.11.1
     command: server
     restart: unless-stopped
     env_file: .environment_vars
@@ -39,7 +39,7 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
     container_name: authentik-worker
-    image: ghcr.io/goauthentik/server:2026.11.0
+    image: ghcr.io/goauthentik/server:2026.11.1
     command: worker
     restart: unless-stopped
     env_file: .environment_vars
