@@ -65,7 +65,7 @@ services:
 
   webserver:
     container_name: paperless_webserver
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.1
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2
     restart: unless-stopped
     env_file: .environment_vars
     depends_on:
