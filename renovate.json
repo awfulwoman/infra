@@ -8,6 +8,7 @@
     "labels": [
         "renovatebot"
     ],
+    "prConcurrentLimit": 100,
     "docker-compose": {
         "managerFilePatterns": [
             "/docker-compose.yaml/",
