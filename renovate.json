@@ -9,6 +9,7 @@
         "renovatebot"
     ],
     "prConcurrentLimit": 100,
+    "prHourlyLimit": 0,
     "docker-compose": {
         "managerFilePatterns": [
             "/docker-compose.yaml/",
