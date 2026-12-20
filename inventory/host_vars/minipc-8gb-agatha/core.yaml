@@ -127,7 +127,13 @@ compositions:
   # Moved here from server-64gb-storage on 2026-09-20 so it sits on this
   # host's Docker network, where it can reach hermes-jarvis' API server by
   # container name. Registers `chat`.
-  - open-webui
+  #
+  # Being removed (infra#531): this absent run stops and empties the project
+  # (container, compose file, .environment_vars, config/data) but keeps the
+  # entry - and so the DNS record - until a later pass deletes the entry, the
+  # composition_open_webui_* vars and the dataset.
+  - composition: open-webui
+    state: absent
   # Obsidian vaults (Charlie, AgentMemory) for the agents here. Registers
   # `syncthing-{host}`; folders are set from camina (system-syncthing-config).
   - syncthing
