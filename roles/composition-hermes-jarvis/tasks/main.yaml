@@ -62,19 +62,28 @@
 # Preflight
 # ----------------------------
 
-- name: Assert dashboard credentials are set
+- name: Assert the Webapp sign-in is set up when OIDC is enabled
   ansible.builtin.assert:
     that:
-      - composition_hermes_jarvis_dashboard_username | length > 0
-      - composition_hermes_jarvis_dashboard_password | length > 0
-      - composition_hermes_jarvis_dashboard_secret | length > 0
+      - composition_hermes_jarvis_webapp
+      - composition_hermes_jarvis_oidc_app in authentik_oidc_apps
+      - authentik_oidc_apps[composition_hermes_jarvis_oidc_app].client_secret | length > 0
+      - composition_hermes_jarvis_oidc_client_secret | length > 0
+      - composition_hermes_jarvis_trusted_proxies | length == 0 or composition_hermes_jarvis_trusted_proxies not in ['*', '0.0.0.0/0', '::/0']
     fail_msg: >-
-      The Hermes dashboard binds beyond loopback so Traefik can reach it, and
-      Hermes fails closed unless an auth provider is configured. Set
-      `password` on 1Password `Infra - Hermes Jarvis` and `dashboard secret`
-      on `App - Hermes Jarvis`, or set composition_hermes_jarvis_dashboard to false.
+      composition_hermes_jarvis_oidc is true but the Webapp is off, the
+      `authentik_oidc_apps` entry `{{ composition_hermes_jarvis_oidc_app }}`
+      is missing, or its client_secret is unset. Add the entry to
+      inventory/group_vars/infra/authentik.yaml (see infra#533) and, on 1Password
+      `App - Authentik`, generate the `hermes-jarvis client secret` field by
+      running provision-secrets with subject=authentik-hermes-jarvis. The
+      Webapp binds beyond loopback so Traefik can reach it, and Hermes fails
+      closed unless an auth provider is configured, so OIDC also needs
+      composition_hermes_jarvis_webapp and trusted_proxies must stay bounded
+      (never `*`, `0.0.0.0/0` or `::/0`).
     quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_dashboard
+  when: state | default('present') == 'present' and composition_hermes_jarvis_oidc
+
 
 - name: Assert API server key is set when the API server is enabled
   ansible.builtin.assert:
@@ -150,8 +159,7 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
-  # Holds the dashboard password and cookie secret, which --diff would
-  # otherwise print in full.
+  # Holds the OIDC client secret, which --diff would otherwise print in full.
   no_log: true
   when: state | default('present') == 'present'
 

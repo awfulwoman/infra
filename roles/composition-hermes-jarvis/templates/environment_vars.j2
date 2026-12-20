@@ -5,17 +5,13 @@ TZ=Europe/Berlin
 HERMES_UID={{ composition_hermes_jarvis_uid }}
 HERMES_GID={{ composition_hermes_jarvis_gid }}
 
-{% if composition_hermes_jarvis_dashboard %}
-# Dashboard. Binds 0.0.0.0 inside the container - no host port is published,
-# so only the shared Docker network reaches it, and Traefik fronts that.
-HERMES_DASHBOARD=1
-HERMES_DASHBOARD_HOST=0.0.0.0
-HERMES_DASHBOARD_PORT={{ composition_hermes_jarvis_dashboard_port }}
-HERMES_DASHBOARD_BASIC_AUTH_USERNAME={{ composition_hermes_jarvis_dashboard_username }}
-HERMES_DASHBOARD_BASIC_AUTH_PASSWORD={{ composition_hermes_jarvis_dashboard_password }}
-HERMES_DASHBOARD_BASIC_AUTH_SECRET={{ composition_hermes_jarvis_dashboard_secret }}
-{% else %}
-HERMES_DASHBOARD=0
+{% if composition_hermes_jarvis_oidc %}
+# Gateway Webapp sign-in (self-hosted OIDC). Only the client secret lives
+# here - Hermes reads the issuer and client id from config.yaml
+# (dashboard.oauth.self_hosted), and no env equivalent exists for them.
+# Without it Hermes treats the client as a public PKCE client and the token
+# endpoint rejects it.
+HERMES_DASHBOARD_OIDC_CLIENT_SECRET={{ composition_hermes_jarvis_oidc_client_secret }}
 {% endif %}
 
 {% if composition_hermes_jarvis_api_server %}

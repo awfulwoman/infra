@@ -53,7 +53,23 @@ terminal:
 platforms:
   api_server:
     port: {{ composition_hermes_jarvis_api_server_port }}
-{% if composition_hermes_jarvis_dashboard_theme or composition_hermes_jarvis_dashboard_font %}
+
+{% if composition_hermes_jarvis_webapp %}
+# Gateway Webapp listener: the browser UI and the Hermes mobile apps, in the
+# gateway process (the deprecated standalone dashboard on 9119 is not run).
+# A non-loopback host or public_url engages the sign-in gate - the provider
+# is below, and the Webapp refuses to start without one.
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: {{ composition_hermes_jarvis_webapp_port }}
+  # Drives the sign-in callback (public_url + /auth/callback, so it matches
+  # the Authentik redirect URI), the Host/Origin allowlist and the
+  # canonical-host redirect. Derived from the DNS list, so router, callback
+  # and the Authentik redirect URI cannot drift.
+  public_url: "https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
+{% endif %}
+{% if composition_hermes_jarvis_dashboard_theme or composition_hermes_jarvis_dashboard_font or composition_hermes_jarvis_oidc or composition_hermes_jarvis_trusted_proxies | length > 0 %}
 
 dashboard:
 {% if composition_hermes_jarvis_dashboard_theme %}
@@ -61,6 +77,29 @@ dashboard:
 {% endif %}
 {% if composition_hermes_jarvis_dashboard_font %}
   font: {{ composition_hermes_jarvis_dashboard_font }}
+{% endif %}
+{% if composition_hermes_jarvis_trusted_proxies | length > 0 %}
+
+  # Traefik terminates TLS in another container, so it is the only peer allowed
+  # to supply X-Forwarded-Proto (Secure cookies) and X-Forwarded-For (rate
+  # limits, audit log). Loopback is always trusted; wildcards and /0 are not.
+  trusted_proxies:
+    - "{{ composition_hermes_jarvis_trusted_proxies }}"
+{% endif %}
+{% if composition_hermes_jarvis_oidc %}
+
+  # Sign in through Authentik (self-hosted OIDC). The bundled self-hosted
+  # plugin registers itself from these two keys; the secret stays in
+  # .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET, never here.
+  # Every account Authentik admits into the app acts as the owner, so the
+  # app is limited to group members with the app's allowed_group binding.
+  # `provider` is the upstream docs' marker for which provider the Webapp
+  # sign-in uses; activation is automatic once issuer and client_id are set.
+  oauth:
+    provider: self-hosted
+    self_hosted:
+      issuer: "{{ authentik_url }}/application/o/{{ composition_hermes_jarvis_oidc_app }}/"
+      client_id: "{{ composition_hermes_jarvis_oidc_app }}"
 {% endif %}
 {% endif %}
 {% if composition_hermes_jarvis_disabled_toolsets | length > 0 %}
@@ -98,13 +137,28 @@ matrix:
   free_response_rooms: "{{ composition_hermes_jarvis_matrix_free_response_rooms | join(',') }}"
 {% endif %}
 {% endif %}
+{% set _enabled_plugins = [] %}
 {% if composition_hermes_jarvis_conduit_push %}
+{% set _enabled_plugins = _enabled_plugins + ['conduit_push'] %}
+{% endif %}
+{% if _enabled_plugins | length > 0 or composition_hermes_jarvis_oidc %}
 
-# Hermes Conduit push plugin (iPhone/Watch app). Installed by tasks/main.yaml;
-# this enables it so a config.yaml rewrite does not switch it off.
+# Plugins. enabled keeps the role-installed plugins loaded across config.yaml
+# rewrites (tasks/main.yaml installs them); disabled removes the bundled
+# `basic` sign-in plugin from the self-hosted-OIDC gate, so a `hermes webapp
+# password` inside the container cannot switch sign-in back to a shared
+# username and password.
 plugins:
+{% if _enabled_plugins | length > 0 %}
   enabled:
-    - conduit_push
+{% for _plugin in _enabled_plugins %}
+    - {{ _plugin }}
+{% endfor %}
+{% endif %}
+{% if composition_hermes_jarvis_oidc %}
+  disabled:
+    - basic
+{% endif %}
 {% endif %}
 {% if composition_hermes_jarvis_conduit_speech_server_url | length > 0 %}
 
