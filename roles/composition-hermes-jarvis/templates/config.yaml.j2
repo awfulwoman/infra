@@ -141,6 +141,9 @@ matrix:
 {% if composition_hermes_jarvis_conduit_push %}
 {% set _enabled_plugins = _enabled_plugins + ['conduit_push'] %}
 {% endif %}
+{% if composition_hermes_jarvis_mobile_app_connector %}
+{% set _enabled_plugins = _enabled_plugins + ['hermes-mobile-app-connector'] %}
+{% endif %}
 {% if _enabled_plugins | length > 0 or composition_hermes_jarvis_oidc %}
 
 # Plugins. enabled keeps the role-installed plugins loaded across config.yaml

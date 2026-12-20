@@ -196,10 +196,13 @@ composition_hermes_jarvis_dashboard_font: system-sans
 # (9120) serves the browser UI and the Hermes iOS app at the hermes-jarvis
 # hostname, signed in through Authentik: issuer and client id read the
 # `authentik_oidc_apps['hermes-jarvis']` entry, and the client secret travels
-# in .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET (no_log).
-
+# in .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET (no_log). The
+# connector plugin (official mobile plugin, pinned commit) handles pairing and
+# end-to-end encrypted push previews. Matrix and Conduit stay as they are
+# below until infra#530 / #532 remove them.
 composition_hermes_jarvis_webapp: true
 composition_hermes_jarvis_oidc: true
+composition_hermes_jarvis_mobile_app_connector: true
 
 # Serves /v1/models and /v1/chat/completions on 8642 so open-webui below can
 # front the agent - tools, memory and all - instead of the Hermes dashboard's

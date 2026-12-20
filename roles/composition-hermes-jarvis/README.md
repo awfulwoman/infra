@@ -228,6 +228,29 @@ voice sessions at an OpenAI Realtime WebSocket (e.g. malcolm's
 `system-speech-to-speech`) - it has no auth of its own, so LAN only.
 `_conduit_speech_voice` pins the output voice.
 
+## Hermes mobile app (iOS/Android)
+
+`composition_hermes_jarvis_mobile_app_connector: true` installs the official
+[hermes-mobile-app-connector](https://github.com/NousResearch/hermes-official-plugins/tree/main/hermes-mobile-app-connector)
+plugin from a pinned commit into `/opt/data/plugins` - the same shape as the
+Conduit plugin above (`--ref` install, pin recorded in Hermes' own
+`.install-metadata.json` so no Hermes updater moves it, re-pin when the
+installed revision differs). The pin is the commit the image's plugin
+catalogue v1.0.8 ships (plugin version 2.0.4); the repo publishes no
+Renovate-trackable datasource at commit level, so bumps are manual: read the
+plugin's changelog, pick the commit, change
+`composition_hermes_jarvis_mobile_app_connector_version`. Note the image
+would install this plugin by itself (its catalogue marks it `default: true`);
+the role's pinned install keeps whatever boot happened to lay down aligned
+with the version this role declares.
+
+The plugin needs the Webapp (the apps sign in through it), which the assert
+enforces. Pairing is a one-off manual step on the phone: in the app,
+**Settings → Notifications → Set up notifications** pairs the instance and
+enables push (approvals, questions, cron deliveries). Push previews are
+end-to-end encrypted (AES-256-GCM); the relay and the push providers cannot
+read them.
+
 ## Shared work (syncthing)
 
 `composition_hermes_jarvis_share_dir` names the host path of a syncthing
@@ -353,6 +376,9 @@ choices:
 | `composition_hermes_jarvis_oidc_app` | `hermes-jarvis` | Slug of the `authentik_oidc_apps` entry used for issuer, client id and secret |
 | `composition_hermes_jarvis_trusted_proxies` | `172.16.0.0/12` | `dashboard.trusted_proxies` - the Docker block Traefik forwards from; never `/0` |
 | `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
+| `composition_hermes_jarvis_mobile_app_connector` | `false` | Install the official Hermes mobile connector plugin (pairing + E2EE push) - see Hermes mobile app section |
+| `composition_hermes_jarvis_mobile_app_connector_repo` | `NousResearch/hermes-official-plugins/hermes-mobile-app-connector` | Plugin install source (`owner/repo/subdir`) |
+| `composition_hermes_jarvis_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
 | `composition_hermes_jarvis_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-jarvis-api.{{ domainname_infra }}` |
 | `composition_hermes_jarvis_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_jarvis_matrix` | `false` | Connect the gateway to a Matrix homeserver |
