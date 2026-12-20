@@ -156,6 +156,41 @@ a `${ENVVAR}` placeholder in the header and supply the value through
 `composition_hermes_jarvis_mcp_env`, rendered into `.environment_vars` (`0600`,
 `no_log`).
 
+### Playrunner
+
+`composition_hermes_jarvis_playrunner: true` lets the agent run deploys of
+the playrunner controller itself, as the dedicated `jarvis` actor (see the
+playrunner README; the route is a shim, mirroring gh: a file with the pair
+plus a wrapper on PATH). Two delivery quirks make that necessary the hard
+way: spawned agent shells get a **curated, secrets-free environment** (by
+design - `GH_TOKEN`/`N8N_MCP_TOKEN` are not visible to them either), and
+compose `env_file:` content reaches a container **only at creation**. So
+`mcp_env` values land in `.environment_vars` for `${ENVVAR}` consumers and
+for Hermes' own env-override layer, but never in a shell the terminal tool
+spawns.
+
+The role therefore renders `data/.playrunner.env` (`0600`, `no_log`:
+`PLAYRUNNER_API` + `PLAYRUNNER_TOKEN`, read from the same vault field the
+controller's `jarvis` actor uses - `Global - Ansible`, `token jarvis`,
+`onepassword_connect` at apply time) and deploys
+`{{ composition_root }}/playrunner-shim.sh`, bind-mounted at
+`/usr/local/bin/playrunner`: it sources the file fresh on every call
+(rotating the actor token is a redeploy; no restart involved), then runs
+the given command with the pair exported:
+
+```console
+playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
+  -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"playbook": {"limit": ["minipc-8gb-camina"]}}'
+```
+
+One activation rule worth pinning, learned with `.environment_vars`:
+`docker restart` re-runs the container with the environment it was
+**created** with; changed `env_file` content is only picked up by a
+recreate (e.g. `docker compose up -d --force-recreate`, or letting the next
+full apply recreate on compose-config changes). A restart is not an
+activation step for rendered secret files.
+
 `composition_hermes_jarvis_disabled_toolsets` is written to
 `agent.disabled_toolsets`, applied last. It is **toolset**-granular only:
 individual tool names are silently ignored, so to drop `browser_exec` /
