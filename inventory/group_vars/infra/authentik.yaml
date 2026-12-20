@@ -14,3 +14,16 @@ authentik_oidc_apps:
       - "app.immich:///oauth-callback"
       - "https://immich.{{ domainname_infra }}/api/oauth/mobile-redirect"
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'immich client secret') }}"
+  hermes-jarvis:
+    name: Hermes Jarvis
+    # The gateway Webapp's sign-in callback: Hermes builds it on its
+    # webapp.public_url + /auth/callback, which composition-hermes-jarvis
+    # derives from the hermes-jarvis subdomain - keep the two in step.
+    redirect_uris:
+      - "https://hermes-jarvis.{{ domainname_infra }}/auth/callback"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'hermes-jarvis client secret') }}"
+    # Only the Authentik admins may sign in: every account this app admits acts
+    # as Jarvis's owner with full agent and terminal access (Hermes cannot see
+    # IdP assignment rules). authentik Admins is Authentik's default superuser
+    # group - the owner's account must remain in it for sign-in to work.
+    allowed_group: "authentik Admins"
