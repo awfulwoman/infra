@@ -1,0 +1,12 @@
+# Creates the per-caller /mcp bearer tokens for the mcp-pim server
+# (awfulwoman/meta#76). Fields are generated inside 1Password, so no value is
+# ever seen or logged. Standalone spec, like the other split servers':
+# apps.yaml cannot be applied wholesale (infra#498).
+provision_items:
+  - title: "App - MCP Pim"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
