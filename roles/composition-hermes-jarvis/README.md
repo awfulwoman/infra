@@ -10,13 +10,12 @@ This is the "Jarvis" persona - a single dedicated Hermes container, no Hermes
 below for how this came to replace the earlier `composition-hermes-agent`
 multi-profile deployment.
 
-Its sibling is [`composition-hermes-nabu`](../composition-hermes-nabu) -
-same role shape, different identity/model/MCP config. Not to be confused with
-[`composition-jarvis`](../composition-jarvis), an unrelated Telegram "chives"
-bot that already owns the `jarvis` composition name and subdomain (same
-collision on the `nabu` side, with [`composition-nabu`](../composition-nabu) -
-that's how these two ended up as `hermes-nabu`/`hermes-jarvis` rather than
-plain `nabu`/`jarvis`).
+It runs under the `hermes-` composition prefix because plain `jarvis` is
+already taken: [`composition-jarvis`](../composition-jarvis) is an unrelated
+Telegram "chives" bot that owns the `jarvis` composition name and subdomain
+(and likewise [`composition-nabu`](../composition-nabu) owns the `nabu`
+side). One container per Hermes bot is still the shape for the same reason
+as below: only a container boundary isolates each agent's environment.
 
 This role deploys the published multi-arch image
 (`nousresearch/hermes-agent`) rather than building from source. Upstream's
@@ -34,13 +33,13 @@ rewrite against the same image:
 
 ## Why one container per bot
 
-`composition-hermes-agent` originally ran `nabu` and `jarvis` as named Hermes
-*profiles* inside one container, each with its own Matrix account. That
-turned out not to work: every profile in a Hermes container runs as its own
-OS process, but all of them are supervised by the same s6 instance and
-inherit the **same container-wide environment** - `hermes gateway list`
-showed `default`, `nabu` and `jarvis` as three separate PIDs, all reading the
-one `.environment_vars` file. Hermes' own env-override layer
+`composition-hermes-agent` originally ran the Hermes bots (`nabu`, `jarvis`)
+as named Hermes *profiles* inside one container, each with its own Matrix
+account. That turned out not to work: every profile in a Hermes container
+runs as its own OS process, but all of them are supervised by the same s6
+instance and inherit the **same container-wide environment** - `hermes
+gateway list` showed `default`, `nabu` and `jarvis` as three separate PIDs,
+all reading the one `.environment_vars` file. Hermes' own env-override layer
 (`gateway/config_env.py`, docstring: *"env always wins over config.yaml"*)
 then stamps that single shared `MATRIX_*` value over whichever profile's
 `config.yaml` says otherwise - so all three profiles ended up authenticating
@@ -57,15 +56,14 @@ describe exactly this. Per-profile gateway processes are also a
 systemd/launchd backends raise `NotImplementedError` on
 `register_profile_gateway` ("container-only feature"), so bare metal doesn't
 sidestep this either: it just can't run more than one profile's gateway at
-once, which isn't what a "nabu and jarvis both live simultaneously" setup
-needs.
+once.
 
 The only reliable isolation boundary Docker (or any OS) actually gives is a
 process's own environment - i.e. a separate container per identity. Hence
-this role and its `-jarvis` sibling: same underlying image, each with its own
-`.environment_vars`, own Matrix account, own subdomain, own Webapp.
-Neither uses Hermes' "profiles" feature at all - each container's built-in
-`default` profile *is* the bot.
+one container per bot: each has its own `.environment_vars`, own Matrix
+account, own subdomain, own Webapp - and none of them use Hermes' "profiles"
+feature at all; each container's built-in `default` profile *is* the bot.
+(Nabu was retired in 2026-12; only jarvis is left.)
 
 ## Model
 

@@ -37,9 +37,9 @@ Registers subdomain: `weathermcp`
 claude mcp add --transport http --scope user weather https://weathermcp.{{ domainname_infra }}/mcp
 ```
 
-## Adding to Hermes (jarvis/nabu)
+## Adding to Hermes (jarvis)
 
-The Hermes agents run on agatha, not storage, so they reach the server through
+The Hermes agent runs on agatha, not storage, so it reaches the server through
 its Traefik endpoint rather than the bare service name. Add an entry to
 `composition_hermes_<name>_mcp_servers` in the consuming host's vars:
 
