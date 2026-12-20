@@ -141,8 +141,9 @@ composition_hermes_jarvis_dashboard_font: system-sans
 # `authentik_oidc_apps['hermes-jarvis']` entry, and the client secret travels
 # in .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET (no_log). The
 # connector plugin (official mobile plugin, pinned commit) handles pairing and
-# end-to-end encrypted push previews. Matrix and Conduit stay as they are
-# below until infra#530 / #532 remove them.
+# end-to-end encrypted push previews, so the Conduit plugin and its speech
+# server are gone (infra#532). Matrix stays as it is below until infra#530
+# removes it.
 composition_hermes_jarvis_webapp: true
 composition_hermes_jarvis_oidc: true
 composition_hermes_jarvis_mobile_app_connector: true
@@ -280,10 +281,6 @@ composition_hermes_jarvis_github_app: true
 composition_hermes_jarvis_gh: true
 # Commits and pushes (to the helperbot's own forks) as the helperbot.
 composition_hermes_jarvis_git_github_login: "{{ lookup('onepassword_connect', 'External - GitHub', 'helperbot username') }}"
-
-composition_hermes_jarvis_conduit_push: true
-composition_hermes_jarvis_conduit_speech_server_url: "ws://{{ hostvars['apple-macmini-m4-16gb-malcolm'].host_ipv4 }}:8765/v1/realtime"
-composition_hermes_jarvis_conduit_speech_voice: "Old Mortlake"
 
 # Bidirectional syncthing folder, bind-mounted into the container at
 # /opt/share. The folder is declared inventory-wide (jarvis-share in

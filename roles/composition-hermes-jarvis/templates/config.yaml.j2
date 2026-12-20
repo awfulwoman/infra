@@ -138,16 +138,13 @@ matrix:
 {% endif %}
 {% endif %}
 {% set _enabled_plugins = [] %}
-{% if composition_hermes_jarvis_conduit_push %}
-{% set _enabled_plugins = _enabled_plugins + ['conduit_push'] %}
-{% endif %}
 {% if composition_hermes_jarvis_mobile_app_connector %}
 {% set _enabled_plugins = _enabled_plugins + ['hermes-mobile-app-connector'] %}
 {% endif %}
 {% if _enabled_plugins | length > 0 or composition_hermes_jarvis_oidc %}
 
-# Plugins. enabled keeps the role-installed plugins loaded across config.yaml
-# rewrites (tasks/main.yaml installs them); disabled removes the bundled
+# Plugins. enabled keeps the role-installed plugin loaded across config.yaml
+# rewrites (tasks/main.yaml installs it); disabled removes the bundled
 # `basic` sign-in plugin from the self-hosted-OIDC gate, so a `hermes webapp
 # password` inside the container cannot switch sign-in back to a shared
 # username and password.
@@ -161,16 +158,5 @@ plugins:
 {% if composition_hermes_jarvis_oidc %}
   disabled:
     - basic
-{% endif %}
-{% endif %}
-{% if composition_hermes_jarvis_conduit_speech_server_url | length > 0 %}
-
-# Conduit's Classic voice and Local Live listen and speak through this server.
-voice:
-  speech_server:
-    url: "{{ composition_hermes_jarvis_conduit_speech_server_url }}"
-    drive_turns: false
-{% if composition_hermes_jarvis_conduit_speech_voice | length > 0 %}
-    voice: "{{ composition_hermes_jarvis_conduit_speech_voice }}"
 {% endif %}
 {% endif %}
