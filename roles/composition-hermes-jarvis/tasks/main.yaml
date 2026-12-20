@@ -84,6 +84,17 @@
     quiet: true
   when: state | default('present') == 'present' and composition_hermes_jarvis_oidc
 
+- name: Assert the mobile app connector has a Webapp to pair through
+  ansible.builtin.assert:
+    that:
+      - composition_hermes_jarvis_webapp
+    fail_msg: >-
+      composition_hermes_jarvis_mobile_app_connector is true but the Gateway
+      Webapp is off. The mobile apps sign in and pair over the Webapp listener,
+      so set composition_hermes_jarvis_webapp (and the sign-in provider that a
+      non-loopback Webapp requires) as well.
+    quiet: true
+  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector
 
 - name: Assert API server key is set when the API server is enabled
   ansible.builtin.assert:
@@ -454,4 +465,65 @@
     - >-
       _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
       or not (_hermes_jarvis_conduit_pinned | default(false) | bool)
+  notify: Restart Hermes
+
+# The official hermes-mobile-app-connector plugin, same shape as the Conduit
+# one above: installed from a pinned commit and re-installed only when the
+# pin differs. The metadata key is the plugin's own name, the stat path its
+# data/plugins directory (see hermes_cli/plugins_cmd_install.py at v1.0.8).
+# The pairing survives the --force reinstall; the phone pairs over the Webapp
+# after signing in.
+- name: Check for the mobile app connector plugin
+  ansible.builtin.stat:
+    path: "{{ composition_config }}/data/plugins/hermes-mobile-app-connector"
+  register: _hermes_jarvis_mobile_connector
+  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector
+
+- name: Read the mobile app connector install metadata
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/plugins/.install-metadata.json"
+  register: _hermes_jarvis_mobile_install_metadata
+  failed_when: false
+  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector and _hermes_jarvis_mobile_connector.stat.exists
+
+- name: Set the installed mobile app connector pin state
+  ansible.builtin.set_fact:
+    _hermes_jarvis_mobile_revision: >-
+      {{ (_hermes_jarvis_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('revision', '') }}
+    _hermes_jarvis_mobile_pinned: >-
+      {{ (_hermes_jarvis_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('pinned', false) }}
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_jarvis_mobile_app_connector
+    - _hermes_jarvis_mobile_install_metadata.content is defined
+
+- name: Install the mobile app connector plugin at the pinned commit
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes plugins install {{ composition_hermes_jarvis_mobile_app_connector_repo }}
+      --ref {{ composition_hermes_jarvis_mobile_app_connector_version }} --yes-deps --enable
+  register: _hermes_jarvis_mobile_install
+  changed_when: true
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_jarvis_mobile_app_connector
+    - not _hermes_jarvis_mobile_connector.stat.exists
+  notify: Restart Hermes
+
+- name: Re-pin the mobile app connector plugin to the pinned commit
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes plugins install {{ composition_hermes_jarvis_mobile_app_connector_repo }}
+      --ref {{ composition_hermes_jarvis_mobile_app_connector_version }} --force --yes-deps --enable
+  register: _hermes_jarvis_mobile_repin
+  changed_when: true
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_jarvis_mobile_app_connector
+    - _hermes_jarvis_mobile_connector.stat.exists
+    - >-
+      _hermes_jarvis_mobile_revision | default('') != composition_hermes_jarvis_mobile_app_connector_version
+      or not (_hermes_jarvis_mobile_pinned | default(false) | bool)
   notify: Restart Hermes

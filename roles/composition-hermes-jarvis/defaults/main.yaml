@@ -253,6 +253,26 @@ composition_hermes_jarvis_conduit_speech_server_url: ""
 composition_hermes_jarvis_conduit_speech_voice: ""
 
 # -------------------------------------------------------------------
+# HERMES MOBILE APP CONNECTOR (iOS/Android)
+# https://github.com/NousResearch/hermes-official-plugins - the official
+# hermes-mobile-app-connector plugin: device pairing and end-to-end encrypted
+# push previews for the Hermes mobile apps, relayed through APNs/FCM. Needs
+# the Gateway Webapp (the app signs in through it), so it only makes sense
+# with webapp on. Installed into /opt/data/plugins exactly like the Conduit
+# plugin; the role owns the version and re-pins when the install differs.
+# The image would install it itself (default: true in its catalogue), so the
+# pin here keeps a boot-installed copy from living at a different commit than
+# the role declares.
+# -------------------------------------------------------------------
+composition_hermes_jarvis_mobile_app_connector: false
+composition_hermes_jarvis_mobile_app_connector_repo: NousResearch/hermes-official-plugins/hermes-mobile-app-connector
+# Full 40-char commit SHA to install. This is the pin the v1.0.8 catalogue
+# ships (plugin version 2.0.4); Renovate has no datasource that tracks a
+# repo's HEAD commit, so bumps are manual by design: read the plugin's
+# changelog, pick the commit, change this.
+composition_hermes_jarvis_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
+
+# -------------------------------------------------------------------
 # SHARED WORK
 # Optional bidirectional syncthing folder, mounted into the container at
 # /opt/share. The folder itself is declared inventory-wide
