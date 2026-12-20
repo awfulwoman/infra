@@ -1,7 +1,9 @@
 ---
 # https://github.com/huggingface/speech-to-speech - local STT + TTS behind an
-# OpenAI Realtime WebSocket, used as the Conduit "speech server" for
-# hermes-jarvis. Runs natively: MLX and Metal are not reachable from Docker.
+# OpenAI Realtime WebSocket. Installed on malcolm and left running with no
+# consumer since infra#532 retired the Conduit plugin it originally served
+# hermes-jarvis with. Runs natively: MLX and Metal are not reachable from
+# Docker.
 # renovate: datasource=pypi depName=speech-to-speech
 system_speech_to_speech_version: "1.1.0"
 system_speech_to_speech_base_dir: "{{ awfulwoman_opt_dir }}/speech-to-speech"
@@ -11,7 +13,8 @@ system_speech_to_speech_base_dir: "{{ awfulwoman_opt_dir }}/speech-to-speech"
 system_speech_to_speech_host: "{{ host_ipv4 }}"
 system_speech_to_speech_port: 8765
 
-# One pipeline per concurrent socket. Conduit opens a listen and a speak socket.
+# One pipeline per concurrent socket (sized for the Conduit client this used
+# to serve: a listen and a speak socket per client).
 system_speech_to_speech_num_pipelines: 2
 
 # STT is the S2S default (Parakeet TDT, MLX on Apple Silicon, 25 European
@@ -22,10 +25,8 @@ system_speech_to_speech_phonon_voice: ""
 # 31M one is public and Apache-2.0.
 system_speech_to_speech_phonon_model: gradium/phonon-31m-en
 
-# The LLM stage. For a first test it is Ollama on this host. For real use,
-# point it at the plugin's Local Live model address so Hermes answers:
-#   https://<dashboard>/api/plugins/conduit_push/local-live/v1
-# with the Local Live key as the api key.
+# The LLM stage, at the role default: Ollama on this host, so the service
+# runs standalone if anything ever connects to it.
 system_speech_to_speech_llm_backend: chat-completions
 system_speech_to_speech_llm_base_url: "{{ llm_default_openai_uri }}"
 system_speech_to_speech_llm_model: "{{ llm_default_model }}"

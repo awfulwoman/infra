@@ -2,9 +2,14 @@
 
 Runs Hugging Face's
 [speech-to-speech](https://github.com/huggingface/speech-to-speech) on
-malcolm: local STT and TTS behind an OpenAI Realtime WebSocket, serving as
-the Conduit speech server for [`composition-hermes-jarvis`](../composition-hermes-jarvis/README.md)
-so Hermes can speak and listen.
+malcolm: local STT and TTS behind an OpenAI Realtime WebSocket.
+
+It ran as the Conduit speech server for
+[`composition-hermes-jarvis`](../composition-hermes-jarvis/README.md) until
+infra#532 removed that plugin; the service is **kept installed, unused**, so
+the next caller can point at it as is. Any caller names its own endpoint and
+key for the LLM stage via the variables below (the role defaults keep it on
+Ollama on this host).
 
 It runs natively — a Homebrew `uv` venv (Python 3.12) at
 `{{ system_speech_to_speech_base_dir }}` — and not in Docker, because the
@@ -21,7 +26,7 @@ running; logs land in `<base dir>/logs/`.
 | `system_speech_to_speech_base_dir` | `{{ awfulwoman_opt_dir }}/speech-to-speech` | Venv and logs |
 | `system_speech_to_speech_host` | `{{ host_ipv4 }}` | Bind address. The service has **no authentication**: bind the LAN address only, never `0.0.0.0`, and do not forward the port |
 | `system_speech_to_speech_port` | `8765` | WebSocket port (malcolm's gatus monitors it) |
-| `system_speech_to_speech_num_pipelines` | `2` | One pipeline per concurrent socket; Conduit opens a listen and a speak socket |
+| `system_speech_to_speech_num_pipelines` | `2` | One pipeline per concurrent socket (sized for the Conduit client this used to serve) |
 | `system_speech_to_speech_tts` | `phonon` | TTS engine |
 | `system_speech_to_speech_phonon_model` | `gradium/phonon-31m-en` | Public Apache-2.0 checkpoint, not the gated 40M default. English only |
 | `system_speech_to_speech_phonon_voice` | *(empty)* | Optional Phonon voice override |
@@ -37,11 +42,9 @@ running; logs land in `<base dir>/logs/`.
   `no_log`, because it embeds the LLM API key.
 - **STT is the S2S default**: Parakeet TDT via MLX, 25 European languages
   including German. TTS is local Phonon.
-- **The LLM stage defaults to Ollama on the same host** for a first test.
-  On malcolm it is overridden to the Conduit Local Live plugin address
-  (`https://hermes-jarvis.{{ domainname_infra }}/api/plugins/conduit_push/local-live/v1`,
-  model `conduit`, key from the vault) so Jarvis answers each turn and the
-  plugin echoes text for read-back.
+- **The LLM stage defaults to Ollama on the same host**, and that is the live
+  configuration on malcolm since the Conduit overrides were removed
+  (infra#532).
 
 ## Deploy
 

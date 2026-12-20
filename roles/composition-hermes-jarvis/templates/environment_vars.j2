@@ -22,14 +22,6 @@ API_SERVER_PORT={{ composition_hermes_jarvis_api_server_port }}
 API_SERVER_KEY={{ composition_hermes_jarvis_api_server_key }}
 {% endif %}
 
-{% if composition_hermes_jarvis_conduit_push and composition_hermes_jarvis_conduit_push_managed | length > 0 %}
-# The Conduit app must not update the conduit_push plugin on this host: the
-# role installs it at a pinned commit (see the role README). The value names
-# the manager; Conduit shows it and answers its own update and restart
-# routes with 409 (plugin 0.146+).
-CONDUIT_PUSH_MANAGED={{ composition_hermes_jarvis_conduit_push_managed }}
-{% endif %}
-
 {% if composition_hermes_jarvis_mcp_env | dict2items | selectattr('value') | list | length > 0 %}
 # MCP server credentials - config.yaml references these as ${ENVVAR}
 {% for _k, _v in composition_hermes_jarvis_mcp_env.items() if _v %}

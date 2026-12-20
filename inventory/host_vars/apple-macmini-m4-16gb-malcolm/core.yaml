@@ -63,7 +63,7 @@ tcp_monitors_additional:
   - name: pocket-tts
     host: "{{ host_ipv4 }}"
     port: 10222
-  # Conduit speech server (system-speech-to-speech). Port must match
+  # Speech-to-speech (system-speech-to-speech). Port must match
   # system_speech_to_speech_port.
   - name: speech-to-speech
     host: "{{ host_ipv4 }}"
@@ -184,10 +184,8 @@ system_homebrew_casks:
 
 # -------------------------------------------------------------------
 # SPEECH-TO-SPEECH
-# Conduit speech server. The LLM stage is Jarvis itself: the plugin's Local
-# Live model address, so Hermes answers each turn and the plugin echoes text
-# for read-back.
+# Kept installed but with no consumer: the Conduit plugin it served is
+# removed (infra#532), so the LLM stage stays on the role defaults (Ollama
+# on this host) and the overrides and the vault key are gone. Re-point it
+# at a new caller by naming that caller's endpoint and key here.
 # -------------------------------------------------------------------
-system_speech_to_speech_llm_base_url: "https://hermes-jarvis.{{ domainname_infra }}/api/plugins/conduit_push/local-live/v1"
-system_speech_to_speech_llm_model: conduit
-system_speech_to_speech_llm_api_key: "{{ vault_hermes_jarvis_local_live_key }}"

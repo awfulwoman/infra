@@ -402,71 +402,46 @@
   when: state | default('present') == 'present'
   notify: Restart Traefik
 
-# Plugin lives on the data volume, so it survives container recreation. The
-# role owns its version: the plugin is third-party code running inside the
-# agent with the agent's reach, so it installs at a pinned commit and the
-# Conduit app is told (via CONDUIT_PUSH_MANAGED) not to update it in place.
+# The third-party Conduit plugin is retired (infra#532) in favour of the
+# official mobile-app connector below. `hermes plugins remove` (alias
+# uninstall, hermes_cli/plugins_cmd.py) removes the tree AND its
+# .install-metadata.json entry atomically (hermes_cli/plugins_cmd_remove.py
+# _remove_plugin_core), plus the plugin's config entries (aliases,
+# plugins.enabled/disabled, toolset, OAuth grants - _remove_user_plugin), so
+# the conduit-local-live auth provider it registered disappears. It does not
+# touch the pairing state or the plugin's app data, which the file tasks
+# below remove: pairing lives in $HERMES_HOME/conduit-push.json and
+# conduit-push-devices/<id>.json (dashboard/api/core.py in the plugin), app
+# state under plugin-data/conduit_push/.
 - name: Check for the Conduit push plugin
   ansible.builtin.stat:
     path: "{{ composition_config }}/data/plugins/conduit_push"
   register: _hermes_jarvis_conduit_push
-  when: state | default('present') == 'present' and composition_hermes_jarvis_conduit_push
+  when: state | default('present') == 'present'
 
-# Hermes' own pin registry, on the data volume and readable from the host.
-# A --ref install records {"conduit_push": {"pinned": true, "revision": <sha>}}.
-- name: Read the Conduit plugin install metadata
-  ansible.builtin.slurp:
-    src: "{{ composition_config }}/data/plugins/.install-metadata.json"
-  register: _hermes_jarvis_conduit_install_metadata
-  failed_when: false
-  when: state | default('present') == 'present' and composition_hermes_jarvis_conduit_push and _hermes_jarvis_conduit_push.stat.exists
-
-- name: Set the installed Conduit plugin pin state
-  ansible.builtin.set_fact:
-    _hermes_jarvis_conduit_revision: >-
-      {{ (_hermes_jarvis_conduit_install_metadata.content | b64decode | from_json).get('conduit_push', {}).get('revision', '') }}
-    _hermes_jarvis_conduit_pinned: >-
-      {{ (_hermes_jarvis_conduit_install_metadata.content | b64decode | from_json).get('conduit_push', {}).get('pinned', false) }}
-  when:
-    - state | default('present') == 'present'
-    - composition_hermes_jarvis_conduit_push
-    - _hermes_jarvis_conduit_install_metadata.content is defined
-
-- name: Install the Conduit push plugin at the pinned commit
+- name: Uninstall the Conduit push plugin (infra#532)
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
-    command: >-
-      hermes plugins install {{ composition_hermes_jarvis_conduit_push_repo }}
-      --ref {{ composition_hermes_jarvis_conduit_push_version }} --yes-deps --enable
-  register: _hermes_jarvis_conduit_push_install
+    command: hermes plugins remove conduit_push
+  register: _hermes_jarvis_conduit_remove
   changed_when: true
   when:
     - state | default('present') == 'present'
-    - composition_hermes_jarvis_conduit_push
-    - not _hermes_jarvis_conduit_push.stat.exists
-  notify: Restart Hermes
-
-# --force reinstalls over the existing copy from the same source, keeping
-# untracked files; the pairing lives outside the plugin dir and survives.
-# Re-pin when the SHA differs OR when the install is not a --ref pin: the
-# metadata can carry a matching revision from an app-era update without the
-# pinned marker, and without it `hermes plugins update` could still move it.
-- name: Re-pin the Conduit push plugin to the pinned commit
-  community.docker.docker_container_exec:
-    container: "{{ composition_name }}"
-    command: >-
-      hermes plugins install {{ composition_hermes_jarvis_conduit_push_repo }}
-      --ref {{ composition_hermes_jarvis_conduit_push_version }} --force --yes-deps --enable
-  register: _hermes_jarvis_conduit_push_repin
-  changed_when: true
-  when:
-    - state | default('present') == 'present'
-    - composition_hermes_jarvis_conduit_push
     - _hermes_jarvis_conduit_push.stat.exists
-    - >-
-      _hermes_jarvis_conduit_revision | default('') != composition_hermes_jarvis_conduit_push_version
-      or not (_hermes_jarvis_conduit_pinned | default(false) | bool)
   notify: Restart Hermes
+
+- name: Remove the Conduit pairing state and app data
+  become: true
+  ansible.builtin.file:
+    path: "{{ composition_config }}/{{ conduit_state }}"
+    state: absent
+  loop_control:
+    loop_var: conduit_state
+  loop:
+    - data/conduit-push.json
+    - data/conduit-push-devices
+    - data/plugin-data/conduit_push
+  when: state | default('present') == 'present'
 
 # The official hermes-mobile-app-connector plugin, same shape as the Conduit
 # one above: installed from a pinned commit and re-installed only when the

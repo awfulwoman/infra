@@ -216,41 +216,13 @@ composition_hermes_jarvis_matrix_allowed_rooms: []
 composition_hermes_jarvis_matrix_free_response_rooms: []
 
 # -------------------------------------------------------------------
-# CONDUIT PUSH
-# https://github.com/kaishi00/hermes-conduit-notifier - third-party plugin
-# for the Hermes Conduit iPhone/iPad/Watch app: push notifications, calls
-# and voice. Installed into /opt/data/plugins on the data volume.
-# Pairing is a one-off manual step: `hermes conduit-push pair CODE`.
-#
-# The plugin is third-party code that runs inside the agent with the
-# agent's reach (MCP credentials, terminal toolset), so the role - not the
-# app - owns its version. It installs at the pinned commit below via
-# `hermes plugins install --ref`, Hermes records the pin in its own
-# .install-metadata.json (so `hermes plugins update` will not move it),
-# and CONDUIT_PUSH_MANAGED makes the Conduit app offer no updates on this
-# host. Pushes transit the project's relay; end-to-end encryption (which
-# Conduit turns on by itself) keeps chat text off it - verify with
-# `hermes conduit-push status`.
+# CONDUIT (REMOVED)
+# infra#532: the third-party conduit_push plugin
+# (kaishi00/hermes-conduit-notifier, installed and pinned here until the
+# official mobile app replaced it) is no longer installed or configured.
+# tasks/main.yaml uninstalls a leftover copy, its install-record entry and
+# its pairing state on every present run.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_conduit_push: false
-composition_hermes_jarvis_conduit_push_repo: kaishi00/hermes-conduit-notifier
-# Full 40-char commit SHA to install. The repo publishes no tags or
-# releases, so the pin is a SHA and bumps are manual by design: read the
-# changelog, pick the commit, change this. Renovate has no datasource that
-# tracks a branch's HEAD commit, so nothing bumps it automatically.
-composition_hermes_jarvis_conduit_push_version: "8f585099c23efc28769b4138f4287290d32d7b97"
-# Non-empty sets CONDUIT_PUSH_MANAGED to this text: the Conduit app shows
-# it as who keeps the plugin up to date, and answers its own update and
-# restart routes with 409 (plugin 0.146+). Empty = the app may update the
-# plugin in place.
-composition_hermes_jarvis_conduit_push_managed: "awfulwoman/infra"
-
-# Conduit speech server (an OpenAI Realtime WebSocket, e.g. malcolm's
-# system-speech-to-speech). Empty = unset. Has no auth of its own: LAN only.
-composition_hermes_jarvis_conduit_speech_server_url: ""
-# Voice sent on every session.update (session.audio.output.voice). Empty = the
-# speech server's own default. Must be a voice the server knows.
-composition_hermes_jarvis_conduit_speech_voice: ""
 
 # -------------------------------------------------------------------
 # HERMES MOBILE APP CONNECTOR (iOS/Android)
@@ -258,11 +230,11 @@ composition_hermes_jarvis_conduit_speech_voice: ""
 # hermes-mobile-app-connector plugin: device pairing and end-to-end encrypted
 # push previews for the Hermes mobile apps, relayed through APNs/FCM. Needs
 # the Gateway Webapp (the app signs in through it), so it only makes sense
-# with webapp on. Installed into /opt/data/plugins exactly like the Conduit
-# plugin; the role owns the version and re-pins when the install differs.
-# The image would install it itself (default: true in its catalogue), so the
-# pin here keeps a boot-installed copy from living at a different commit than
-# the role declares.
+# with webapp on. Installed into /opt/data/plugins on the data volume; the
+# role owns the version and re-pins when the install differs. The image
+# would install it itself (default: true in its catalogue), so the pin here
+# keeps a boot-installed copy from living at a different commit than the
+# role declares.
 # -------------------------------------------------------------------
 composition_hermes_jarvis_mobile_app_connector: false
 # Install identifier, byte-identical to the catalogue's own
