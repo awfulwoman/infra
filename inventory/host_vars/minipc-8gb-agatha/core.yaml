@@ -192,6 +192,15 @@ composition_hermes_nabu_matrix_allowed_users:
 composition_hermes_jarvis_dashboard_theme: midnight
 composition_hermes_jarvis_dashboard_font: system-sans
 
+# Gateway Webapp + sign-in + official iOS app (infra#533). The Webapp listener
+# (9120) serves the browser UI and the Hermes iOS app at the hermes-jarvis
+# hostname, signed in through Authentik: issuer and client id read the
+# `authentik_oidc_apps['hermes-jarvis']` entry, and the client secret travels
+# in .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET (no_log).
+
+composition_hermes_jarvis_webapp: true
+composition_hermes_jarvis_oidc: true
+
 # Serves /v1/models and /v1/chat/completions on 8642 so open-webui below can
 # front the agent - tools, memory and all - instead of the Hermes dashboard's
 # own chat pane. No host port is published, so this is reachable only from

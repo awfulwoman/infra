@@ -7,18 +7,12 @@ provision_items:
     tags: [app, ansible]
     fields:
       - { label: api server key, type: concealed, value: "{{ vault_hermes_jarvis_api_server_key }}" }
-      - { label: dashboard secret, type: concealed, value: "{{ vault_hermes_jarvis_dashboard_secret }}" }
   - title: "App - Hermes Nabu"
     category: secure_note
     tags: [app, ansible]
     fields:
       - { label: api server key, type: concealed, value: "{{ vault_hermes_nabu_api_server_key }}" }
       - { label: dashboard secret, type: concealed, value: "{{ vault_hermes_nabu_dashboard_secret }}" }
-  - title: "Infra - Hermes Jarvis"
-    category: login
-    tags: [login, ansible]
-    fields:
-      - { label: password, type: concealed, value: "{{ vault_hermes_jarvis_dashboard_password }}" }
   - title: "Infra - Hermes Nabu"
     category: login
     tags: [login, ansible]

@@ -2,7 +2,8 @@
 
 [Hermes Agent](https://github.com/NousResearch/hermes-agent) is a self-hosted
 agent from Nous Research. It runs as a long-lived gateway process with a web
-dashboard, and drives an LLM over an OpenAI-compatible API.
+surface (the gateway's own Webapp listener), and drives an LLM over an
+OpenAI-compatible API.
 
 This is the "Jarvis" persona - a single dedicated Hermes container, no Hermes
 "profiles" involved. See [Why one container per bot](#why-one-container-per-bot)
@@ -28,7 +29,7 @@ rewrite against the same image:
 | `build: .` | `image: nousresearch/hermes-agent` | No source checkout on the host |
 | `network_mode: host` | `{{ default_docker_network }}` | Traefik routes by label |
 | `~/.hermes` | `{{ composition_config }}/data` | State lands on ZFS, so snapshots cover it |
-| Separate `gateway` and `dashboard` services | One container | The image supervises both under s6; `HERMES_DASHBOARD=1` starts the dashboard slot |
+| Separate `gateway` and `dashboard` services | One container | The deprecated standalone dashboard stays down; the gateway's Webapp listener (9120) serves the browser UI and the mobile apps, and 8642 serves the API |
 | Secrets in `.env` next to the compose file | `.environment_vars` from the vault | Secrets come from the vault, not a file beside the compose file |
 
 ## Why one container per bot
@@ -62,7 +63,7 @@ needs.
 The only reliable isolation boundary Docker (or any OS) actually gives is a
 process's own environment - i.e. a separate container per identity. Hence
 this role and its `-jarvis` sibling: same underlying image, each with its own
-`.environment_vars`, own Matrix account, own subdomain, own dashboard.
+`.environment_vars`, own Matrix account, own subdomain, own Webapp.
 Neither uses Hermes' "profiles" feature at all - each container's built-in
 `default` profile *is* the bot.
 
@@ -85,16 +86,62 @@ The cap does bite if Malcolm is ever given a genuinely local model and this
 bot is pointed at it. Raise `system_ollama_env.OLLAMA_CONTEXT_LENGTH` in
 Malcolm's host_vars to at least 64000 before doing that.
 
-## Dashboard
+## Webapp
 
-The dashboard holds the agent's API keys, so it has an auth gate that engages
-on any non-loopback bind and fails closed when no auth provider is configured.
-`HERMES_DASHBOARD_INSECURE` no longer bypasses it. This role uses the bundled
-`basic` provider, so a username, password and cookie-signing secret are all
-mandatory; `tasks/main.yaml` asserts they are present.
+`composition_hermes_jarvis_webapp: true` turns on the gateway's **Webapp**
+listener (`webapp:` in `config.yaml`, port 9120 inside the container, no host
+port published). It is the one web surface this role serves: the browser UI
+(what Upstream calls the full Hermes Desktop workspace, replacing the
+deprecated standalone dashboard) and the Hermes mobile apps, all in the
+gateway process. Traefik fronts it at
+`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`, and the
+healthcheck probes the Webapp socket.
 
-The container publishes no host port. Only the shared Docker network reaches
-port 9119, and Traefik fronts that at `{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`.
+### Sign-in
+
+Binding 0.0.0.0 engages Hermes' sign-in gate, which **fails closed**: a
+non-loopback Webapp refuses to start without a configured provider.
+`composition_hermes_jarvis_oidc: true` configures the bundled `self-hosted`
+OIDC provider against [Authentik](../composition-authentik):
+
+- `dashboard.oauth.self_hosted.issuer` is
+  `{{ authentik_url }}/application/o/<app>/` and `client_id` is `<app>` itself,
+  both derived from `composition_hermes_jarvis_oidc_app`, which names the
+  entry in `authentik_oidc_apps` (group_vars/infra/authentik.yaml). Blueprint
+  and config cannot drift because they share that one entry.
+- The client secret is **not** in `config.yaml`. `tasks/main.yaml` reads the
+  entry's `client_secret` into `.environment_vars` as
+  `HERMES_DASHBOARD_OIDC_CLIENT_SECRET` (`0600`, `no_log`). The Authentik
+  client is confidential, so an unset secret fails the token request.
+- The provider registers itself from issuer + client id (env vars
+  `HERMES_DASHBOARD_OIDC_ISSUER` / `_CLIENT_ID` are unset here). The
+  `dashboard.oauth.provider: self-hosted` key is the upstream docs' marker;
+  no code reads it.
+- The Authentik app carries an `allowed_group` binding, so only members of
+  that group may sign in: every account the IdP admits acts as Jarvis's
+  owner, with full agent and terminal access (Hermes cannot inspect IdP
+  assignment rules - it logs that warning at every startup).
+- The bundled `basic` sign-in plugin is listed under `plugins.disabled`, so a
+  `hermes webapp password` inside the container cannot switch sign-in back to
+  a shared username and password behind a config rewrite.
+
+Check the gate after a deploy:
+
+```bash
+curl -s https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}/api/status | jq '.auth_required, .auth_providers'
+# true
+# ["self-hosted"]
+```
+
+### Trusted proxies
+
+`composition_hermes_jarvis_trusted_proxies` (default `172.16.0.0/12`) limits
+who may supply `X-Forwarded-Proto` (it sets the `Secure` cookie flag) and
+`X-Forwarded-For` (rate limits and audit log entries). Traefik sits in
+another container, so it has to be listed - `172.16.0.0/12` is the block
+Docker allocates `default_docker_network` from, the same value
+composition-tubehaus trusts its Caddy with. Hermes rejects `*`, `0.0.0.0/0`
+and `::/0`, and the assert refuses them too.
 
 ## Terminal backend
 
@@ -127,7 +174,7 @@ mandatory env vars - Hermes's own `required_env` for the platform lists
 exactly those three, so leaving any one unset means the platform silently
 never starts (no error, just nothing in the logs mentioning Matrix at all).
 The access token grants full account access, so it gets the same treatment
-as the dashboard secret. `MATRIX_ALLOWED_USERS` is env-only too - there is no
+as the OIDC client secret. `MATRIX_ALLOWED_USERS` is env-only too - there is no
 `config.yaml` equivalent. Only `require_mention`, `allowed_rooms` and
 `free_response_rooms` are real `config.yaml` `matrix:` keys, and the latter
 two are comma-separated strings, not YAML lists (Ansible vars stay lists; the
@@ -300,7 +347,12 @@ choices:
 | `composition_hermes_jarvis_gh` | `false` | Install `gh` plus token shim; needs `_github_app` |
 | `composition_hermes_jarvis_auxiliary_models` | `{}` | Auxiliary task → model ID; see Model routing |
 | `composition_hermes_jarvis_delegation_model` | `""` | Subagent model; empty = inherit |
-| `composition_hermes_jarvis_dashboard` | `true` | Run the dashboard slot |
+| `composition_hermes_jarvis_webapp` | `false` | Run the gateway Webapp listener (9120): browser UI + mobile apps behind Traefik - see Webapp section |
+| `composition_hermes_jarvis_webapp_port` | `9120` | Webapp listener port (Traefik service label + healthcheck) |
+| `composition_hermes_jarvis_oidc` | `false` | Sign in through Authentik (self-hosted OIDC); needs `_webapp` and an `authentik_oidc_apps` entry |
+| `composition_hermes_jarvis_oidc_app` | `hermes-jarvis` | Slug of the `authentik_oidc_apps` entry used for issuer, client id and secret |
+| `composition_hermes_jarvis_trusted_proxies` | `172.16.0.0/12` | `dashboard.trusted_proxies` - the Docker block Traefik forwards from; never `/0` |
+| `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 | `composition_hermes_jarvis_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-jarvis-api.{{ domainname_infra }}` |
 | `composition_hermes_jarvis_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_jarvis_matrix` | `false` | Connect the gateway to a Matrix homeserver |
@@ -310,7 +362,6 @@ choices:
 | `composition_hermes_jarvis_matrix_device_id` | `""` | Pins E2EE device identity - see above |
 | `composition_hermes_jarvis_matrix_require_mention` | `true` | Require `@mention` outside DMs |
 | `composition_hermes_jarvis_matrix_allowed_rooms` / `_free_response_rooms` | `[]` | Room IDs; joined into comma-separated `config.yaml` strings |
-| `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 | `composition_hermes_jarvis_conduit_push` | `false` | Install the Conduit push plugin - see Conduit section |
 | `composition_hermes_jarvis_conduit_push_version` | pinned SHA | Commit the role installs and re-pins the plugin to - see Conduit section |
 | `composition_hermes_jarvis_conduit_push_managed` | `awfulwoman/infra` | Sets `CONDUIT_PUSH_MANAGED`; empty lets the Conduit app update the plugin in place |
@@ -320,15 +371,17 @@ choices:
 
 ## Secrets
 
-| Variable | Required | Description |
-|----------|----------|--------------|
-| `composition_hermes_jarvis_dashboard_username` | when dashboard is on | Dashboard login (defaults to `vault_server_username`) |
-| 1Password `Infra - Hermes Jarvis` › `password` | when dashboard is on | Dashboard password |
-| 1Password `App - Hermes Jarvis` › `dashboard secret` | when dashboard is on | Signs session cookies; without it sessions die on restart |
+| Secret | Required | Description |
+|--------|----------|--------------|
+| 1Password `App - Authentik` › `hermes jarvis client secret` | when OIDC is on | Authentik OIDC client secret, rendered as `HERMES_DASHBOARD_OIDC_CLIENT_SECRET`; generated by the provision-secrets `authentik-hermes-jarvis` spec |
 | 1Password `App - Hermes Jarvis` › `api server key` | when API server is on | Bearer key for the API endpoint |
 | 1Password `App - Matrix` › `hermes jarvis token` | when Matrix is on | Full account access - see Matrix section above |
 
-Generate secrets with `openssl rand -hex 32`.
+The basic-auth era secrets are gone with the dashboard: 1Password
+`Infra - Hermes Jarvis` › `password` and `App - Hermes Jarvis` ›
+`dashboard secret` are no longer read by this role - retire both items by
+hand. OIDC does not need a generated cookie secret: Hermes signs session
+tokens with the IdP-verified flow itself.
 
 ## Volumes
 
@@ -368,7 +421,7 @@ check `grep -v '^\s*#' /opt/data/.env` first.
 
 ## DNS
 
-Registers subdomains: `hermes-jarvis` (dashboard) and `hermes-jarvis-api` (API
+Registers subdomains: `hermes-jarvis` (Webapp) and `hermes-jarvis-api` (API
 server). The API record exists even while the API server is off - the compose
 file only routes it when it is on.
 
@@ -380,10 +433,12 @@ Runs on agatha.
 ansible-playbook playbooks/hosts/minipc-8gb-agatha/core.yaml --tags composition -e target_composition=hermes-jarvis
 ```
 
-The host needs a Traefik (`composition-reverseproxy`) for the dashboard to be
-reachable by name, and needs to resolve and reach
-`ollama.{{ domainname_infra }}` (`llm_default_ollama_base_url`). After the
-first deploy, run `infra-named` on bertha to publish the CNAMEs.
+The host needs a Traefik (`composition-reverseproxy`) for the Webapp to be
+reachable by name, needs to resolve and reach
+`ollama.{{ domainname_infra }}` (`llm_default_ollama_base_url`), and with
+OIDC on needs to resolve and reach `{{ authentik_url }}` (the browser
+redirects there to sign in). After the first deploy, run `infra-named` on
+bertha to publish the CNAMEs.
 
 ## Removing it
 

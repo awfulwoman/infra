@@ -29,9 +29,11 @@ composition_hermes_jarvis_context_length: 64000
 
 # Schema version config.yaml is written against, as declared by the image's
 # hermes_cli.config.DEFAULT_CONFIG. Verified against
-# nousresearch/hermes-agent:v0.23.3 on 2026-11-21. Re-check when bumping the
-# image - the migration warning names an older number than the real one.
-composition_hermes_jarvis_config_version: 54
+# nousresearch/hermes-agent:v1.0.8 on 2026-12-20 (the 54 it carried had been
+# checked against v0.23.3 and was left behind when the image was bumped).
+# Re-check when bumping the image - the migration warning names an older
+# number than the real one.
+composition_hermes_jarvis_config_version: 60
 
 # Backend for the agent's shell tool. "local" runs commands inside this
 # container. "docker" would need the host Docker socket mounted, which hands
@@ -122,22 +124,53 @@ composition_hermes_jarvis_dashboard_theme: ""
 composition_hermes_jarvis_dashboard_font: ""
 
 # -------------------------------------------------------------------
-# DASHBOARD
-# Traefik fronts it, so it binds 0.0.0.0 inside the container: reachable
-# from the shared Docker network only, no host port published.
+# GATEWAY WEBAPP
+# The gateway's own web listener: it serves the browser UI (Hermes Desktop in
+# a browser) and the Hermes mobile app on one port. The standalone dashboard
+# (`HERMES_DASHBOARD=1`, port 9119) it replaces upstream is deprecated and is
+# not used by this role - see README.
 #
-# Hermes' own auth gate engages on any non-loopback bind and fails closed
-# without an auth provider (HERMES_DASHBOARD_INSECURE no longer bypasses
-# it). The bundled "basic" provider needs a username and password, so both
-# are mandatory - tasks/main.yaml asserts they are set.
+# Traefik fronts it, so it binds 0.0.0.0 inside the container: reachable from
+# the shared Docker network only, no host port published. A non-loopback bind
+# (or a non-loopback public_url, which this role always sets) engages the
+# sign-in gate, which fails closed without a provider - hence the OIDC
+# variables below.
+#
+# Docs: https://hermesagent.com/docs/user-guide/features/webapp-auth
 # -------------------------------------------------------------------
-composition_hermes_jarvis_dashboard: true
-composition_hermes_jarvis_dashboard_port: 9119
-composition_hermes_jarvis_dashboard_username: "{{ vault_server_username }}"
-composition_hermes_jarvis_dashboard_password: "{{ lookup('onepassword_connect', 'Infra - Hermes Jarvis', 'password') }}"
-# Signs dashboard session cookies. Without it every container restart
-# invalidates open sessions.
-composition_hermes_jarvis_dashboard_secret: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'dashboard secret') }}"
+composition_hermes_jarvis_webapp: false
+# Upstream's default Webapp port. The Traefik router label points here, and
+# the healthcheck probes this port.
+composition_hermes_jarvis_webapp_port: 9120
+# public_url is derived from the DNS list, not a variable, so router host,
+# public URL and the Authentik callback cannot drift:
+#   https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}
+
+# -------------------------------------------------------------------
+# WEBAPP TRUSTED PROXIES
+# IPs / bounded CIDRs of reverse proxies trusted to supply X-Forwarded-Proto
+# (Secure cookies) and X-Forwarded-For (rate limits, audit log). Traefik sits
+# in another container, so loopback cannot cover it. 172.16.0.0/12 is the
+# block Docker allocates guineanet (default_docker_network) from - the same
+# value composition-tubehaus trusts its Caddy with. Hermes rejects `*`,
+# 0.0.0.0/0 and ::/0; never widen past that.
+# -------------------------------------------------------------------
+composition_hermes_jarvis_trusted_proxies: "172.16.0.0/12"
+
+# -------------------------------------------------------------------
+# WEBAPP SIGN-IN: SELF-HOSTED OIDC
+# oidc turns on `dashboard.oauth.self_hosted` in config.yaml, disables the
+# bundled `basic` sign-in plugin, and puts the client secret in
+# .environment_vars. The issuer and client id use the slug of the
+# authentik_oidc_apps entry this role signs in with, so they cannot drift
+# from the Authentik blueprint; the secret comes from the same entry.
+#
+# Requires webapp. Requires authentik_url and a client_secret on the
+# `App - Authentik` 1Password item (field: hermes-jarvis client secret).
+# -------------------------------------------------------------------
+composition_hermes_jarvis_oidc: false
+composition_hermes_jarvis_oidc_app: hermes-jarvis
+composition_hermes_jarvis_oidc_client_secret: "{{ authentik_oidc_apps[composition_hermes_jarvis_oidc_app].client_secret }}"
 
 # -------------------------------------------------------------------
 # API SERVER
