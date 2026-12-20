@@ -187,41 +187,12 @@ composition_hermes_jarvis_api_server_key: "{{ lookup('onepassword_connect', 'App
 composition_hermes_jarvis_manage_config: true
 
 # -------------------------------------------------------------------
-# MATRIX
-# Connects the gateway to a Matrix homeserver as a chat platform (Hermes
-# also supports Telegram, Discord, Slack and others - not wired up here).
-# Off by default.
-#
-# Docs: https://hermes-agent.nousresearch.com/docs/user-guide/messaging/matrix
-# (that page's config.yaml example is wrong in places - allowed_users/
-# auto_thread/dm_mention_threads/max_message_length aren't real matrix:
-# keys. Ground truth is hermes_cli/config_defaults.py and
-# hermes_cli/web_server_messaging.py inside the image itself.)
-# -------------------------------------------------------------------
-composition_hermes_jarvis_matrix: false
-composition_hermes_jarvis_matrix_homeserver: ""
-composition_hermes_jarvis_matrix_user_id: ""
-# Full account access - see README.
-composition_hermes_jarvis_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes jarvis token') }}"
-composition_hermes_jarvis_matrix_allowed_users: []
-# Pins a stable device ID for E2EE. Without one, Hermes gets a fresh device
-# (and therefore fresh keys) on every restart, and history stops decrypting.
-# Use the device_id the account's initial /_matrix/client/v3/login returned.
-composition_hermes_jarvis_matrix_device_id: ""
-composition_hermes_jarvis_matrix_require_mention: true
-# Comma-separated room IDs, not YAML lists - matches Hermes' own config
-# schema (hermes_cli/config_defaults.py). Ansible vars stay lists for
-# ergonomics; the template joins them.
-composition_hermes_jarvis_matrix_allowed_rooms: []
-composition_hermes_jarvis_matrix_free_response_rooms: []
-
-# -------------------------------------------------------------------
-# CONDUIT (REMOVED)
-# infra#532: the third-party conduit_push plugin
-# (kaishi00/hermes-conduit-notifier, installed and pinned here until the
-# official mobile app replaced it) is no longer installed or configured.
-# tasks/main.yaml uninstalls a leftover copy, its install-record entry and
-# its pairing state on every present run.
+# MATRIX (REMOVED)
+# infra#530: the Matrix platform is gone from this role and from the
+# composition-matrix homeserver it pointed at; the official mobile-app
+# connector below was the replacement push channel. The gateway still
+# supports other chat platforms (Telegram, Discord, Slack and more) -
+# none are wired up here.
 # -------------------------------------------------------------------
 
 # -------------------------------------------------------------------

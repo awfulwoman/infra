@@ -2,15 +2,12 @@
 # Run with -e provision_host=minipc-8gb-agatha
 # The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
 # The Hermes Nabu items and the hermes nabu token field were removed in
-# infra#526 (retire the 1Password objects by hand).
+# infra#526; the App - Matrix item and the hermes jarvis token are removed
+# with infra#530 (retire the 1Password objects by hand; keys-storage.yaml
+# keeps the App - Matrix registration token until its phase B).
 provision_items:
   - title: "App - Hermes Jarvis"
     category: secure_note
     tags: [app, ansible]
     fields:
       - { label: api server key, type: concealed, value: "{{ vault_hermes_jarvis_api_server_key }}" }
-  - title: "App - Matrix"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: hermes jarvis token, type: concealed, value: "{{ vault_hermes_jarvis_matrix_access_token }}" }
