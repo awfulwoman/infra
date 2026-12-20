@@ -265,13 +265,24 @@ See `defaults/main.yaml`.
 - Ubuntu/Debian
 - macOS
 
-## gateway
+## Personal MCP servers
 
-Registers the gateway MCP server (`https://gateway.<domain>/mcp`: email, calendar, notes, bookmarks, reminders) as a `remote` server in `opencode.jsonc`.
+Registers the personal MCP servers split out of the retired gateway (meta#72) as
+`remote` servers in `opencode.jsonc`, each under a short entry name:
 
-- opencode has its own client token, 1Password `App - Gateway` › `mcp token opencode`, listed as `opencode` in `composition_gateway_server_auth_clients`. It can be revoked without touching Claude's or Jarvis's tokens. Deploy `composition-gateway` after adding or rotating it.
-- The config holds `Bearer {env:GATEWAY_MCP_TOKEN}`, never the value. The token is written to `~/.config/opencode-secrets/gateway.env` (mode 0600), which the wrapper sources.
-- Variables: `system_opencode_gateway` (on/off), `_url`, `_token`, `_env_file`.
+| Entry | Server | Flag |
+|---|---|---|
+| `devops` | `mcp-devops` — Semaphore inspection, repos, meta issues | `system_opencode_mcp_devops` |
+| `email` | `mcp-email` — mail via mail-archive-server | `system_opencode_mcp_email` |
+| `pim` | `mcp-pim` — calendar, reminders, contacts | `system_opencode_mcp_pim` |
+| `knowledge` | `mcp-knowledge` — Obsidian notes, Karakeep | `system_opencode_mcp_knowledge` |
+| `indieweb` | `mcp-indieweb` — Micropub drafts, Webmentions | `system_opencode_mcp_indieweb` |
+| `location` | `mcp-location` — OwnTracks | `system_opencode_mcp_location` |
+| `ebay` | `mcp-ebay` — eBay Browse API, read-only | `system_opencode_mcp_ebay` |
+
+- Each server gives opencode its own token, the `mcp token opencode` field of 1Password `App - MCP <Name>`, so it can be revoked per server.
+- The config holds `Bearer {env:MCP_<NAME>_MCP_TOKEN}`, never the value. The wrapper sources each token from a 0600 file in the opencode secrets directory.
+- Variables per server: `system_opencode_mcp_<name>` (on/off), `_url`, `_token`, `_env_file`.
 
 ## playrunner
 
@@ -294,7 +305,7 @@ feature, and the host is single-user.
 
 ## searxng
 
-Registers the SearXNG MCP server (`https://searchmcp.<domain>/mcp`, from `composition-mcp-searxng`) as a `remote` server, for web search. The service has a single shared bearer token (1Password `App - MCP SearXNG` › `auth token`), so unlike the gateway it cannot be revoked per client. The token goes in `~/.config/opencode-secrets/searxng.env` (mode 0600), sourced by the wrapper; the config holds `Bearer {env:SEARXNG_MCP_TOKEN}`.
+Registers the SearXNG MCP server (`https://searchmcp.<domain>/mcp`, from `composition-mcp-searxng`) as a `remote` server, for web search. The service has a single shared bearer token (1Password `App - MCP SearXNG` › `auth token`), so unlike the personal MCP servers it cannot be revoked per client. The token goes in `~/.config/opencode-secrets/searxng.env` (mode 0600), sourced by the wrapper; the config holds `Bearer {env:SEARXNG_MCP_TOKEN}`.
 
 Variables: `system_opencode_searxng` (on/off), `_url`, `_token`, `_env_file`.
 

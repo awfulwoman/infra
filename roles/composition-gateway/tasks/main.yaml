@@ -1,5 +1,31 @@
 # code: language=ansible
 
+# ----------------------------
+# Remove composition (state: absent) — gateway was retired (meta#78)
+# ----------------------------
+
+- name: Stop and remove Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: absent
+    remove_orphans: true
+  ignore_errors: true
+  when: state | default('present') == 'absent'
+
+- name: Remove the rendered compose and env files
+  ansible.builtin.file:
+    path: "{{ composition_root }}/{{ gateway_file }}"
+    state: absent
+  loop: [docker-compose.yaml, .environment_vars]
+  loop_control:
+    loop_var: gateway_file
+  when: state | default('present') == 'absent'
+
+- name: Stop here when retiring
+  ansible.builtin.meta: end_role
+  when: state | default('present') == 'absent'
+
+
 - name: "Create compose file"
   ansible.builtin.template:
     src: docker-compose.yaml.j2

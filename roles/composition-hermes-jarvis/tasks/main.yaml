@@ -359,7 +359,7 @@
 # narrow _PROFILE_MANAGED_ENV_KEYS clear-list, so dropping it from .env
 # does not also strip the inherited value.
 #
-# It is the only key that collides today - MATRIX_*, GATEWAY_MCP_TOKEN and
+# It is the only key that collides today - MATRIX_*, the MCP tokens and
 # HERMES_DASHBOARD_* appear in .env as comments only.
 - name: Stop /opt/data/.env shadowing the API server key from .environment_vars
   ansible.builtin.lineinfile:

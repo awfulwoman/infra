@@ -178,8 +178,8 @@ composition_hermes_nabu_matrix_allowed_users:
 
 # -------------------------------------------------------------------
 # HERMES JARVIS
-# "Jarvis is Charlie's general assistant" - exclusive use of the gateway MCP
-# server. Own Matrix account: @jarvis:matrix.<domain>, registered against
+# "Jarvis is Charlie's general assistant" - connects to every personal MCP
+# server (the mcp-* split of the retired gateway, meta#72). Own Matrix account: @jarvis:matrix.<domain>, registered against
 # composition-matrix (server-64gb-storage) 2026-09-11. device_id pins the
 # one minted at registration so E2EE keys survive restarts.
 # -------------------------------------------------------------------
@@ -215,11 +215,6 @@ composition_hermes_jarvis_auxiliary_models:
 composition_hermes_jarvis_delegation_model: "mimo-v2.6-flash:cloud"
 
 composition_hermes_jarvis_mcp_servers:
-  gateway:
-    url: "https://gateway.{{ domainname_infra }}/mcp"
-    enabled: true
-    headers:
-      Authorization: "Bearer ${GATEWAY_MCP_TOKEN}"
   devops:
     # The dev-ops trio (Semaphore inspection, repos overview, meta issues)
     # split out of gateway (meta#74). Labels this client "hermes" in its
@@ -289,11 +284,6 @@ composition_hermes_jarvis_mcp_servers:
       Authorization: "Bearer ${N8N_MCP_TOKEN}"
 
 composition_hermes_jarvis_mcp_env:
-  # gateway labels this client "hermes" in its /mcp usage log; the secret
-  # is shared with composition-gateway (group_vars/infra/vault_gateway.yaml).
-  # (The "jarvis" label in composition_gateway_server_auth_clients belongs
-  # to the separate composition-jarvis chives bot, not this container.)
-  GATEWAY_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - Gateway', 'mcp token hermes') }}"
   # mcp-devops /mcp token; the item is created by provision-secrets apps.yaml.
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
   # mcp-email /mcp token; created by provision-secrets mcp-email.yaml.
