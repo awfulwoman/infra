@@ -3,9 +3,8 @@
 Deploys [continuwuity](https://continuwuity.org/) - a community-maintained
 fork of Conduit/conduwuit - as a private, single-container Matrix homeserver.
 
-This exists for one reason: giving the Hermes agents
-([`composition-hermes-jarvis`](../composition-hermes-jarvis) and
-[`composition-hermes-nabu`](../composition-hermes-nabu)) and their owner
+This exists for one reason: giving the Hermes agent
+([`composition-hermes-jarvis`](../composition-hermes-jarvis)) and its owner
 somewhere to talk over Matrix. It is not a general-purpose chat server and it
 does not federate.
 
@@ -73,11 +72,10 @@ only takes effect for accounts created after that.
 
 The first account registered becomes the instance admin automatically
 (`admins_from_room` defaults to true - they're added to `#admin:<server_name>`).
-Register the owner's account first, then the Hermes agents' accounts.
-This role does not create any of them: the Hermes compositions on agatha
-(`composition-hermes-jarvis`, `composition-hermes-nabu`) hold their own
-accounts and access tokens in 1Password `App - Matrix`
-(`hermes jarvis token`, `hermes nabu token`).
+Register the owner's account first, then the Hermes agent's account.
+This role does not create any of them: the Hermes composition on agatha
+(`composition-hermes-jarvis`) holds its own account and access token in
+1Password `App - Matrix` (`hermes jarvis token`).
 
 ## Key variables
 

@@ -77,11 +77,8 @@ zfs:
         policy: low
         snapshots_discover_children: true
         datasets:
-          # Agent state - sessions, memories, cron, skills - is irreplaceable,
-          # so both bots are critical: onsite replication plus the restic
-          # offsite copy (ADR-0002).
-          hermes-nabu:
-            policy: critical
+          # Agent state - sessions, memories, cron, skills - is irreplaceable:
+          # onsite replication plus the restic offsite copy (ADR-0002).
           hermes-jarvis:
             policy: critical
           # Serves the wildcard cert rather than running ACME, so a local
@@ -107,24 +104,19 @@ traefik_providers:
 # -------------------------------------------------------------------
 # COMPOSITIONS
 # Internal DNS for this host is derived from this list by the dns_records
-# filter (roles/infra-named): hermes-nabu/hermes-jarvis register their own
-# subdomains, reverseproxy registers `traefik-{host}`. Run infra-named on
-# bertha after a deploy that changes this list.
+# filter (roles/infra-named): hermes-jarvis registers its own subdomains,
+# reverseproxy registers `traefik-{host}`. Run infra-named on bertha after
+# a deploy that changes this list.
 #
 # hermes-agent (single container, multiple Hermes "profiles") is retired -
 # see composition-hermes-jarvis/README.md#why-one-container-per-bot for why:
 # profiles in one container share a process environment, so nabu and jarvis
 # ended up authenticating to Matrix as the same account regardless of
 # per-profile config (upstream nousresearch/hermes-agent#66930, #77464).
-# Each bot is now its own container instead.
+# Each bot was given its own container instead; nabu was retired with it
+# (infra#526), so jarvis is the only one left.
 # -------------------------------------------------------------------
 compositions:
-  # Being removed (infra#526): this absent run stops and empties the project
-  # (container, compose file, .environment_vars, config/data) but keeps the
-  # entry - and so the DNS records - until a later pass deletes the entry, the
-  # composition_hermes_nabu_* vars and the dataset.
-  - composition: hermes-nabu
-    state: absent
   - hermes-jarvis
   # Obsidian vaults (Charlie, AgentMemory) for the agents here. Registers
   # `syncthing-{host}`; folders are set from camina (system-syncthing-config).
@@ -132,47 +124,6 @@ compositions:
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
-
-# -------------------------------------------------------------------
-# HERMES NABU
-# "Nabu helps run the home" - no MCP servers, browser toolset disabled.
-# Own Matrix account: @nabu:matrix.<domain>, registered against
-# composition-matrix (server-64gb-storage) 2026-09-11. device_id pins the
-# one minted at registration so E2EE keys survive restarts.
-# -------------------------------------------------------------------
-composition_hermes_nabu_dashboard_theme: midnight
-composition_hermes_nabu_dashboard_font: system-sans
-
-# OpenAI-compatible API on 8642, so other containers can drive Nabu (e.g. as a
-# Home Assistant conversation agent). No host port is published; it is
-# reachable on {{ default_docker_network }} and, through Traefik, at
-# hermes-nabu-api.{{ domainname_infra }}. The key gates every request, and the
-# role asserts it is set.
-composition_hermes_nabu_api_server: true
-
-composition_hermes_nabu_mcp_servers:
-  homeassistant:
-    # composition-ha-mcp on homebrain (same endpoint as opencode). Streamable
-    # HTTP, no auth header: the secret path is the credential, so the URL
-    # comes from the environment, not config.yaml.
-    url: "${HA_MCP_URL}"
-    enabled: true
-
-composition_hermes_nabu_mcp_env:
-  HA_MCP_URL: "https://ha-mcp.{{ domainname_infra }}{{ lookup('onepassword_connect', 'App - HA MCP', 'secret path') }}"
-# Hermes only disables whole toolsets, not individual tools. "browser"
-# covers the ones we want gone (browser_exec, browser_vault_*) along with
-# the rest of the browser_* tools.
-composition_hermes_nabu_disabled_toolsets:
-  - browser
-
-composition_hermes_nabu_matrix: true
-composition_hermes_nabu_matrix_homeserver: "https://matrix.{{ domainname_infra }}"
-composition_hermes_nabu_matrix_user_id: "@nabu:matrix.{{ domainname_infra }}"
-composition_hermes_nabu_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes nabu token') }}"
-composition_hermes_nabu_matrix_device_id: "9Qy6AoJuoL"
-composition_hermes_nabu_matrix_allowed_users:
-  - "@awfulwoman:matrix.{{ domainname_infra }}"
 
 # -------------------------------------------------------------------
 # HERMES JARVIS
@@ -281,8 +232,8 @@ composition_hermes_jarvis_mcp_servers:
     url: "https://weathermcp.{{ domainname_infra }}/mcp"
     enabled: true
   homeassistant:
-    # composition-ha-mcp on homebrain (same endpoint as opencode and nabu).
-    # Streamable HTTP, no auth header: the secret path is the credential, so
+    # composition-ha-mcp on homebrain (same endpoint as opencode). Streamable
+    # HTTP, no auth header: the secret path is the credential, so
     # the URL comes from the environment, not config.yaml.
     url: "${HA_MCP_URL}"
     enabled: true
