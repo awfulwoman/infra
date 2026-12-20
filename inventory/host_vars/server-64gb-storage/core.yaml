@@ -117,6 +117,12 @@ zfs:
             policy: high
           mcp-pim:
             policy: high
+          mcp-indieweb:
+            policy: high
+          mcp-location:
+            policy: high
+          mcp-ebay:
+            policy: high
           vikunja:
             policy: high
           # Identity provider: every SSO login and app link depends on it.
@@ -461,6 +467,9 @@ compositions:
   - mcp-email
   - mcp-knowledge
   - mcp-pim
+  - mcp-indieweb
+  - mcp-location
+  - mcp-ebay
   - paperless-ngx
   - paperless-mcp
   - vikunja

@@ -358,6 +358,30 @@ system_opencode_mcp_pim_url: "https://mcp-pim.{{ domainname_infra }}/mcp"
 system_opencode_mcp_pim_token: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token opencode') }}"
 system_opencode_mcp_pim_env_file: "{{ system_opencode_secrets_dir }}/mcp-pim.env"
 
+# --- mcp-indieweb --------------------------------------------------------------
+# Micropub drafts and Webmentions for awfulwoman.com (https://mcp-indieweb.<domain>/mcp), split
+# out of gateway (meta#78). Client entry named `indieweb`.
+system_opencode_mcp_indieweb: true
+system_opencode_mcp_indieweb_url: "https://mcp-indieweb.{{ domainname_infra }}/mcp"
+system_opencode_mcp_indieweb_token: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token opencode') }}"
+system_opencode_mcp_indieweb_env_file: "{{ system_opencode_secrets_dir }}/mcp-indieweb.env"
+
+# --- mcp-location --------------------------------------------------------------
+# OwnTracks location tools (Charlie's live location — personal data) (https://mcp-location.<domain>/mcp), split
+# out of gateway (meta#78). Client entry named `location`.
+system_opencode_mcp_location: true
+system_opencode_mcp_location_url: "https://mcp-location.{{ domainname_infra }}/mcp"
+system_opencode_mcp_location_token: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token opencode') }}"
+system_opencode_mcp_location_env_file: "{{ system_opencode_secrets_dir }}/mcp-location.env"
+
+# --- mcp-ebay ------------------------------------------------------------------
+# Read-only eBay listings and search (Browse API, application token, no user login) (https://mcp-ebay.<domain>/mcp), split
+# out of gateway (meta#78). Client entry named `ebay`.
+system_opencode_mcp_ebay: true
+system_opencode_mcp_ebay_url: "https://mcp-ebay.{{ domainname_infra }}/mcp"
+system_opencode_mcp_ebay_token: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token opencode') }}"
+system_opencode_mcp_ebay_env_file: "{{ system_opencode_secrets_dir }}/mcp-ebay.env"
+
 # --- playrunner ------------------------------------------------------------
 # The playbook runner (https://playrunner.<domain>): agents call its REST API
 # directly with curl — the awfulwoman-playrunner skill in the agents repo is

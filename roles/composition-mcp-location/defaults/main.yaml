@@ -1,0 +1,25 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-location
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-location
+
+# OwnTracks Recorder. Moved from gateway (meta#78), values unchanged.
+composition_mcp_location_owntracks_base_url: "https://owntracks-recorder.{{ domainname_infra }}"
+composition_mcp_location_owntracks_username: ""
+composition_mcp_location_owntracks_password: ""
+composition_mcp_location_owntracks_user: charlie
+composition_mcp_location_owntracks_device: iphone
+
+# Bearer tokens the server enforces on /mcp, one per calling client, rendered
+# into MCP_LOCATION_SERVER__AUTH_TOKENS as `label:secret` pairs. The item is created
+# by provision-secrets/mcp-phase5.yaml; until it exists these lookups fail.
+composition_mcp_location_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
+
+# In-container usage-log path; bind-mounted from {{ composition_root }}/logs.
+composition_mcp_location_usage_log_container_path: /var/log/mcp-location/usage.jsonl

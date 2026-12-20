@@ -250,6 +250,24 @@ composition_hermes_jarvis_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_PIM_TOKEN}"
+  indieweb:
+    # Micropub drafts and Webmentions for awfulwoman.com, split out of gateway (meta#78).
+    url: "https://mcp-indieweb.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_INDIEWEB_TOKEN}"
+  location:
+    # OwnTracks location tools (Charlie's live location — personal data), split out of gateway (meta#78).
+    url: "https://mcp-location.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_LOCATION_TOKEN}"
+  ebay:
+    # Read-only eBay listings and search (Browse API, application token, no user login), split out of gateway (meta#78).
+    url: "https://mcp-ebay.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_EBAY_TOKEN}"
   weather:
     # Runs on server-64gb-storage, not this host - bare "mcp-weather"
     # service name wouldn't resolve across hosts, so go via its public
@@ -284,6 +302,10 @@ composition_hermes_jarvis_mcp_env:
   MCP_KNOWLEDGE_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token hermes') }}"
   # mcp-pim /mcp token; created by provision-secrets mcp-pim.yaml.
   MCP_PIM_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token hermes') }}"
+  # Phase 5 servers; items created by provision-secrets mcp-phase5.yaml.
+  MCP_INDIEWEB_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token hermes') }}"
+  MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
+  MCP_EBAY_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
   # ha-mcp endpoint; the secret path is the credential.
   HA_MCP_URL: "https://ha-mcp.{{ domainname_infra }}{{ lookup('onepassword_connect', 'App - HA MCP', 'secret path') }}"
   # Token on the dedicated helperbot account, not awfulwoman's. The helperbot
