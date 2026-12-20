@@ -338,6 +338,14 @@
     mode: "0755"
   when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
 
+# Half an override would corrupt every future commit; catch it at deploy time.
+- name: Validate the optional commit-identity override
+  ansible.builtin.assert:
+    that:
+      - (composition_hermes_jarvis_git_user_name | length > 0) == (composition_hermes_jarvis_git_user_email | length > 0)
+    fail_msg: "Set both composition_hermes_jarvis_git_user_name and composition_hermes_jarvis_git_user_email, or neither."
+  when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
+
 - name: Deploy git config for the agent
   ansible.builtin.template:
     src: gitconfig.j2

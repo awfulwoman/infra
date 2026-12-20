@@ -258,6 +258,9 @@ GitHub API at deploy time. It also sets a credential helper that reads
 written to disk. The terminal toolset can then `git clone` the helperbot's
 fork over HTTPS, edit and test it, and push. The image has `git` and
 `python3` but no `gh` CLI, and nothing installs a repo's own toolchain.
+An optional `[user]` override (`composition_hermes_jarvis_git_user_name` /
+`composition_hermes_jarvis_git_user_email`) stamps a different commit
+identity while the credential helper stays as-is.
 
 **GitHub App (opencode method).** With `composition_hermes_jarvis_github_app: true`,
 git authenticates as a GitHub App installation, the same way `system-opencode`
@@ -277,6 +280,11 @@ does, instead of the helperbot PAT.
   fleet-wide GitHub App the agents act as - so renaming the App is a one-line
   inventory change. That App is not the helperbot PAT account above: the two
   are separate GitHub identities, and the PAT account stays a per-role setting.
+- Optional override: with `composition_hermes_jarvis_git_user_name` /
+  `composition_hermes_jarvis_git_user_email` set (both, or neither - a role
+  assert enforces the pairing), the `[user]` block is stamped with that
+  identity instead. Attribution moves, auth does not: pushes still carry the
+  App installation token, so repos the App is installed on keep working.
 - Limits: the App reaches only repos it is installed on, so no forks of third-party
   repos. The helperbot PAT (`GH_TOKEN`) is only used when the App is off.
 
@@ -316,6 +324,8 @@ choices:
 | `composition_hermes_jarvis_disabled_toolsets` | `[]` | Toolset names to drop (`agent.disabled_toolsets`) |
 | `composition_hermes_jarvis_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` (for `${ENVVAR}` in `mcp_servers`) |
 | `composition_hermes_jarvis_git_github_login` | `""` | GitHub login to commit as; writes `/opt/data/.gitconfig` - see GitHub section above |
+| `composition_hermes_jarvis_git_user_name` | `""` | Optional `user.name` override for the gitconfig; set together with `_git_user_email`, or neither |
+| `composition_hermes_jarvis_git_user_email` | `""` | Email half of the commit-identity override |
 | `composition_hermes_jarvis_github_app` | `false` | Git via GitHub App installation token (timer-refreshed file); the slug defaults to `global_github_helper_bot_name` |
 | `composition_hermes_jarvis_gh` | `false` | Install `gh` plus token shim; needs `_github_app` |
 | `composition_hermes_jarvis_auxiliary_models` | `{}` | Auxiliary task → model ID; see Model routing |
