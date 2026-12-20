@@ -23,7 +23,7 @@ composition_mcp_devops_github_item: External - GitHub
 composition_mcp_devops_github_token_field: gateway issues token
 
 # Bearer tokens the server enforces on /mcp, one per calling client, same
-# convention as composition-gateway: rendered into MCP_DEVOPS_SERVER__AUTH_TOKENS
+# convention as the retired composition-gateway: rendered into MCP_DEVOPS_SERVER__AUTH_TOKENS
 # as `label:secret` pairs — the label names the caller in the per-request
 # usage log. Every new MCP server connects to Hermes-Jarvis (split spec §0.5),
 # and the two coding agents get their own fields too. The `App - MCP Devops`

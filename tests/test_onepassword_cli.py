@@ -428,4 +428,4 @@ def test_audit_ignores_the_provision_specs():
     seen = {p.relative_to(op.REPO).as_posix() for p in op._repo_files()}
     assert "playbooks/utility/audit-secrets.yaml" not in seen
     assert not [p for p in seen if p.startswith("playbooks/utility/provision-secrets/")]
-    assert "roles/composition-gateway/defaults/main.yaml" in seen
+    assert "roles/composition-mcp-devops/defaults/main.yaml" in seen

@@ -16,7 +16,7 @@ composition_mcp_email_mail_archive_server_base_url: "http://mail-archive-server:
 composition_mcp_email_mail_archive_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Mail Archive Server', 'gateway token') }}"
 
 # Bearer tokens the server enforces on /mcp, one per calling client, same
-# convention as composition-gateway and composition-mcp-devops: rendered into
+# convention as composition-mcp-devops: rendered into
 # MCP_EMAIL_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names the
 # caller in the per-request usage log. All three callers keep the email
 # capability they had through gateway (Charlie's call, spec §6.3); this is the

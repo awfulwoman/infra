@@ -10,7 +10,7 @@ system_apple_reminders_server_repo_update: true
 system_apple_reminders_server_repo_dir: "{{ ansible_facts.user_dir }}/.local/share/apple-reminders-server"
 system_apple_reminders_server_plist_label: com.awfulwoman.apple-reminders-server
 
-# 0.0.0.0 so composition-gateway (a different host) can connect. Binding one
+# 0.0.0.0 so composition-mcp-pim (a different host) can connect. Binding one
 # address would pick a side: bertha answers Malcolm's name split-horizon, so the
 # caller reaches whichever of the LAN or Tailscale address it can route to, and
 # the service has to answer on both. Every endpoint requires a bearer token
@@ -21,7 +21,7 @@ system_apple_reminders_server_default_list: Reminders
 system_apple_reminders_server_state_dir: "{{ ansible_facts.user_dir }}/.local/state/apple-reminders-server"
 system_apple_reminders_server_db_path: "{{ system_apple_reminders_server_state_dir }}/meta.db"
 
-# Shared with composition-gateway, which authenticates to this same service.
+# Shared with composition-mcp-pim, which authenticates to this same service.
 system_apple_reminders_server_bearer_tokens: "{{ lookup('onepassword_connect', 'App - Apple Reminders Server', 'gateway token') }}"
 
 # --- Sidecar meta.db protection -------------------------------------------------

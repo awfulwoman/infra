@@ -10,7 +10,7 @@ system_apple_calendar_server_repo_update: true
 system_apple_calendar_server_repo_dir: "{{ ansible_facts.user_dir }}/.local/share/apple-calendar-server"
 system_apple_calendar_server_plist_label: com.awfulwoman.apple-calendar-server
 
-# 0.0.0.0 so composition-gateway (a different host) can connect. Binding one
+# 0.0.0.0 so composition-mcp-pim (a different host) can connect. Binding one
 # address would pick a side: bertha answers Malcolm's name split-horizon, so the
 # caller reaches whichever of the LAN or Tailscale address it can route to, and
 # the service has to answer on both. Every endpoint requires a bearer token
@@ -25,7 +25,7 @@ system_apple_calendar_server_db_path: "{{ ansible_facts.user_dir }}/.local/state
 system_apple_calendar_server_window_past_days: 30
 system_apple_calendar_server_window_future_days: 365
 
-# Shared with composition-gateway, which authenticates to this same service.
+# Shared with composition-mcp-pim, which authenticates to this same service.
 # NOTE: add 1Password `App - Apple Calendar Server` › `gateway token` to the vault before running.
 system_apple_calendar_server_bearer_tokens: "{{ lookup('onepassword_connect', 'App - Apple Calendar Server', 'gateway token') }}"
 

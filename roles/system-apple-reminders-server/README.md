@@ -3,7 +3,7 @@
 This role installs [`apple-reminders-server`](https://github.com/awfulwoman/apple-reminders-server)
 as a per-user LaunchAgent on this host. It is a small authorized REST API in
 front of the real macOS Reminders app, through `EventKit`.
-[`composition-gateway`](../composition-gateway) uses it as its reminders
+[`composition-mcp-pim`](../composition-mcp-pim) uses it as its reminders
 backend, in place of the earlier Radicale/CalDAV backend.
 
 ## Requirements
@@ -160,7 +160,7 @@ Alerting is done by Gatus (`composition-gatus`, endpoint `apple-reminders-server
 ## Reaching it from Gateway
 
 Gateway runs on `server-64gb-storage`, a different host, so this server is not
-reachable over a shared Docker network. `composition-gateway` reaches it over
+reachable over a shared Docker network. `composition-mcp-pim` reaches it over
 the infra zone that bertha serves, at
 `apple-macmini-m4-16gb-malcolm.xberg.ber.{{ domainname_infra }}`. There is no
 public DNS registration and no Traefik, since Malcolm runs no composition
