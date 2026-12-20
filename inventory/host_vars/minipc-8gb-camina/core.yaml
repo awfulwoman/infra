@@ -205,6 +205,14 @@ composition_playrunner_actors:
     scopes: [read, run]
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 
+  # The Hermes agent submits deploys itself. Same scopes as opencode, but its
+  # own token so runs are attributed to the jarvis actor and can be revoked
+  # without touching opencode. Field is minted by onepassword.py apply on
+  # generate: on_create - merge only once the field exists.
+  - actor: jarvis
+    scopes: [read, run]
+    token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token jarvis') }}"
+
 # Reuse the old heartbeat: the Healthchecks.io project has no free slots.
 composition_playrunner_monitor_clock: true
 composition_playrunner_clock_existing_check: "Semaphore scheduled runs (camina)"
