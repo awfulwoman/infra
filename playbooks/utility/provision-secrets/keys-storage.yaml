@@ -1,12 +1,10 @@
 # Migration scaffolding (infra#338): copies vault values into 1Password.
 # Run with -e provision_host=server-64gb-storage
 # The drive serials were read from `zpool status` (the vault values do not decrypt). The other vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
+# The App - Matrix item and its registration token field were removed with
+# infra#530 (no vault_matrix_* variable ever remained in the inventory; retire
+# the 1Password object by hand).
 provision_items:
-  - title: "App - Matrix"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: registration token, type: concealed, value: "{{ vault_matrix_registration_token }}" }
   - title: "App - MCP OpenZIM"
     category: secure_note
     tags: [app, ansible]

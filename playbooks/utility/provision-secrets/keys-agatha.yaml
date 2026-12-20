@@ -3,8 +3,7 @@
 # The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
 # The Hermes Nabu items and the hermes nabu token field were removed in
 # infra#526; the App - Matrix item and the hermes jarvis token are removed
-# with infra#530 (retire the 1Password objects by hand; keys-storage.yaml
-# keeps the App - Matrix registration token until its phase B).
+# with infra#530 (retire the 1Password objects by hand).
 provision_items:
   - title: "App - Hermes Jarvis"
     category: secure_note
