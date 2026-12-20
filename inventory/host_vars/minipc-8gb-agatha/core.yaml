@@ -270,6 +270,12 @@ composition_hermes_jarvis_mcp_env:
   # derived from N8N_ENCRYPTION_KEY, so it survives n8n redeploys; rotating
   # it in the UI invalidates this copy.
   N8N_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - n8n', 'mcp key') }}"
+  # Playrunner: the agent runs deploys itself with curl ($PLAYRUNNER_API,
+  # roles/composition-playrunner). Same two variable names the host-side
+  # opencode wrapper exports; own token so runs are attributed to the
+  # jarvis actor. Field minted with generate: on_create.
+  PLAYRUNNER_API: "https://playrunner.{{ domainname_infra }}"
+  PLAYRUNNER_TOKEN: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token jarvis') }}"
 
 # Git as the helper bot GitHub App (installation token, timer-refreshed; see
 # composition-hermes-jarvis README.md#github). Reaches only repos the App is
