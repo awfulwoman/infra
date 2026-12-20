@@ -1,0 +1,27 @@
+# Creates the per-caller /mcp bearer tokens for the last three servers split
+# out of gateway (awfulwoman/meta#78): mcp-indieweb, mcp-location, mcp-ebay.
+# One spec so it is one run. Fields are generated inside 1Password; no value
+# is ever seen or logged. Standalone, like the earlier split servers' specs
+# (apps.yaml cannot be applied wholesale, infra#498).
+provision_items:
+  - title: "App - MCP Indieweb"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
+  - title: "App - MCP Location"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
+  - title: "App - MCP Ebay"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
