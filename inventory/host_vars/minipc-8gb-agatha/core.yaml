@@ -281,6 +281,12 @@ composition_hermes_jarvis_github_app: true
 composition_hermes_jarvis_gh: true
 # Commits and pushes (to the helperbot's own forks) as the helperbot.
 composition_hermes_jarvis_git_github_login: "{{ lookup('onepassword_connect', 'External - GitHub', 'helperbot username') }}"
+# Attribute commits to the owner: the App token still authenticates every
+# push (gh keeps working off the same token), but git stamps user.name/
+# user.email from the Global - Git item, so commits land under awfulwoman
+# instead of the App bot.
+composition_hermes_jarvis_git_user_name: "{{ global_git_user_name }}"
+composition_hermes_jarvis_git_user_email: "{{ global_git_user_email }}"
 
 # Bidirectional syncthing folder, bind-mounted into the container at
 # /opt/share. The folder is declared inventory-wide (jarvis-share in

@@ -83,6 +83,14 @@ composition_hermes_jarvis_mcp_env: {}
 # -------------------------------------------------------------------
 composition_hermes_jarvis_git_github_login: ""
 
+# Optional override for the [user] block of the agent's gitconfig: the
+# credential helper (App installation token or helperbot PAT) still
+# authenticates every push, but commits are stamped with this identity
+# instead of <app_slug>[bot] / the login. Set both, or neither - a role
+# assert enforces the pairing at deploy time.
+composition_hermes_jarvis_git_user_name: ""
+composition_hermes_jarvis_git_user_email: ""
+
 # GITHUB APP (the opencode method, see system-opencode)
 # Git pushes as a GitHub App installation instead of a static PAT. A host
 # systemd timer signs a JWT with the vaulted App key and exchanges it for a

@@ -5,8 +5,13 @@
 {% set _login = composition_hermes_jarvis_git_github_login %}
 {% endif %}
 [user]
+{% if composition_hermes_jarvis_git_user_name %}
+	name = {{ composition_hermes_jarvis_git_user_name }}
+	email = {{ composition_hermes_jarvis_git_user_email }}
+{% else %}
 	name = {{ _login }}
 	email = {{ _hermes_jarvis_git_github_user.json.id }}+{{ _login }}@users.noreply.github.com
+{% endif %}
 [credential "https://github.com"]
 	helper =
 {% if composition_hermes_jarvis_github_app %}
