@@ -97,12 +97,15 @@ system_ollama_models:
   # tag is a ~300-byte manifest: the weights stay on Ollama Cloud and malcolm's
   # own sign-in proxies every request. One entry per family, preferring the
   # generic :cloud alias, so the model picker does not show one model twice.
-  # gemma4 (31b) is covered by llm_default_model above.
+  # glm-5.3-flash:cloud (the Ollama default) is covered by llm_default_model above.
   - "beam:cloud"
   # Decision-only: pulled for completeness, never offered by opencode.
   - "clef:cloud"
   - "deepseek-v4.1-flash:cloud"
   - "deepseek-v4-pro:cloud"
+  # Still pulled for composition-translation-server on storage, whose cloud
+  # backend pins gemma4:31b-cloud; no longer the global default (meta#79).
+  - "gemma4:31b-cloud"
   - "glm-5.2:cloud"
   - "glm-5.3:cloud"
   - "glm-5.3-flash:cloud"

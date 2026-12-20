@@ -22,7 +22,7 @@ security_autoupdate_reboot_time: 03:00
 security_sudoers_passwordless:
   - "{{ vault_server_username }}"
 
-llm_default_model: "gemma4:31b-cloud"
+llm_default_model: "glm-5.3-flash:cloud"
 # Malcolm's name in the infra zone that bertha serves, not its raw LAN address.
 # Despite the `llm_` prefix this is "where Malcolm is": it also backs Malcolm's
 # own gateway instance on :4000 (see composition-reverseproxy's gateway provider).
