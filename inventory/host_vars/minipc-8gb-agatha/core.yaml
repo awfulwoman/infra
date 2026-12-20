@@ -156,7 +156,8 @@ composition_hermes_jarvis_mobile_app_connector: true
 composition_hermes_jarvis_api_server: true
 
 # Per-task models on Ollama Cloud (via the same endpoint as the main model).
-# Vision is unset on purpose: it stays on the main model, gemma4. Prices and
+# Vision is unset on purpose: it stays on the main model, which has vision
+# (glm-5.3-flash:cloud, per Ollama's capabilities report). Prices and
 # reasoning are in composition-hermes-jarvis README.md#model-routing.
 composition_hermes_jarvis_auxiliary_models:
   # Small, frequent, low-stakes calls.

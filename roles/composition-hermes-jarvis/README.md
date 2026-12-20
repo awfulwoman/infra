@@ -77,9 +77,9 @@ base URL - `LLM_MODEL` in `.env` was removed upstream.
 64,000 tokens: the system prompt, tool schemas and working conversation state
 do not fit in less. Malcolm sets `OLLAMA_CONTEXT_LENGTH: 8192`, which looks
 like it collides with that, but it does not - it governs models Ollama loads
-and runs itself, and Malcolm currently serves only cloud models
-(`gemma4:31b-cloud`, `kimi-k3:cloud`), where Ollama proxies to Ollama Cloud and
-the model's own window applies.
+and runs itself, and the default model (`llm_default_model`,
+`glm-5.3-flash:cloud`) is a cloud model, so Ollama proxies to Ollama Cloud
+and the model's own window (1,048,576 tokens there) applies.
 
 The cap does bite if Malcolm is ever given a genuinely local model and this
 bot is pointed at it. Raise `system_ollama_env.OLLAMA_CONTEXT_LENGTH` in
