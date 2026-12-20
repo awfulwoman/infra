@@ -1,0 +1,18 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-location
+
+MCP_LOCATION_OWNTRACKS__BASE_URL={{ composition_mcp_location_owntracks_base_url }}
+MCP_LOCATION_OWNTRACKS__USERNAME={{ composition_mcp_location_owntracks_username }}
+MCP_LOCATION_OWNTRACKS__PASSWORD={{ composition_mcp_location_owntracks_password }}
+MCP_LOCATION_OWNTRACKS__OWNTRACKS_USER={{ composition_mcp_location_owntracks_user }}
+MCP_LOCATION_OWNTRACKS__OWNTRACKS_DEVICE={{ composition_mcp_location_owntracks_device }}
+
+MCP_LOCATION_SERVER__HOST=0.0.0.0
+MCP_LOCATION_SERVER__PORT=4205
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_location_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_LOCATION_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_LOCATION_USAGE_LOG__PATH={{ composition_mcp_location_usage_log_container_path }}

@@ -1,0 +1,29 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-indieweb
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-indieweb
+
+# micropub-server: the draft-post tools. The token has the `draft update media`
+# scopes and not `delete`, so the server can only create and edit drafts.
+# Reused from gateway, which held this consumer role before (meta#78).
+composition_mcp_indieweb_micropub_base_url: "https://indie.{{ domainname_personal }}"
+composition_mcp_indieweb_micropub_token: "{{ lookup('onepassword_connect', 'App - Micropub Server', 'gateway token') }}"
+
+# webmention-server: review Webmentions and send them by hand. The token is its
+# admin API token; the tools only list, reject and send, never trust, block or delete.
+composition_mcp_indieweb_webmentions_base_url: "https://webmention.{{ domainname_personal }}"
+composition_mcp_indieweb_webmentions_token: "{{ lookup('onepassword_connect', 'App - Webmention Server', 'admin api token') }}"
+
+# Bearer tokens the server enforces on /mcp, one per calling client, rendered
+# into MCP_INDIEWEB_SERVER__AUTH_TOKENS as `label:secret` pairs. The item is created
+# by provision-secrets/mcp-phase5.yaml; until it exists these lookups fail.
+composition_mcp_indieweb_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token hermes') }}"
+
+# In-container usage-log path; bind-mounted from {{ composition_root }}/logs.
+composition_mcp_indieweb_usage_log_container_path: /var/log/mcp-indieweb/usage.jsonl

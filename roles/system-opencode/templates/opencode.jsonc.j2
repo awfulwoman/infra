@@ -22,7 +22,7 @@
     {{ rule | to_json }},
 {% endfor %}
   ],
-{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
   "mcp": {
     "servers": {
 {% endif %}
@@ -107,6 +107,39 @@
         "codemode": false,
       },
 {% endif %}
+{% if system_opencode_mcp_indieweb %}
+      // Micropub drafts and Webmentions for awfulwoman.com, split out of gateway (meta#78).
+      "indieweb": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_indieweb_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:MCP_INDIEWEB_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
+{% if system_opencode_mcp_location %}
+      // OwnTracks location tools (Charlie's live location — personal data), split out of gateway (meta#78).
+      "location": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_location_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:MCP_LOCATION_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
+{% if system_opencode_mcp_ebay %}
+      // Read-only eBay listings and search (Browse API, application token, no user login), split out of gateway (meta#78).
+      "ebay": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_ebay_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:MCP_EBAY_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
 {% if system_opencode_searxng %}
       // Web search (SearXNG). One shared bearer token for the service; read
       // from the environment, which the wrapper fills from a 0600 file.
@@ -141,7 +174,7 @@
         "codemode": false,
       },
 {% endif %}
-{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_gateway or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
     },
   },
 {% endif %}

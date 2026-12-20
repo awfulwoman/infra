@@ -1,0 +1,18 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-indieweb
+
+MCP_INDIEWEB_MICROPUB__BASE_URL={{ composition_mcp_indieweb_micropub_base_url }}
+MCP_INDIEWEB_MICROPUB__TOKEN={{ composition_mcp_indieweb_micropub_token }}
+
+MCP_INDIEWEB_WEBMENTIONS__BASE_URL={{ composition_mcp_indieweb_webmentions_base_url }}
+MCP_INDIEWEB_WEBMENTIONS__TOKEN={{ composition_mcp_indieweb_webmentions_token }}
+
+MCP_INDIEWEB_SERVER__HOST=0.0.0.0
+MCP_INDIEWEB_SERVER__PORT=4204
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_indieweb_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_INDIEWEB_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_INDIEWEB_USAGE_LOG__PATH={{ composition_mcp_indieweb_usage_log_container_path }}

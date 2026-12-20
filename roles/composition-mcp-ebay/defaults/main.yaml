@@ -1,0 +1,26 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-ebay
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-ebay
+
+# eBay Browse API (read-only listings and search). Application keyset from
+# developer.ebay.com — an app token only, no eBay user login. The marketplace
+# is the fallback when a bare item ID or a search gives no domain. Moved from
+# gateway (meta#78), values unchanged.
+composition_mcp_ebay_client_id: "{{ lookup('onepassword_connect', 'External - eBay', 'client id') }}"
+composition_mcp_ebay_client_secret: "{{ lookup('onepassword_connect', 'External - eBay', 'cert id') }}"
+composition_mcp_ebay_marketplace: EBAY_DE
+
+# Bearer tokens the server enforces on /mcp, one per calling client, rendered
+# into MCP_EBAY_SERVER__AUTH_TOKENS as `label:secret` pairs. The item is created
+# by provision-secrets/mcp-phase5.yaml; until it exists these lookups fail.
+composition_mcp_ebay_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
+
+# In-container usage-log path; bind-mounted from {{ composition_root }}/logs.
+composition_mcp_ebay_usage_log_container_path: /var/log/mcp-ebay/usage.jsonl

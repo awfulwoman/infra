@@ -1,0 +1,16 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-ebay
+
+MCP_EBAY_EBAY__CLIENT_ID={{ composition_mcp_ebay_client_id }}
+MCP_EBAY_EBAY__CLIENT_SECRET={{ composition_mcp_ebay_client_secret }}
+MCP_EBAY_EBAY__MARKETPLACE={{ composition_mcp_ebay_marketplace }}
+
+MCP_EBAY_SERVER__HOST=0.0.0.0
+MCP_EBAY_SERVER__PORT=4206
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_ebay_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_EBAY_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_EBAY_USAGE_LOG__PATH={{ composition_mcp_ebay_usage_log_container_path }}
