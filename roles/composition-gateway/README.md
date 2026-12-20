@@ -12,31 +12,19 @@ Every `/mcp` request is logged one-JSON-line-per-call (caller label, tool, full 
 status, duration) — to `docker compose logs gateway` prefixed `usage `, and to
 `{{ composition_root }}/logs/usage.jsonl` (rotating).
 
-[`system-apple-reminders-server`](../system-apple-reminders-server),
-[`system-apple-calendar-server`](../system-apple-calendar-server), and
-[`system-apple-contacts-server`](../system-apple-contacts-server) back Reminders,
-Calendar, and Contacts. All three run natively on **Malcolm**, a different host,
-because EventKit and Contacts need a macOS GUI session for their permission grant. None
-of the three can move into the container. Gateway reaches all three over the infra zone
-that bertha serves, not the shared Docker network. Calendar replaces the previous
-Google Calendar OAuth backend. Contacts replaces the previous Radicale/CardDAV backend.
+Calendar, reminders and contacts moved to [`composition-mcp-pim`](../composition-mcp-pim)
+(meta#76); email, notes, bookmarks and the dev-ops tools moved to their own
+`composition-mcp-*` servers earlier. Gateway keeps eBay, OwnTracks, Micropub and
+Webmentions.
 
 ## Key variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `composition_gateway_malcolm_host` | Malcolm's infra-zone FQDN | Name bertha answers split-horizon; backs the three Apple-server base URLs below |
-| `composition_gateway_calendar_server_base_url` | Malcolm's infra-zone FQDN, port 4101 | apple-calendar-server backend for Calendar (see `system-apple-calendar-server`) |
-| `composition_gateway_calendar_server_bearer_token` | 1Password `App - Apple Calendar Server` › `gateway token` | Shared secret with `system-apple-calendar-server` |
 | `composition_gateway_micropub_base_url/token` | `indie.{{ domainname_personal }}` + 1Password `App - Micropub Server` › `gateway token` | Draft-post tools; token carries `draft update media` scopes, not `delete` |
 | `composition_gateway_webmentions_base_url/token` | `webmention.{{ domainname_personal }}` + 1Password `App - Webmention Server` › `admin api token` | Webmention review tools: list, approve, reject, send |
 | `composition_gateway_ebay_client_id/client_secret/marketplace` | 1Password `External - eBay` + `EBAY_DE` | eBay Browse API (read-only listings and search) |
 | `composition_gateway_owntracks_*` | owntracks-recorder subdomain | Location tool |
-| `composition_gateway_reminders_nominatim_url` | `https://nominatim.openstreetmap.org` | Geocoding for the reminders API (hosted public API; the local composition never worked, #299) |
-| `composition_gateway_reminders_server_base_url` | Malcolm's infra-zone FQDN, port 4100 | apple-reminders-server backend for Reminders (see `system-apple-reminders-server`) |
-| `composition_gateway_reminders_server_bearer_token` | 1Password `App - Apple Reminders Server` › `gateway token` | Shared secret with `system-apple-reminders-server` |
-| `composition_gateway_contacts_server_base_url` | Malcolm's infra-zone FQDN, port 4102 | apple-contacts-server backend for Contacts (see `system-apple-contacts-server`) |
-| `composition_gateway_contacts_server_bearer_token` | 1Password `App - Apple Contacts Server` › `gateway token` | Shared secret with `system-apple-contacts-server` |
 | `composition_gateway_server_auth_clients` | `jarvis`, `laptop`, `hermes`, `claude`, `opencode` — each a field on 1Password `App - Gateway` | Labelled bearer tokens for `/mcp`; the label is the caller name in the usage log. Empty-valued entries are dropped |
 | `composition_gateway_usage_log_container_path` | `/var/log/gateway/usage.jsonl` | In-container path for the JSONL usage log; bind-mounted from `{{ composition_root }}/logs` |
 
@@ -66,12 +54,9 @@ Each new secret must also be set on the client: `Authorization: Bearer
 |------|---------|
 | `{{ composition_root }}/logs` (host) → `/var/log/gateway` | `usage.jsonl` request log, rotating |
 
-Reminders, Calendar, and Contacts have no local volume here. They live in the real
-Reminders, Calendar, and Contacts apps on Malcolm, fronted by their own sidecar services.
-
 ## Deploy
 
-Runs on homebrain and storage.
+Runs on storage.
 
 ```bash
 ansible-playbook playbooks/hosts/server-64gb-storage/core.yaml --tags composition -e target_composition=gateway

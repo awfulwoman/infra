@@ -1,9 +1,6 @@
 # Managed by Ansible - do not edit manually
 # roles/composition-gateway
 
-GATEWAY_CALENDAR_SERVER__BASE_URL={{ composition_gateway_calendar_server_base_url }}
-GATEWAY_CALENDAR_SERVER__BEARER_TOKEN={{ composition_gateway_calendar_server_bearer_token }}
-
 {% if composition_gateway_micropub_token %}
 GATEWAY_MICROPUB__BASE_URL={{ composition_gateway_micropub_base_url }}
 GATEWAY_MICROPUB__TOKEN={{ composition_gateway_micropub_token }}
@@ -17,14 +14,6 @@ GATEWAY_WEBMENTIONS__TOKEN={{ composition_gateway_webmentions_token }}
 GATEWAY_EBAY__CLIENT_ID={{ composition_gateway_ebay_client_id }}
 GATEWAY_EBAY__CLIENT_SECRET={{ composition_gateway_ebay_client_secret }}
 GATEWAY_EBAY__MARKETPLACE={{ composition_gateway_ebay_marketplace }}
-
-GATEWAY_REMINDERS__NOMINATIM_URL={{ composition_gateway_reminders_nominatim_url }}
-
-GATEWAY_REMINDERS_SERVER__BASE_URL={{ composition_gateway_reminders_server_base_url }}
-GATEWAY_REMINDERS_SERVER__BEARER_TOKEN={{ composition_gateway_reminders_server_bearer_token }}
-
-GATEWAY_CONTACTS_SERVER__BASE_URL={{ composition_gateway_contacts_server_base_url }}
-GATEWAY_CONTACTS_SERVER__BEARER_TOKEN={{ composition_gateway_contacts_server_bearer_token }}
 
 GATEWAY_SERVER__HOST=0.0.0.0
 GATEWAY_SERVER__PORT=4000
