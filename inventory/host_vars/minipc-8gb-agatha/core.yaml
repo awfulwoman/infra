@@ -122,7 +122,12 @@ traefik_providers:
 # Each bot is now its own container instead.
 # -------------------------------------------------------------------
 compositions:
-  - hermes-nabu
+  # Being removed (infra#526): this absent run stops and empties the project
+  # (container, compose file, .environment_vars, config/data) but keeps the
+  # entry - and so the DNS records - until a later pass deletes the entry, the
+  # composition_hermes_nabu_* vars and the dataset.
+  - composition: hermes-nabu
+    state: absent
   - hermes-jarvis
   # Moved here from server-64gb-storage on 2026-09-20 so it sits on this
   # host's Docker network, where it can reach hermes-jarvis' API server by
