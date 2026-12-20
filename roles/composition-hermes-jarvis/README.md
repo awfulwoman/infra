@@ -235,7 +235,15 @@ voice sessions at an OpenAI Realtime WebSocket (e.g. malcolm's
 plugin from a pinned commit into `/opt/data/plugins` - the same shape as the
 Conduit plugin above (`--ref` install, pin recorded in Hermes' own
 `.install-metadata.json` so no Hermes updater moves it, re-pin when the
-installed revision differs). The pin is the commit the image's plugin
+installed revision differs). The identifier uses the catalogue's own
+`install_identifier` spelling (Git URL + `#subdir`,
+`hermes_cli/plugin_catalog.py` `PluginCatalogEntry.install_identifier`), so
+the record's `source` matches what the catalogue itself installs, and the
+catalogue's bare-name form is avoided on purpose: an explicit source keeps
+the install on the `--ref` custom-pin path even if the entry is renamed or
+the live catalog check is unavailable. The clone lands in the plugin's
+subdirectory and the record is keyed by the manifest name,
+`hermes-mobile-app-connector`. The pin is the commit the image's plugin
 catalogue v1.0.8 ships (plugin version 2.0.4); the repo publishes no
 Renovate-trackable datasource at commit level, so bumps are manual: read the
 plugin's changelog, pick the commit, change
@@ -377,7 +385,7 @@ choices:
 | `composition_hermes_jarvis_trusted_proxies` | `172.16.0.0/12` | `dashboard.trusted_proxies` - the Docker block Traefik forwards from; never `/0` |
 | `composition_hermes_jarvis_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 | `composition_hermes_jarvis_mobile_app_connector` | `false` | Install the official Hermes mobile connector plugin (pairing + E2EE push) - see Hermes mobile app section |
-| `composition_hermes_jarvis_mobile_app_connector_repo` | `NousResearch/hermes-official-plugins/hermes-mobile-app-connector` | Plugin install source (`owner/repo/subdir`) |
+| `composition_hermes_jarvis_mobile_app_connector_repo` | `https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector` | Plugin install source, the catalogue's own `install_identifier` (Git URL + `#subdir`) |
 | `composition_hermes_jarvis_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
 | `composition_hermes_jarvis_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-jarvis-api.{{ domainname_infra }}` |
 | `composition_hermes_jarvis_manage_config` | `true` | Let Ansible own `config.yaml` |

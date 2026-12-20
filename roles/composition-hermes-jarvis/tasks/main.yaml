@@ -470,10 +470,15 @@
 
 # The official hermes-mobile-app-connector plugin, same shape as the Conduit
 # one above: installed from a pinned commit and re-installed only when the
-# pin differs. The metadata key is the plugin's own name, the stat path its
-# data/plugins directory (see hermes_cli/plugins_cmd_install.py at v1.0.8).
-# The pairing survives the --force reinstall; the phone pairs over the Webapp
-# after signing in.
+# pin differs. Ground truth the install record is judged against, from the
+# v1.0.8 source: _install_plugin_core keys the record by the manifest's
+# name (hermes-mobile-app-connector) and writes pinned: true with
+# revision: <the --ref SHA>; the metadata file lives at
+# $HERMES_HOME/plugins/.install-metadata.json (hermes_cli/plugins_cmd_git.py
+# _install_metadata_path, hermes_cli/plugins_cmd_install.py plugin_name and
+# record). The stat path is therefore its data/plugins directory and the
+# slurp below reads the same key. The pairing survives the --force
+# reinstall; the phone pairs over the Webapp after signing in.
 - name: Check for the mobile app connector plugin
   ansible.builtin.stat:
     path: "{{ composition_config }}/data/plugins/hermes-mobile-app-connector"
