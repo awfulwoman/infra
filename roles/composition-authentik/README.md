@@ -23,6 +23,10 @@ Apps are declared once in `inventory/group_vars/infra/authentik.yaml` (`authenti
 
 To add an app: add an entry to `authentik_oidc_apps` (client secret as a `onepassword_connect` lookup on `App - Authentik`), deploy authentik, then template the app's own config. The blueprint reads each secret from `AUTHENTIK_OIDC_<SLUG>_SECRET` in `.environment_vars` (`!Env`), never from the blueprint file itself.
 
+### Restricting who can use an app
+
+Entries may name `allowed_group`: the blueprint binds that Authentik group, as a group-membership policy binding with `order: 0`, to the application — only members of the group may use the app. Apps without the key behave exactly as today (binding-free, open to every authenticated account). Group bindings are found again on the next apply by `target` + `order`; change `allowed_group` in the entry and the binding updates. Deleting the key from the entry leaves the binding behind — remove it in the UI or with one apply that also drops the binding.
+
 ## Notes
 
 - Redis is gone upstream (2026.x), so there is no Redis sidecar.
