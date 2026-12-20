@@ -4,26 +4,6 @@ composition_name: gateway
 composition_dns_subdomains:
   - gateway
 
-# Malcolm's name in the infra zone that bertha serves, not a Tailscale MagicDNS
-# name. bertha answers it split-horizon, so the same name resolves to whichever
-# address the querying host can actually route to. This keeps the backends
-# working if MagicDNS is ever turned off tailnet-wide, and it removes the
-# dependency on the vaulted tailnet name.
-#
-# This requires Malcolm's Tailscale address to match `host_tailscale_ipv4` in its
-# host_vars, because every managed host resolves through bertha's `tailscale`
-# view (Tailscale claims the `~.` routing domain). `network-tailscale-address`
-# holds Malcolm to that address — see bootstrap-macos-server.
-composition_gateway_malcolm_host: "{{ hostvars['apple-macmini-m4-16gb-malcolm'].host_fqdn }}"
-
-# apple-calendar-server (real Apple Calendar via EventKit) — storage backend for
-# Calendar, running natively on Malcolm (a different host — EventKit needs a macOS
-# GUI session, so it can't run in this container). Reached over the infra zone,
-# not the shared Docker network. Token is shared with system-apple-calendar-server,
-# which provisions this same service. Replaces the old Google Calendar OAuth backend.
-composition_gateway_calendar_server_base_url: "http://{{ composition_gateway_malcolm_host }}:4101"
-composition_gateway_calendar_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Calendar Server', 'gateway token') }}"
-
 # micropub-server: the draft-post tools. The token has the `draft update media`
 # scopes and not `delete`, so the gateway can only create and edit drafts.
 # Empty until the token is made and vaulted; the tools then report "not configured".
@@ -47,26 +27,6 @@ composition_gateway_owntracks_username: ""
 composition_gateway_owntracks_password: ""
 composition_gateway_owntracks_user: charlie
 composition_gateway_owntracks_device: iphone
-
-# Hosted public API (the local composition never worked, see #299).
-# nominatim.org is docs-only; the API lives at nominatim.openstreetmap.org.
-composition_gateway_reminders_nominatim_url: "https://nominatim.openstreetmap.org"
-
-# apple-contacts-server (real macOS Contacts via the Contacts framework) — storage
-# backend for Contacts, running natively on Malcolm (a different host — the
-# Contacts framework needs a macOS GUI session, so it can't run in this container).
-# Reached over the infra zone, not the shared Docker network. Token is shared
-# with system-apple-contacts-server, which provisions this same service.
-composition_gateway_contacts_server_base_url: "http://{{ composition_gateway_malcolm_host }}:4102"
-composition_gateway_contacts_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Contacts Server', 'gateway token') }}"
-
-# apple-reminders-server (real Apple Reminders via EventKit) — storage backend for
-# Reminders, running natively on Malcolm (a different host — EventKit needs a macOS
-# GUI session, so it can't run in this container). Reached over the infra zone,
-# not the shared Docker network. Token is shared with system-apple-reminders-server,
-# which provisions this same service.
-composition_gateway_reminders_server_base_url: "http://{{ composition_gateway_malcolm_host }}:4100"
-composition_gateway_reminders_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Reminders Server', 'gateway token') }}"
 
 # Bearer tokens the server enforces on /mcp, one per calling client. Rendered into
 # GATEWAY_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names the caller

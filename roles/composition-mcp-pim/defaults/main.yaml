@@ -8,10 +8,20 @@ composition_dns_subdomains:
 
 # The three Apple-backed servers run natively on Malcolm (EventKit and the
 # Contacts framework need a macOS GUI session, so none can run in a
-# container). Reached over the infra zone that bertha serves split-horizon,
-# exactly like gateway reached them. Tokens are the same "gateway token"
-# fields — mcp-pim inherited the consumer role when the tools moved here
-# (awfulwoman/meta#76); the field names are historical.
+# container). Tokens are the same "gateway token" fields — mcp-pim inherited
+# the consumer role when the tools moved here (awfulwoman/meta#76); the field
+# names are historical.
+#
+# Malcolm's name in the infra zone that bertha serves, not a Tailscale MagicDNS
+# name. bertha answers it split-horizon, so the same name resolves to whichever
+# address the querying host can actually route to. This keeps the backends
+# working if MagicDNS is ever turned off tailnet-wide, and it removes the
+# dependency on the vaulted tailnet name.
+#
+# This requires Malcolm's Tailscale address to match `host_tailscale_ipv4` in its
+# host_vars, because every managed host resolves through bertha's `tailscale`
+# view (Tailscale claims the `~.` routing domain). `network-tailscale-address`
+# holds Malcolm to that address — see bootstrap-macos-server.
 composition_mcp_pim_malcolm_host: "{{ hostvars['apple-macmini-m4-16gb-malcolm'].host_fqdn }}"
 composition_mcp_pim_reminders_server_base_url: "http://{{ composition_mcp_pim_malcolm_host }}:4100"
 composition_mcp_pim_reminders_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Reminders Server', 'gateway token') }}"
