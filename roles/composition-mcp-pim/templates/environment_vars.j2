@@ -1,0 +1,23 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-pim
+
+MCP_PIM_CALENDAR_SERVER__BASE_URL={{ composition_mcp_pim_calendar_server_base_url }}
+MCP_PIM_CALENDAR_SERVER__BEARER_TOKEN={{ composition_mcp_pim_calendar_server_bearer_token }}
+
+MCP_PIM_REMINDERS_SERVER__BASE_URL={{ composition_mcp_pim_reminders_server_base_url }}
+MCP_PIM_REMINDERS_SERVER__BEARER_TOKEN={{ composition_mcp_pim_reminders_server_bearer_token }}
+
+MCP_PIM_CONTACTS_SERVER__BASE_URL={{ composition_mcp_pim_contacts_server_base_url }}
+MCP_PIM_CONTACTS_SERVER__BEARER_TOKEN={{ composition_mcp_pim_contacts_server_bearer_token }}
+
+MCP_PIM_REMINDERS__NOMINATIM_URL={{ composition_mcp_pim_reminders_nominatim_url }}
+
+MCP_PIM_SERVER__HOST=0.0.0.0
+MCP_PIM_SERVER__PORT=4203
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_pim_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_PIM_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_PIM_USAGE_LOG__PATH={{ composition_mcp_pim_usage_log_container_path }}
