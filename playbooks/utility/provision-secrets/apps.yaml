@@ -45,15 +45,6 @@ provision_items:
       - { label: app key, type: concealed, value: "{{ vault_firefly_app_key }}" }
       - { label: cron token, type: concealed, value: "{{ vault_firefly_cron_token }}" }
       - { label: db password, type: concealed, value: "{{ vault_firefly_db_password }}" }
-  - title: "App - Gateway"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: mcp token, type: concealed, value: "{{ vault_gateway_mcp_token }}" }
-      - { label: mcp token claude, type: concealed, value: "{{ vault_gateway_mcp_token_claude }}" }
-      - { label: mcp token hermes, type: concealed, value: "{{ vault_gateway_mcp_token_hermes }}" }
-      - { label: mcp token laptop, type: concealed, value: "{{ vault_gateway_mcp_token_laptop }}" }
-      - { label: mcp token opencode, type: concealed, value: "{{ vault_gateway_mcp_token_opencode }}" }
   - title: "App - Gitea"
     category: secure_note
     tags: [app, ansible]

@@ -102,7 +102,6 @@ traefik_providers:
   - homeassistant
   - esphome
   - watchyourlan
-  - gateway
   - wildcard-cert
 
 # -------------------------------------------------------------------

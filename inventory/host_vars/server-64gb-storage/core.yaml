@@ -462,7 +462,10 @@ compositions:
   - n8n
   - memorybank
   - mail-archive-server
-  - gateway
+  # Retired (meta#78): its tools moved to the mcp-* servers. Delete this
+  # entry, the dataset and the role after the teardown has run.
+  - composition: gateway
+    state: absent
   - mcp-devops
   - mcp-email
   - mcp-knowledge
