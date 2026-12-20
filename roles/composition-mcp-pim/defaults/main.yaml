@@ -1,0 +1,36 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-pim
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-pim
+
+# The three Apple-backed servers run natively on Malcolm (EventKit and the
+# Contacts framework need a macOS GUI session, so none can run in a
+# container). Reached over the infra zone that bertha serves split-horizon,
+# exactly like gateway reached them. Tokens are the same "gateway token"
+# fields — mcp-pim inherited the consumer role when the tools moved here
+# (awfulwoman/meta#76); the field names are historical.
+composition_mcp_pim_malcolm_host: "{{ hostvars['apple-macmini-m4-16gb-malcolm'].host_fqdn }}"
+composition_mcp_pim_reminders_server_base_url: "http://{{ composition_mcp_pim_malcolm_host }}:4100"
+composition_mcp_pim_reminders_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Reminders Server', 'gateway token') }}"
+composition_mcp_pim_calendar_server_base_url: "http://{{ composition_mcp_pim_malcolm_host }}:4101"
+composition_mcp_pim_calendar_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Calendar Server', 'gateway token') }}"
+composition_mcp_pim_contacts_server_base_url: "http://{{ composition_mcp_pim_malcolm_host }}:4102"
+composition_mcp_pim_contacts_server_bearer_token: "{{ lookup('onepassword_connect', 'App - Apple Contacts Server', 'gateway token') }}"
+
+# Geocoding for create_reminder's location_name. Hosted public API (the local
+# composition never worked, see #299).
+composition_mcp_pim_reminders_nominatim_url: "https://nominatim.openstreetmap.org"
+
+# Bearer tokens the server enforces on /mcp, one per calling client, rendered
+# into MCP_PIM_SERVER__AUTH_TOKENS as `label:secret` pairs. The item is created
+# by provision-secrets/mcp-pim.yaml; until it exists these lookups fail.
+composition_mcp_pim_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token hermes') }}"
+
+# In-container usage-log path; bind-mounted from {{ composition_root }}/logs.
+composition_mcp_pim_usage_log_container_path: /var/log/mcp-pim/usage.jsonl

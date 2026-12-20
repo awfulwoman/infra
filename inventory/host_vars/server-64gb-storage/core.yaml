@@ -115,6 +115,8 @@ zfs:
             policy: high
           mcp-knowledge:
             policy: high
+          mcp-pim:
+            policy: high
           vikunja:
             policy: high
           # Identity provider: every SSO login and app link depends on it.
@@ -458,6 +460,7 @@ compositions:
   - mcp-devops
   - mcp-email
   - mcp-knowledge
+  - mcp-pim
   - paperless-ngx
   - paperless-mcp
   - vikunja

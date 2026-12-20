@@ -64,6 +64,15 @@ if [ -r {{ system_opencode_mcp_knowledge_env_file | quote }} ]; then
 fi
 
 {% endif %}
+{% if system_opencode_mcp_pim %}
+# mcp-pim MCP token (0600 file written by Ansible).
+if [ -r {{ system_opencode_mcp_pim_env_file | quote }} ]; then
+  set -a
+  . {{ system_opencode_mcp_pim_env_file | quote }}
+  set +a
+fi
+
+{% endif %}
 {% if system_opencode_playrunner %}
 # Playrunner API address and the opencode actor's token (0600 file).
 if [ -r {{ system_opencode_playrunner_env_file | quote }} ]; then

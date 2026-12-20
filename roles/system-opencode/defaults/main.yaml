@@ -349,6 +349,15 @@ system_opencode_mcp_knowledge_url: "https://mcp-knowledge.{{ domainname_infra }}
 system_opencode_mcp_knowledge_token: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token opencode') }}"
 system_opencode_mcp_knowledge_env_file: "{{ system_opencode_secrets_dir }}/mcp-knowledge.env"
 
+# --- mcp-pim -----------------------------------------------------------------
+# Calendar, reminders and contacts (https://mcp-pim.<domain>/mcp), split out of
+# gateway (meta#76). Client entry named `pim`. Needs the `App - MCP Pim` item
+# (provision-secrets mcp-pim.yaml) before the role can render its env file.
+system_opencode_mcp_pim: true
+system_opencode_mcp_pim_url: "https://mcp-pim.{{ domainname_infra }}/mcp"
+system_opencode_mcp_pim_token: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token opencode') }}"
+system_opencode_mcp_pim_env_file: "{{ system_opencode_secrets_dir }}/mcp-pim.env"
+
 # --- playrunner ------------------------------------------------------------
 # The playbook runner (https://playrunner.<domain>): agents call its REST API
 # directly with curl — the awfulwoman-playrunner skill in the agents repo is
