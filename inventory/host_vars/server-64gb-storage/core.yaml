@@ -448,7 +448,13 @@ compositions:
   - downloads
   - syncthing
   - karakeep
-  - matrix
+  # Matrix homeserver, being decommissioned (infra#530). The absent run stops
+  # and empties the project (container, compose file, .environment_vars, the
+  # data directory with the homeserver database) but keeps the entry - and so
+  # the DNS records - until a later pass deletes the entry, the
+  # composition_matrix_* vars and the dataset.
+  - composition: matrix
+    state: absent
   - freshrss
   - tubesync
   - podderton

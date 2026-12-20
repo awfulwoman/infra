@@ -107,21 +107,6 @@
     quiet: true
   when: state | default('present') == 'present' and composition_hermes_jarvis_api_server
 
-- name: Assert Matrix connection details are set when the platform is enabled
-  ansible.builtin.assert:
-    that:
-      - composition_hermes_jarvis_matrix_homeserver | length > 0
-      - composition_hermes_jarvis_matrix_access_token | length > 0
-      - composition_hermes_jarvis_matrix_user_id | length > 0
-    fail_msg: >-
-      composition_hermes_jarvis_matrix is true but homeserver, access token
-      and/or user id is unset. Hermes requires all three
-      (hermes_cli/web_server_messaging.py required_env) - set
-      composition_hermes_jarvis_matrix_homeserver and _user_id, and
-      the 1Password field `App - Matrix` › `hermes jarvis token`.
-    quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_matrix
-
 - name: Assert GitHub App details are set when the App is enabled
   ansible.builtin.assert:
     that:
@@ -378,7 +363,7 @@
 # narrow _PROFILE_MANAGED_ENV_KEYS clear-list, so dropping it from .env
 # does not also strip the inherited value.
 #
-# It is the only key that collides today - MATRIX_*, the MCP tokens and
+# It is the only key that collides today - the MCP tokens and
 # HERMES_DASHBOARD_* (including the OIDC client secret) appear in .env as
 # comments only.
 - name: Stop /opt/data/.env shadowing the API server key from .environment_vars

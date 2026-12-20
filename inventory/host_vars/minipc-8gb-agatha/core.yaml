@@ -128,9 +128,9 @@ compositions:
 # -------------------------------------------------------------------
 # HERMES JARVIS
 # "Jarvis is Charlie's general assistant" - connects to every personal MCP
-# server (the mcp-* split of the retired gateway, meta#72). Own Matrix account: @jarvis:matrix.<domain>, registered against
-# composition-matrix (server-64gb-storage) 2026-09-11. device_id pins the
-# one minted at registration so E2EE keys survive restarts.
+# server (the mcp-* split of the retired gateway, meta#72). Push reaches
+# Charlie's phone through the official Hermes mobile connector (infra#533);
+# Matrix, its former channel, was retired with infra#530.
 # -------------------------------------------------------------------
 composition_hermes_jarvis_dashboard_theme: midnight
 composition_hermes_jarvis_dashboard_font: system-sans
@@ -141,9 +141,8 @@ composition_hermes_jarvis_dashboard_font: system-sans
 # `authentik_oidc_apps['hermes-jarvis']` entry, and the client secret travels
 # in .environment_vars as HERMES_DASHBOARD_OIDC_CLIENT_SECRET (no_log). The
 # connector plugin (official mobile plugin, pinned commit) handles pairing and
-# end-to-end encrypted push previews, so the Conduit plugin and its speech
-# server are gone (infra#532). Matrix stays as it is below until infra#530
-# removes it.
+# end-to-end encrypted push previews; it replaced the Conduit plugin and its
+# speech server (infra#532) and the Matrix platform (infra#530).
 composition_hermes_jarvis_webapp: true
 composition_hermes_jarvis_oidc: true
 composition_hermes_jarvis_mobile_app_connector: true
@@ -290,13 +289,10 @@ composition_hermes_jarvis_git_github_login: "{{ lookup('onepassword_connect', 'E
 # container, so both directions sync without permission conflicts.
 composition_hermes_jarvis_share_dir: "/{{ compositions_dataset }}/syncthing/data/Jarvis"
 
-composition_hermes_jarvis_matrix: true
-composition_hermes_jarvis_matrix_homeserver: "https://matrix.{{ domainname_infra }}"
-composition_hermes_jarvis_matrix_user_id: "@jarvis:matrix.{{ domainname_infra }}"
-composition_hermes_jarvis_matrix_access_token: "{{ lookup('onepassword_connect', 'App - Matrix', 'hermes jarvis token') }}"
-composition_hermes_jarvis_matrix_device_id: "A6ZT7fkulU"
-composition_hermes_jarvis_matrix_allowed_users:
-  - "@awfulwoman:matrix.{{ domainname_infra }}"
+# Matrix is gone (infra#530): cron push now reaches the phone through the
+# official connector plugin; the three jobs whose deliver was the Matrix
+# origin chat move to --deliver local (the connector pushes cron replies
+# itself). The homeserver deploy (state: absent on storage) follows.
 
 # -------------------------------------------------------------------
 # ZFS POLICY
