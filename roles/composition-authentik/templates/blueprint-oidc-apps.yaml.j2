@@ -36,4 +36,18 @@ entries:
     attrs:
       name: {{ app.name }}
       provider: !KeyOf provider-{{ slug }}
+{% if app.allowed_group is defined and app.allowed_group | length > 0 %}
+  - model: authentik_policies.policybinding
+    identifiers:
+      # target + order is the lookup an existing PolicyBinding is found by: it
+      # has no name field, and the bound object (group here) goes in attrs.
+      target: !Find [authentik_core.application, [slug, {{ slug }}]]
+      order: 0
+    attrs:
+      # Group-membership binding: only members of this group may use the app
+      # (authentik_policies.models.PolicyBinding.passes is is_member). Superusers
+      # keep implicit access regardless. An app without allowed_group has no
+      # binding and stays open to every authenticated account.
+      group: !Find [authentik_core.group, [name, {{ app.allowed_group }}]]
+{% endif %}
 {% endfor %}
