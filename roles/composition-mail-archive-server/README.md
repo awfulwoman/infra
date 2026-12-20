@@ -2,7 +2,7 @@
 
 [mail-archive-server](https://github.com/awfulwoman/mail-archive-server) is a multi-account mail archive: it syncs IMAP mailboxes into a local Maildir with mbsync and serves fast search over the result (full text, sender, date range, attachment presence) as a REST API. Sync and index are one deployable unit, run from the published `ghcr.io/awfulwoman/mail-archive-server` image.
 
-Deliberately unreachable from outside: no Traefik labels, no published port, no DNS. It shares the compositions Docker bridge network with `composition-gateway`, its only consumer, which reads it at `http://mail-archive-server:4103` with a bearer token. The access token is the actual security boundary — the service serves every account by default.
+Deliberately unreachable from outside: no Traefik labels, no published port, no DNS. It shares the compositions Docker bridge network with `composition-mcp-email`, its only consumer, which reads it at `http://mail-archive-server:4103` with a bearer token. The access token is the actual security boundary — the service serves every account by default.
 
 ## Variables
 

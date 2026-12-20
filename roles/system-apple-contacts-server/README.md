@@ -3,7 +3,7 @@
 This role installs [`apple-contacts-server`](https://github.com/awfulwoman/apple-contacts-server)
 as a per-user LaunchAgent on this host. It is a small authorized REST API in
 front of the real macOS Contacts app, through the `Contacts` framework.
-[`composition-gateway`](../composition-gateway) uses it as its contacts
+[`composition-mcp-pim`](../composition-mcp-pim) uses it as its contacts
 backend, in place of the earlier Radicale/CardDAV backend.
 
 ## Requirements
@@ -76,7 +76,7 @@ once. It does not recur after `uv sync` or Python upgrades.
 ## Reaching it from Gateway
 
 Gateway runs on `server-64gb-storage`, a different host, so this server is not
-reachable over a shared Docker network. `composition-gateway` reaches it over
+reachable over a shared Docker network. `composition-mcp-pim` reaches it over
 the infra zone that bertha serves, at
 `apple-macmini-m4-16gb-malcolm.xberg.ber.{{ domainname_infra }}`. There is no
 public DNS registration and no Traefik, since Malcolm runs no composition

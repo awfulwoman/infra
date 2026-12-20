@@ -2,7 +2,7 @@
 composition_name: mail-archive-server
 
 # Deliberately never exposed through Traefik or a published port. It shares the
-# compositions' Docker bridge network with composition-gateway on the same host,
+# compositions' Docker bridge network with composition-mcp-email on the same host,
 # and is reached at
 # http://mail-archive-server:{{ composition_mail_archive_server_port }} from
 # there — never given a route to the outside. The empty list is still required:

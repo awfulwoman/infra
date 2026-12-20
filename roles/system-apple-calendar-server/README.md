@@ -6,7 +6,7 @@ front of the real macOS Calendar app, through `EventKit`.
 
 It is the sibling of [`system-apple-reminders-server`](../system-apple-reminders-server)
 and [`system-apple-contacts-server`](../system-apple-contacts-server).
-It acts as the calendar backend for [`composition-gateway`](../composition-gateway).
+It acts as the calendar backend for [`composition-mcp-pim`](../composition-mcp-pim).
 It supports multiple calendars: `GET /calendars`, filtering by calendar, and
 writes to named calendars.
 
