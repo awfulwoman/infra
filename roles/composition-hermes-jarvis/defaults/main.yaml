@@ -265,11 +265,24 @@ composition_hermes_jarvis_conduit_speech_voice: ""
 # the role declares.
 # -------------------------------------------------------------------
 composition_hermes_jarvis_mobile_app_connector: false
-composition_hermes_jarvis_mobile_app_connector_repo: NousResearch/hermes-official-plugins/hermes-mobile-app-connector
+# Install identifier, byte-identical to the catalogue's own
+# PluginCatalogEntry.install_identifier at v1.0.8
+# (hermes_cli/plugin_catalog.py: repo#subdir where repo is the entry's Git
+# URL). hermes_cli/plugins_cmd.py _resolve_git_url() splits it into the
+# clone URL and the subdirectory, and _install_plugin_core() clones the
+# repo, sparse-checks out the subdirectory, and reads the plugin manifest
+# inside it. The bare catalog name would do the same via
+# install_catalog_entry(); the explicit source keeps the install on the
+# --ref custom-pin path even if the entry is renamed or the live catalog
+# is unavailable.
+composition_hermes_jarvis_mobile_app_connector_repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector"
 # Full 40-char commit SHA to install. This is the pin the v1.0.8 catalogue
 # ships (plugin version 2.0.4); Renovate has no datasource that tracks a
 # repo's HEAD commit, so bumps are manual by design: read the plugin's
-# changelog, pick the commit, change this.
+# changelog, pick the commit, change this. The install record lands under the
+# manifest's name, hermes-mobile-app-connector, with pinned: true and
+# revision: <sha> (hermes_cli/plugins_cmd_install.py, requested_revision from
+# --ref), so the next run's re-pin check reads a match and is a no-op.
 composition_hermes_jarvis_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
 
 # -------------------------------------------------------------------
