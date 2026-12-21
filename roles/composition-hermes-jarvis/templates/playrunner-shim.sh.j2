@@ -11,21 +11,165 @@
 #   playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
 #     -H "Authorization: Bearer $PLAYRUNNER_TOKEN" ...
 #
-# Mirrors gh-shim.sh (rotating secret on the data volume, shim on PATH);
-# see README.md#playrunner.
+# The api builtin wraps that pattern: "playrunner api METHOD /path [curl
+# args...]" lets this shell compose the header itself, so callers never
+# expand the token in their own command line. Mirrors gh-shim.sh (rotating
+# secret on the data volume, shim on PATH); see README.md#playrunner.
 set -euo pipefail
 
 ENV_FILE=/opt/data/.playrunner.env
+
+# Discovery first: --help/-h/help print a fixed usage block on stdout and
+# exit 0, before any env file is touched - help is what you reach for while
+# debugging a missing file, so it must not depend on one.
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    --help|-h|help)
+      cat <<'USAGE'
+usage: playrunner <command> [args...]
+   or: playrunner api METHOD /path [extra curl args...]
+
+The shim sources /opt/data/.playrunner.env fresh per call (PLAYRUNNER_API,
+PLAYRUNNER_TOKEN - they never exist in the shell that invoked playrunner),
+then execs <command> with the pair set. Scripts and non-interactive callers
+keep that plain exec behaviour unchanged.
+
+Built-ins:
+  playrunner --help | -h | help      this block
+  playrunner api METHOD /path [extra curl args...]
+                                     curl wrapped by the shim: this shell
+                                     composes the base URL and the
+                                     Authorization header from the freshly
+                                     sourced env file, so the caller never
+                                     expands $PLAYRUNNER_TOKEN itself
+                                     (an outer expansion is usually empty
+                                     or stale => 401). Defaults to curl
+                                     -sS -m 20; extra args are appended
+                                     and win (pass your own -m 40 for run
+                                     POSTs, since the controller acks
+                                     only after its git work):
+
+    playrunner api GET /api/v1/playbooks
+    playrunner api POST /api/v1/playbooks/{path}/run -m 40 \
+      -H 'Content-Type: application/json' \
+      -d '{"playbook": {"limit": ["minipc-8gb-camina"], "check": true}}'
+
+Controller API (playrunner controller; openapi.json lists routes but does
+not document the POST body - this block is the discovery surface):
+
+  GET  /healthz                      liveness (health is /healthz, there is
+                                     no /api/v1/health)
+  GET  /openapi.json                 machine-readable route list
+  GET  /api/v1/info                  build + actor info, allowed
+                                     extra_vars, timeout bounds
+                                     (60..7200, default 1800)
+  GET  /api/v1/playbooks             addressable playbook paths
+  GET  /api/v1/playbooks/{path}      metadata: descriptions, tags, hosts,
+                                     requires_limit, active_run, last_run
+  POST /api/v1/playbooks/{path}/run  start a run (body contract below)
+  GET  /api/v1/runs/{id}             run status (failed runs: "rc": 2)
+  GET  /api/v1/runs/{id}/log         full output; failure cause is the
+                                     FIRST "FAILED! =>" or "fatal:" line
+  GET  /api/v1/runs/{id}/events      event stream; fetch first, then tail
+                                     with ?after=<last sequence>
+  POST /api/v1/runs/{id}/cancel      cancel the run
+
+POST body contract (validated by src/playrunner/body.py in
+awfulwoman/playrunner; exactly these two top-level options, unknown keys
+are rejected):
+
+  {"playbook": {"tags": [], "limit": [], "check": false,
+                "extra_vars": {}},
+   "run": {"timeout_seconds": 1800, "idempotency_key": ""}}
+
+  - tags              list of non-empty playbook tag strings (max 20)
+  - limit             host names; required for hosts: all playbooks
+  - check             boolean; check mode still takes host locks
+  - extra_vars        scalar values only; the key must be on the allowlist
+                      shown by GET /api/v1/info (today:
+                      target_composition, playrunner_service); never
+                      secrets, they persist into run logs
+  - timeout_seconds   integer, within the bounds GET /api/v1/info shows
+  - idempotency_key   dedupes retries: same key + same body returns the
+                      existing run (200), so suffix fresh keys -a, -b, -c
+                      per logical attempt; same key with a changed body
+                      is rejected as idempotency_mismatch
+
+Operational notes:
+  - The POST is acked only after the controller's git work completes, so
+    use generous client timeouts, e.g. curl -m 40.
+  - A failed run shows "rc": 2 in status; the cause lives in the /log
+    text, first "FAILED! =>" / "fatal:" match wins.
+  - A 409 hosts_locked names the holders in detail.active_runs[]; watch
+    or cancel the runs rather than retry-looping.
+
+Quoting: the env file is sourced INSIDE the shim, so expanding
+$PLAYRUNNER_TOKEN in your own command line usually evaluates it too early
+(thus an empty or stale value => 401). Prefer the api builtin above; when
+you need curl shapes the builtin does not express, hand the expansion to a
+shell inside the shim:
+
+  playrunner bash -c 'curl -sS -m 40 \
+    "$PLAYRUNNER_API/api/v1/playbooks" \
+    -H "Authorization: Bearer $PLAYRUNNER_TOKEN"'
+
+Single quotes around the bash -c payload keep the outer shell from
+touching the variables.
+USAGE
+      exit 0
+      ;;
+  esac
+fi
+
 if [ ! -r "$ENV_FILE" ]; then
   echo "playrunner: $ENV_FILE missing or unreadable" >&2
   exit 2
 fi
 if [ "$#" -eq 0 ]; then
   echo "usage: playrunner <command> [args...]" >&2
+  echo "see: playrunner --help" >&2
   exit 2
 fi
 set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+
+# api builtin: this shell composes the URL and the Authorization header
+# from the freshly sourced env file, so callers never expand the token in
+# their own command line (an outer-shell expansion happens before this
+# shim runs and usually yields an empty or stale value - the infamous 401).
+# Secrets stay inside this shim and the exec'd curl only: nothing is
+# exported, echoed or logged here.
+if [ "$1" = "api" ]; then
+  pr_usage() {
+    echo "usage: playrunner api METHOD /path [extra curl args...]" >&2
+    exit 2
+  }
+  [ "$#" -ge 3 ] || pr_usage
+  case "$2" in
+    "" ) pr_usage ;;
+  esac
+  case "$3" in
+    /* ) ;;
+    * ) echo "playrunner api: PATH must start with / (got: $3)" >&2; exit 2 ;;
+  esac
+  if [ -z "${PLAYRUNNER_API:-}" ]; then
+    echo "playrunner api: PLAYRUNNER_API missing after sourcing $ENV_FILE" >&2
+    exit 2
+  fi
+  if [ -z "${PLAYRUNNER_TOKEN:-}" ]; then
+    echo "playrunner api: PLAYRUNNER_TOKEN missing after sourcing $ENV_FILE" >&2
+    exit 2
+  fi
+  method=$2
+  path=$3
+  shift 3
+  # Modest default timeout; appending e.g. -m 40 overrides it (curl wins
+  # with the last occurrence).
+  exec curl -sS -m 20 \
+    -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
+    -X "$method" "$PLAYRUNNER_API$path" "$@"
+fi
+
 exec "$@"
