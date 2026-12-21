@@ -2,14 +2,14 @@
 # {{ ansible_managed }}
 #
 # Mints a 1-hour GitHub App installation token and writes it atomically to
-# {{ composition_hermes_jarvis_github_token_file }}. Runs on the host (systemd
+# {{ composition_hermes_github_token_file }}. Runs on the host (systemd
 # timer), never in the container: the App private key is not mounted there.
 set -euo pipefail
 
-APP_ID={{ composition_hermes_jarvis_github_app_id | quote }}
-INSTALLATION_ID={{ composition_hermes_jarvis_github_app_installation_id | quote }}
-KEY_FILE={{ composition_hermes_jarvis_github_app_key_file | quote }}
-TOKEN_FILE={{ composition_hermes_jarvis_github_token_file | quote }}
+APP_ID={{ composition_hermes_github_app_id | quote }}
+INSTALLATION_ID={{ composition_hermes_github_app_installation_id | quote }}
+KEY_FILE={{ composition_hermes_github_app_key_file | quote }}
+TOKEN_FILE={{ composition_hermes_github_token_file | quote }}
 
 base64url() { openssl base64 | tr -d '\n=' | tr '+/' '-_'; }
 

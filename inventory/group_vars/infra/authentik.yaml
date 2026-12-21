@@ -27,3 +27,13 @@ authentik_oidc_apps:
     # IdP assignment rules). authentik Admins is Authentik's default superuser
     # group - the owner's account must remain in it for sign-in to work.
     allowed_group: "authentik Admins"
+  hermes:
+    name: Hermes
+    # The renamed composition-hermes role (agatha's fresh-install twin on
+    # server-64gb-storage during the transfer window). Same callback shape:
+    # webapp.public_url + /auth/callback, derived from the hermes subdomain.
+    redirect_uris:
+      - "https://hermes.{{ domainname_infra }}/auth/callback"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'hermes client secret') }}"
+    # Same reasoning as hermes-jarvis above: owner-only sign-in.
+    allowed_group: "authentik Admins"

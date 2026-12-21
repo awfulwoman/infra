@@ -84,6 +84,11 @@ zfs:
           # else. See meta#6.
           mail-archive-server:
             policy: critical
+          # Agent state - sessions, memories, cron, skills - is irreplaceable:
+          # onsite replication plus the restic offsite copy (ADR-0002). Same
+          # policy as agatha's hermes-jarvis dataset.
+          hermes:
+            policy: critical
 
           # Worth a second copy, but GitHub, the fediverse or a re-sync
           # already holds a version of it.
@@ -359,6 +364,10 @@ reverseproxy_use_letsencrypt: false
 reverseproxy_wildcard_cert: true
 traefik_providers:
   - wildcard-cert
+# composition-hermes lives on its own bridge (hermes-net) instead of the
+# shared default network; Traefik joins it so the Webapp/API routes work.
+reverseproxy_extra_networks:
+  - hermes-net
 
 # -------------------------------------------------------------------
 # SYNCTHING
@@ -410,6 +419,28 @@ zfs_nfs_exports:
 composition_silo_history_import: false
 
 # -------------------------------------------------------------------
+# HERMES (fresh install, renamed role composition-hermes)
+# Fresh start: no data is carried over from agatha's hermes-jarvis (memories,
+# skills, sessions, MCP state transfer is a later, deliberate step - as are
+# resource mounts like the /opt/share syncthing folder). What is enabled is
+# what makes the install usable on day one: Webapp + OIDC for browser/iOS,
+# the mobile connector for pairing, and the agent tooling (GitHub App + gh +
+# playrunner shim). The knuspr proxy stays off until its manual oauth.json
+# state is copied over. The API server stays off (extra_vars and callers are
+# re-evaluated at cutover).
+# -------------------------------------------------------------------
+# Isolated from the shared default network: a dedicated bridge only this
+# container (and the host's Traefik) sit on. See the role README.
+composition_hermes_network: hermes-net
+composition_hermes_webapp: true
+composition_hermes_oidc: true
+composition_hermes_mobile_app_connector: true
+composition_hermes_github_app: true
+composition_hermes_gh: true
+composition_hermes_playrunner: true
+composition_hermes_knuspr_proxy: false
+
+# -------------------------------------------------------------------
 # COMPOSITIONS
 # Internal DNS for this host is derived from this list by the dns_records
 # filter (roles/infra-named), for every composition except the two above.
@@ -428,6 +459,17 @@ compositions:
     state: absent
   - logtide
   - logtide-agent
+  # Renamed Hermes role (composition-hermes-jarvis -> composition-hermes):
+  # fresh install on this host - agatha's hermes-jarvis instance stays live
+  # until its data is transferred and both are cut over. List order matters:
+  # hermes creates its dedicated hermes-net bridge, which this host's
+  # reverse proxy joins (reverseproxy_extra_networks below), so hermes must
+  # come before reverseproxy. hermes-api is deliberately withheld while the
+  # fresh install's API server is off - one red Gatus monitor for nothing;
+  # add the label when the API comes on.
+  - composition: hermes
+    labels:
+      - hermes
   - composition: reverseproxy
     labels:
       - "traefik-{{ host_name }}"

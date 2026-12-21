@@ -23,6 +23,12 @@ reverseproxy_wildcard_cert_dir: /etc/ssl/internal-wildcard
 # Traefik picks by SNI and the internal wildcard stays the default.
 reverseproxy_extra_cert_dirs: []
 reverseproxy_whoami: false
+# Optional extra Docker networks (host-scoped) to join in addition to the
+# shared default. external: compose only attaches them. The use case: a
+# composition deliberately isolated from shared-default east-west traffic
+# (composition-hermes keeps its own bridge hermes-net) still needs this
+# proxy to reach it for its published routes.
+reverseproxy_extra_networks: []
 reverseproxy_traefik_domain: "traefik-{{ host_name }}.{{ domainname_infra }}"
 
 # VM routes - Proxy to services running on VMs (internal NAT network)

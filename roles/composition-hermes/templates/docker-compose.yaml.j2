@@ -23,21 +23,21 @@ services:
       # config.yaml, .env, memories, skills, cron, sessions, logs - lives on
       # the compositions dataset instead, so ZFS snapshots cover it.
       - "{{ composition_config }}/data:/opt/data"
-{% if composition_hermes_jarvis_share_dir | length > 0 %}
-      # Bidirectional syncthing folder (composition_hermes_jarvis_share_dir):
+{% if composition_hermes_share_dir | length > 0 %}
+      # Bidirectional syncthing folder (composition_hermes_share_dir):
       # work the agent produces for Charlie, and files dropped in for it.
       # Same host user as the syncthing container, so ownership interops.
-      - "{{ composition_hermes_jarvis_share_dir }}:/opt/share"
+      - "{{ composition_hermes_share_dir }}:/opt/share"
 {% endif %}
       - /etc/localtime:/etc/localtime:ro
-{% if composition_hermes_jarvis_gh %}
+{% if composition_hermes_gh %}
       # Shim on PATH: loads the rotating App token, then runs /opt/data/bin/gh-real.
-      - "{{ composition_hermes_jarvis_gh_shim }}:/usr/local/bin/gh:ro"
+      - "{{ composition_hermes_gh_shim }}:/usr/local/bin/gh:ro"
 {% endif %}
-{% if composition_hermes_jarvis_playrunner %}
+{% if composition_hermes_playrunner %}
       # Shim on PATH: sources the vault-rendered playrunner env file fresh on
       # every call, then runs the given command (see README.md#playrunner).
-      - "{{ composition_hermes_jarvis_playrunner_shim }}:/usr/local/bin/playrunner:ro"
+      - "{{ composition_hermes_playrunner_shim }}:/usr/local/bin/playrunner:ro"
 {% endif %}
     labels:
       - "traefik.enable=true"
@@ -49,36 +49,36 @@ services:
 {% endif %}
       # The Gateway Webapp listener (0.0.0.0 inside the container, no host port).
       # It serves the browser UI and the Hermes mobile app, behind its own
-      # sign-in gate (self-hosted OIDC when composition_hermes_jarvis_oidc is on).
-      - "traefik.http.services.{{ composition_name }}.loadbalancer.server.port={{ composition_hermes_jarvis_webapp_port }}"
-{% if composition_hermes_jarvis_api_server %}
+      # sign-in gate (self-hosted OIDC when composition_hermes_oidc is on).
+      - "traefik.http.services.{{ composition_name }}.loadbalancer.server.port={{ composition_hermes_webapp_port }}"
+{% if composition_hermes_api_server %}
       - "traefik.http.routers.{{ composition_name }}-api.rule=Host(`{{ composition_dns_subdomains[1] }}.{{ domainname_infra }}`)"
       - "traefik.http.routers.{{ composition_name }}-api.tls=true"
 {% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
       - "traefik.http.routers.{{ composition_name }}-api.tls.certresolver=letsencrypt"
 {% endif %}
       - "traefik.http.routers.{{ composition_name }}-api.service={{ composition_name }}-api"
-      - "traefik.http.services.{{ composition_name }}-api.loadbalancer.server.port={{ composition_hermes_jarvis_api_server_port }}"
+      - "traefik.http.services.{{ composition_name }}-api.loadbalancer.server.port={{ composition_hermes_api_server_port }}"
 {% endif %}
-{% if composition_hermes_jarvis_knuspr_proxy | default(false) %}
+{% if composition_hermes_knuspr_proxy | default(false) %}
       # Knuspr MCP auth proxy: Gatus monitors the proxy through this
       # path-scoped router (/healthz only). /mcp is loopback-only inside
       # the container and deliberately has NO Traefik route.
       - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.rule=Host(`knuspr.{{ domainname_infra }}`) && PathPrefix(`/healthz`)"
       - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.tls=true"
       - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.service={{ composition_name }}-knuspr-healthz"
-      - "traefik.http.services.{{ composition_name }}-knuspr-healthz.loadbalancer.server.port={{ composition_hermes_jarvis_knuspr_proxy_port }}"
+      - "traefik.http.services.{{ composition_name }}-knuspr-healthz.loadbalancer.server.port={{ composition_hermes_knuspr_proxy_port }}"
 {% endif %}
     networks:
-      - "{{ default_docker_network }}"
-{% if composition_hermes_jarvis_webapp %}
+      - "{{ composition_hermes_network }}"
+{% if composition_hermes_webapp %}
     # Debian trixie image: bash is present, so probe the socket rather than
     # fetching a URL. Every Webapp path answers 401 until you sign in, so an
     # HTTP check would have to treat an auth failure as healthy.
     # start_period is generous: s6 runs the cont-init.d scripts (chown of
     # /opt/data, profile reconcile) before the gateway comes up.
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/{{ composition_hermes_jarvis_webapp_port }}'"]
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/{{ composition_hermes_webapp_port }}'"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -86,5 +86,9 @@ services:
 {% endif %}
 
 networks:
-  "{{ default_docker_network }}":
+  "{{ composition_hermes_network }}":
+    # Created by the ensure task in tasks/main.yaml (on hosts that opt into a
+    # dedicated bridge under a custom name, the host's reverse proxy joins it
+    # via reverseproxy_extra_networks); external keeps compose from ever
+    # pruning it out from under Traefik.
     external: true

@@ -45,7 +45,7 @@
 # a teardown must not leave the actor token behind.
 - name: Remove the playrunner client env file
   ansible.builtin.file:
-    path: "{{ composition_hermes_jarvis_playrunner_env_file }}"
+    path: "{{ composition_hermes_playrunner_env_file }}"
     state: absent
   when: state | default('present') == 'absent'
 
@@ -74,61 +74,62 @@
 - name: Assert the Webapp sign-in is set up when OIDC is enabled
   ansible.builtin.assert:
     that:
-      - composition_hermes_jarvis_webapp
-      - composition_hermes_jarvis_oidc_app in authentik_oidc_apps
-      - authentik_oidc_apps[composition_hermes_jarvis_oidc_app].client_secret | length > 0
-      - composition_hermes_jarvis_oidc_client_secret | length > 0
-      - composition_hermes_jarvis_trusted_proxies | length == 0 or composition_hermes_jarvis_trusted_proxies not in ['*', '0.0.0.0/0', '::/0']
+      - composition_hermes_webapp
+      - composition_hermes_oidc_app in authentik_oidc_apps
+      - authentik_oidc_apps[composition_hermes_oidc_app].client_secret | length > 0
+      - composition_hermes_oidc_client_secret | length > 0
+      - composition_hermes_trusted_proxies | length == 0 or composition_hermes_trusted_proxies not in ['*', '0.0.0.0/0', '::/0']
     fail_msg: >-
-      composition_hermes_jarvis_oidc is true but the Webapp is off, the
-      `authentik_oidc_apps` entry `{{ composition_hermes_jarvis_oidc_app }}`
+      composition_hermes_oidc is true but the Webapp is off, the
+      `authentik_oidc_apps` entry `{{ composition_hermes_oidc_app }}`
       is missing, or its client_secret is unset. Add the entry to
       inventory/group_vars/infra/authentik.yaml (see infra#533) and, on 1Password
-      `App - Authentik`, generate the `hermes-jarvis client secret` field by
-      running provision-secrets with subject=authentik-hermes-jarvis. The
+      `App - Authentik`, generate the `{{ composition_hermes_oidc_app }} client
+      secret` field by running provision-secrets with
+      subject=authentik-{{ composition_hermes_oidc_app }}. The
       Webapp binds beyond loopback so Traefik can reach it, and Hermes fails
       closed unless an auth provider is configured, so OIDC also needs
-      composition_hermes_jarvis_webapp and trusted_proxies must stay bounded
+      composition_hermes_webapp and trusted_proxies must stay bounded
       (never `*`, `0.0.0.0/0` or `::/0`).
     quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_oidc
+  when: state | default('present') == 'present' and composition_hermes_oidc
 
 - name: Assert the mobile app connector has a Webapp to pair through
   ansible.builtin.assert:
     that:
-      - composition_hermes_jarvis_webapp
+      - composition_hermes_webapp
     fail_msg: >-
-      composition_hermes_jarvis_mobile_app_connector is true but the Gateway
+      composition_hermes_mobile_app_connector is true but the Gateway
       Webapp is off. The mobile apps sign in and pair over the Webapp listener,
-      so set composition_hermes_jarvis_webapp (and the sign-in provider that a
+      so set composition_hermes_webapp (and the sign-in provider that a
       non-loopback Webapp requires) as well.
     quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector
+  when: state | default('present') == 'present' and composition_hermes_mobile_app_connector
 
 - name: Assert API server key is set when the API server is enabled
   ansible.builtin.assert:
     that:
-      - composition_hermes_jarvis_api_server_key | length > 0
+      - composition_hermes_api_server_key | length > 0
     fail_msg: >-
-      composition_hermes_jarvis_api_server is true but no key is set. Without
+      composition_hermes_api_server is true but no key is set. Without
       API_SERVER_KEY anything on {{ default_docker_network }} could drive the
       agent. Set the 1Password field `App - Hermes Jarvis` › `api server key`.
     quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_api_server
+  when: state | default('present') == 'present' and composition_hermes_api_server
 
 - name: Assert GitHub App details are set when the App is enabled
   ansible.builtin.assert:
     that:
-      - composition_hermes_jarvis_github_app_slug | length > 0
-      - composition_hermes_jarvis_github_app_id | length > 0
-      - composition_hermes_jarvis_github_app_installation_id | length > 0
+      - composition_hermes_github_app_slug | length > 0
+      - composition_hermes_github_app_id | length > 0
+      - composition_hermes_github_app_installation_id | length > 0
       - lookup('onepassword_connect', 'External - GitHub', 'app private key') | length > 0
-      - composition_hermes_jarvis_github_app or not composition_hermes_jarvis_gh
+      - composition_hermes_github_app or not composition_hermes_gh
     fail_msg: >-
-      composition_hermes_jarvis_github_app is true but the App slug, id,
+      composition_hermes_github_app is true but the App slug, id,
       installation id or the GitHub App private key in 1Password is unset.
     quiet: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 # The image remaps its internal `hermes` user to HERMES_UID/HERMES_GID, so the
 # data directory has to be owned by whoever Ansible connects as.
@@ -140,8 +141,8 @@
 
 - name: Set the container uid and gid
   ansible.builtin.set_fact:
-    composition_hermes_jarvis_uid: "{{ ansible_facts.getent_passwd[ansible_user][1] }}"
-    composition_hermes_jarvis_gid: "{{ ansible_facts.getent_passwd[ansible_user][2] }}"
+    composition_hermes_uid: "{{ ansible_facts.getent_passwd[ansible_user][1] }}"
+    composition_hermes_gid: "{{ ansible_facts.getent_passwd[ansible_user][2] }}"
   when: state | default('present') == 'present'
 
 # ----------------------------
@@ -189,15 +190,15 @@
 # root:root and neither the agent runtime nor syncthing could write it.
 - name: Ensure the shared work directory exists
   ansible.builtin.file:
-    path: "{{ composition_hermes_jarvis_share_dir }}"
+    path: "{{ composition_hermes_share_dir }}"
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_share_dir | length > 0
+  when: state | default('present') == 'present' and composition_hermes_share_dir | length > 0
 
 # This container has exactly one Hermes identity: the built-in "default"
-# profile. config.yaml.j2 reads composition_hermes_jarvis_* directly, so no
+# profile. config.yaml.j2 reads composition_hermes_* directly, so no
 # per-call vars are needed here (unlike composition-hermes-agent, which
 # multiplexed several profiles through one container - see README for why
 # that's gone).
@@ -209,7 +210,7 @@
     group: "{{ ansible_user }}"
     # Hermes normalises this file to 0640 on start; match it for idempotency.
     mode: "0640"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_manage_config
+  when: state | default('present') == 'present' and composition_hermes_manage_config
   notify: Restart Hermes
 
 # GitHub App token: key and mint helper on the host (outside the container
@@ -217,21 +218,21 @@
 - name: Deploy the GitHub App private key
   ansible.builtin.copy:
     content: "{{ lookup('onepassword_connect', 'External - GitHub', 'app private key') }}"
-    dest: "{{ composition_hermes_jarvis_github_app_key_file }}"
+    dest: "{{ composition_hermes_github_app_key_file }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
   no_log: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 - name: Deploy the GitHub App token mint helper
   ansible.builtin.template:
     src: mint-github-token.sh.j2
-    dest: "{{ composition_hermes_jarvis_github_mint_helper }}"
+    dest: "{{ composition_hermes_github_mint_helper }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0700"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 - name: Deploy GitHub token systemd units
   become: true
@@ -244,16 +245,16 @@
   loop: [service, timer]
   loop_control:
     loop_var: unit
-  register: _hermes_jarvis_github_units
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+  register: _hermes_github_units
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 - name: Mint the first GitHub token now
   become: true
   ansible.builtin.systemd:
     name: "{{ composition_name }}-github-token.service"
     state: started
-    daemon_reload: "{{ _hermes_jarvis_github_units is changed }}"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+    daemon_reload: "{{ _hermes_github_units is changed }}"
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 - name: Enable the GitHub token refresh timer
   become: true
@@ -261,31 +262,31 @@
     name: "{{ composition_name }}-github-token.timer"
     state: started
     enabled: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_github_app
+  when: state | default('present') == 'present' and composition_hermes_github_app
 
 # gh CLI: static binary on the data volume plus a token-reading shim that the
 # compose file bind-mounts at /usr/local/bin/gh.
 - name: Create the gh bin directory
   ansible.builtin.file:
-    path: "{{ composition_hermes_jarvis_gh_bin_dir }}"
+    path: "{{ composition_hermes_gh_bin_dir }}"
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_gh
+  when: state | default('present') == 'present' and composition_hermes_gh
 
 - name: Check the installed gh version
-  ansible.builtin.command: "{{ composition_hermes_jarvis_gh_bin_dir }}/gh-real --version"
-  register: _hermes_jarvis_gh_current
+  ansible.builtin.command: "{{ composition_hermes_gh_bin_dir }}/gh-real --version"
+  register: _hermes_gh_current
   changed_when: false
   failed_when: false
-  when: state | default('present') == 'present' and composition_hermes_jarvis_gh
+  when: state | default('present') == 'present' and composition_hermes_gh
 
 - name: Install gh
   when:
     - state | default('present') == 'present'
-    - composition_hermes_jarvis_gh
-    - composition_hermes_jarvis_gh_version not in (_hermes_jarvis_gh_current.stdout | default(''))
+    - composition_hermes_gh
+    - composition_hermes_gh_version not in (_hermes_gh_current.stdout | default(''))
   block:
     # Scratch dir, not bin_dir: something else may already have left a `gh`
     # there, and a `creates` guard on it would skip the download.
@@ -293,11 +294,11 @@
       ansible.builtin.tempfile:
         state: directory
         prefix: gh-
-      register: _hermes_jarvis_gh_tmp
+      register: _hermes_gh_tmp
     - name: Download and extract the gh release
       ansible.builtin.unarchive:
-        src: "https://github.com/cli/cli/releases/download/v{{ composition_hermes_jarvis_gh_version }}/gh_{{ composition_hermes_jarvis_gh_version }}_linux_{{ composition_hermes_jarvis_gh_arch }}.tar.gz"
-        dest: "{{ _hermes_jarvis_gh_tmp.path }}"
+        src: "https://github.com/cli/cli/releases/download/v{{ composition_hermes_gh_version }}/gh_{{ composition_hermes_gh_version }}_linux_{{ composition_hermes_gh_arch }}.tar.gz"
+        dest: "{{ _hermes_gh_tmp.path }}"
         remote_src: true
         extra_opts:
           - --strip-components=2
@@ -305,8 +306,8 @@
           - "*/bin/gh"
     - name: Put the binary at its final name
       ansible.builtin.copy:
-        src: "{{ _hermes_jarvis_gh_tmp.path }}/gh"
-        dest: "{{ composition_hermes_jarvis_gh_bin_dir }}/gh-real"
+        src: "{{ _hermes_gh_tmp.path }}/gh"
+        dest: "{{ composition_hermes_gh_bin_dir }}/gh-real"
         remote_src: true
         owner: "{{ ansible_user }}"
         group: "{{ ansible_user }}"
@@ -314,18 +315,18 @@
   always:
     - name: Remove the scratch directory
       ansible.builtin.file:
-        path: "{{ _hermes_jarvis_gh_tmp.path }}"
+        path: "{{ _hermes_gh_tmp.path }}"
         state: absent
-      when: _hermes_jarvis_gh_tmp.path is defined
+      when: _hermes_gh_tmp.path is defined
 
 - name: Deploy the gh shim
   ansible.builtin.template:
     src: gh-shim.sh.j2
-    dest: "{{ composition_hermes_jarvis_gh_shim }}"
+    dest: "{{ composition_hermes_gh_shim }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_gh
+  when: state | default('present') == 'present' and composition_hermes_gh
 
 # The agent's terminal shells are deliberately secrets-free and compose
 # env_file content only lands at container creation, so the pair cannot be
@@ -337,21 +338,21 @@
 - name: Deploy the playrunner client env file
   ansible.builtin.template:
     src: playrunner-env.j2
-    dest: "{{ composition_hermes_jarvis_playrunner_env_file }}"
+    dest: "{{ composition_hermes_playrunner_env_file }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0600"
   no_log: true
-  when: state | default('present') == 'present' and composition_hermes_jarvis_playrunner
+  when: state | default('present') == 'present' and composition_hermes_playrunner
 
 - name: Deploy the playrunner client shim
   ansible.builtin.template:
     src: playrunner-shim.sh.j2
-    dest: "{{ composition_hermes_jarvis_playrunner_shim }}"
+    dest: "{{ composition_hermes_playrunner_shim }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_playrunner
+  when: state | default('present') == 'present' and composition_hermes_playrunner
 
 # The Knuspr MCP auth proxy ships with the role (files/knuspr_mcp_proxy.py)
 # so an instanced teardown cannot lose it; the supervisor inside the
@@ -361,21 +362,21 @@
 # (write it by hand, 0600); it is regenerated by hand after a teardown.
 - name: Create the knuspr proxy bin directory
   ansible.builtin.file:
-    path: "{{ composition_hermes_jarvis_knuspr_proxy_bin | dirname }}"
+    path: "{{ composition_hermes_knuspr_proxy_bin | dirname }}"
     state: directory
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_knuspr_proxy
+  when: state | default('present') == 'present' and composition_hermes_knuspr_proxy
 
 - name: Deploy the knuspr MCP auth proxy
   ansible.builtin.copy:
     src: knuspr_mcp_proxy.py
-    dest: "{{ composition_hermes_jarvis_knuspr_proxy_bin }}"
+    dest: "{{ composition_hermes_knuspr_proxy_bin }}"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_knuspr_proxy
+  when: state | default('present') == 'present' and composition_hermes_knuspr_proxy
 
 - name: Create the knuspr token directory (oauth.json inside is manual runtime state)
   ansible.builtin.file:
@@ -384,16 +385,16 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and composition_hermes_jarvis_knuspr_proxy
+  when: state | default('present') == 'present' and composition_hermes_knuspr_proxy
 
 # The noreply email needs the account's numeric ID; the login alone only
 # works for accounts created before July 2017.
 - name: Look up the GitHub account the agent commits as
   ansible.builtin.uri:
-    url: "https://api.github.com/users/{{ (composition_hermes_jarvis_github_app_slug ~ '%5Bbot%5D') if composition_hermes_jarvis_github_app else composition_hermes_jarvis_git_github_login }}"
+    url: "https://api.github.com/users/{{ (composition_hermes_github_app_slug ~ '%5Bbot%5D') if composition_hermes_github_app else composition_hermes_git_github_login }}"
     return_content: true
-  register: _hermes_jarvis_git_github_user
-  when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
+  register: _hermes_git_github_user
+  when: state | default('present') == 'present' and (composition_hermes_github_app or composition_hermes_git_github_login | length > 0)
 
 # Two copies: /opt/data is HOME for the Hermes processes, but the agent's
 # terminal tool runs with HOME=/opt/data/home, which git reads instead.
@@ -404,15 +405,15 @@
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
     mode: "0755"
-  when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
+  when: state | default('present') == 'present' and (composition_hermes_github_app or composition_hermes_git_github_login | length > 0)
 
 # Half an override would corrupt every future commit; catch it at deploy time.
 - name: Validate the optional commit-identity override
   ansible.builtin.assert:
     that:
-      - (composition_hermes_jarvis_git_user_name | length > 0) == (composition_hermes_jarvis_git_user_email | length > 0)
-    fail_msg: "Set both composition_hermes_jarvis_git_user_name and composition_hermes_jarvis_git_user_email, or neither."
-  when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
+      - (composition_hermes_git_user_name | length > 0) == (composition_hermes_git_user_email | length > 0)
+    fail_msg: "Set both composition_hermes_git_user_name and composition_hermes_git_user_email, or neither."
+  when: state | default('present') == 'present' and (composition_hermes_github_app or composition_hermes_git_github_login | length > 0)
 
 - name: Deploy git config for the agent
   ansible.builtin.template:
@@ -424,7 +425,7 @@
   loop: ["", "home/"]
   loop_control:
     loop_var: gitconfig_dir
-  when: state | default('present') == 'present' and (composition_hermes_jarvis_github_app or composition_hermes_jarvis_git_github_login | length > 0)
+  when: state | default('present') == 'present' and (composition_hermes_github_app or composition_hermes_git_github_login | length > 0)
 
 # hermes_cli/env_loader.py loads /opt/data/.env with override=True, so that
 # file beats the container environment for any key it defines - the reverse
@@ -447,12 +448,24 @@
     path: "{{ composition_config }}/data/.env"
     regexp: '^\s*API_SERVER_KEY\s*='
     state: absent
-  when: state | default('present') == 'present' and composition_hermes_jarvis_api_server
+  when: state | default('present') == 'present' and composition_hermes_api_server
   notify: Restart Hermes
 
 # ----------------------------
 # Start composition
 # ----------------------------
+
+# The joined network must exist before anything references it: this
+# project's compose file declares it external, and on hosts that opt into a
+# dedicated bridge the host's reverse proxy joins it by name
+# (reverseproxy_extra_networks on its host). Plain bridge, same as
+# composition-common creates the shared one. A host that keeps the default
+# gets composition-common's identical ensure as a no-op.
+- name: Ensure the composition Docker network exists
+  community.docker.docker_network:
+    name: "{{ composition_hermes_network }}"
+    state: present
+  when: state | default('present') == 'present'
 
 - name: Start Docker Compose project
   community.docker.docker_compose_v2:
@@ -477,18 +490,18 @@
 - name: Check for the Conduit push plugin
   ansible.builtin.stat:
     path: "{{ composition_config }}/data/plugins/conduit_push"
-  register: _hermes_jarvis_conduit_push
+  register: _hermes_conduit_push
   when: state | default('present') == 'present'
 
 - name: Uninstall the Conduit push plugin (infra#532)
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
     command: hermes plugins remove conduit_push
-  register: _hermes_jarvis_conduit_remove
+  register: _hermes_conduit_remove
   changed_when: true
   when:
     - state | default('present') == 'present'
-    - _hermes_jarvis_conduit_push.stat.exists
+    - _hermes_conduit_push.stat.exists
   notify: Restart Hermes
 
 - name: Remove the Conduit pairing state and app data
@@ -518,54 +531,54 @@
 - name: Check for the mobile app connector plugin
   ansible.builtin.stat:
     path: "{{ composition_config }}/data/plugins/hermes-mobile-app-connector"
-  register: _hermes_jarvis_mobile_connector
-  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector
+  register: _hermes_mobile_connector
+  when: state | default('present') == 'present' and composition_hermes_mobile_app_connector
 
 - name: Read the mobile app connector install metadata
   ansible.builtin.slurp:
     src: "{{ composition_config }}/data/plugins/.install-metadata.json"
-  register: _hermes_jarvis_mobile_install_metadata
+  register: _hermes_mobile_install_metadata
   failed_when: false
-  when: state | default('present') == 'present' and composition_hermes_jarvis_mobile_app_connector and _hermes_jarvis_mobile_connector.stat.exists
+  when: state | default('present') == 'present' and composition_hermes_mobile_app_connector and _hermes_mobile_connector.stat.exists
 
 - name: Set the installed mobile app connector pin state
   ansible.builtin.set_fact:
-    _hermes_jarvis_mobile_revision: >-
-      {{ (_hermes_jarvis_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('revision', '') }}
-    _hermes_jarvis_mobile_pinned: >-
-      {{ (_hermes_jarvis_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('pinned', false) }}
+    _hermes_mobile_revision: >-
+      {{ (_hermes_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('revision', '') }}
+    _hermes_mobile_pinned: >-
+      {{ (_hermes_mobile_install_metadata.content | b64decode | from_json).get('hermes-mobile-app-connector', {}).get('pinned', false) }}
   when:
     - state | default('present') == 'present'
-    - composition_hermes_jarvis_mobile_app_connector
-    - _hermes_jarvis_mobile_install_metadata.content is defined
+    - composition_hermes_mobile_app_connector
+    - _hermes_mobile_install_metadata.content is defined
 
 - name: Install the mobile app connector plugin at the pinned commit
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
     command: >-
-      hermes plugins install {{ composition_hermes_jarvis_mobile_app_connector_repo }}
-      --ref {{ composition_hermes_jarvis_mobile_app_connector_version }} --yes-deps --enable
-  register: _hermes_jarvis_mobile_install
+      hermes plugins install {{ composition_hermes_mobile_app_connector_repo }}
+      --ref {{ composition_hermes_mobile_app_connector_version }} --yes-deps --enable
+  register: _hermes_mobile_install
   changed_when: true
   when:
     - state | default('present') == 'present'
-    - composition_hermes_jarvis_mobile_app_connector
-    - not _hermes_jarvis_mobile_connector.stat.exists
+    - composition_hermes_mobile_app_connector
+    - not _hermes_mobile_connector.stat.exists
   notify: Restart Hermes
 
 - name: Re-pin the mobile app connector plugin to the pinned commit
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
     command: >-
-      hermes plugins install {{ composition_hermes_jarvis_mobile_app_connector_repo }}
-      --ref {{ composition_hermes_jarvis_mobile_app_connector_version }} --force --yes-deps --enable
-  register: _hermes_jarvis_mobile_repin
+      hermes plugins install {{ composition_hermes_mobile_app_connector_repo }}
+      --ref {{ composition_hermes_mobile_app_connector_version }} --force --yes-deps --enable
+  register: _hermes_mobile_repin
   changed_when: true
   when:
     - state | default('present') == 'present'
-    - composition_hermes_jarvis_mobile_app_connector
-    - _hermes_jarvis_mobile_connector.stat.exists
+    - composition_hermes_mobile_app_connector
+    - _hermes_mobile_connector.stat.exists
     - >-
-      _hermes_jarvis_mobile_revision | default('') != composition_hermes_jarvis_mobile_app_connector_version
-      or not (_hermes_jarvis_mobile_pinned | default(false) | bool)
+      _hermes_mobile_revision | default('') != composition_hermes_mobile_app_connector_version
+      or not (_hermes_mobile_pinned | default(false) | bool)
   notify: Restart Hermes

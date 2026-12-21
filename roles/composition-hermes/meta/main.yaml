@@ -1,0 +1,10 @@
+---
+dependencies:
+  # No composition_name pin here on purpose: every identity var
+  # (composition_name, composition_dns_subdomains, the OIDC app slug) is a
+  # parent-role default that a host may override. composition-hermes-jarvis on
+  # agatha keeps its deployed name via host_vars through the rename, while the
+  # storage fresh install takes the hermes defaults; composition-common must
+  # see the same value both sides use. A meta pin would outrank host_vars and
+  # re-path agatha's deployment on its next apply.
+  - role: composition-common

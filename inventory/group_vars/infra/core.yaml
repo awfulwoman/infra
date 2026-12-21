@@ -181,7 +181,7 @@ syncthing_folders:
     rescan_interval: "{{ syncthing_obsidian_rescan_interval }}"
   # Work the agent produces for Charlie - PDFs, markdown, images,
   # spreadsheets - and files she drops in for it. The hermes-jarvis
-  # container bind-mounts the host path (composition_hermes_jarvis_share_dir
+  # container bind-mounts the host path (composition_hermes_share_dir
   # in agatha's host_vars); both containers run as the same host user, so
   # the folder is bidirectional.
   - id: jarvis-share
