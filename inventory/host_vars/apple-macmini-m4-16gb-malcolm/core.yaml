@@ -68,6 +68,11 @@ tcp_monitors_additional:
   - name: speech-to-speech
     host: "{{ host_ipv4 }}"
     port: 8765
+  # TTS Phonon adapter (system-tts-phonon-adapter, Docker on Colima).
+  # Port must match system_tts_phonon_adapter_port.
+  - name: tts-phonon-adapter
+    host: "{{ host_ipv4 }}"
+    port: 8001
 
 # -------------------------------------------------------------------
 # OLLAMA

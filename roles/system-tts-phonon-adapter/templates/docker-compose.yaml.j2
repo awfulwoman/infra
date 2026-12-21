@@ -1,0 +1,39 @@
+# code: language=ansible-jinja
+# OpenAI-format TTS proxy in front of Ollama Phonon.
+# Rendered by roles/system-tts-phonon-adapter; edit the role, not this file.
+name: "system-tts-phonon-adapter"
+services:
+  tts-phonon-adapter:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: "{{ system_tts_phonon_adapter_container_name }}"
+    restart: unless-stopped
+    # Bind the LAN address only, never 0.0.0.0, and do not forward the
+    # port (see README / security posture; Uvicorn's 0.0.0.0 stays inside
+    # the container namespace).
+    ports:
+      - "{{ system_tts_phonon_adapter_bind_host }}:{{ system_tts_phonon_adapter_port }}:8000"
+    environment:
+      TTS_OLLAMA_BASE_URL: "{{ system_tts_phonon_adapter_ollama_base_url }}"
+      TTS_OLLAMA_TIMEOUT: '{{ system_tts_phonon_adapter_ollama_timeout }}'
+      TTS_FFMPEG_TIMEOUT: '{{ system_tts_phonon_adapter_ffmpeg_timeout }}'
+      TTS_RETRIES: '{{ system_tts_phonon_adapter_retries }}'
+      TTS_HEALTH_TIMEOUT: '{{ system_tts_phonon_adapter_health_timeout }}'
+      TTS_STRIP_EMOJIS: "{{ '1' if system_tts_phonon_adapter_strip_emojis else '0' }}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - "-c"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      # Colima VM has finite disk; keep rotated, size-capped logs.
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "3"

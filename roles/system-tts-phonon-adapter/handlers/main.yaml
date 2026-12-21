@@ -1,0 +1,8 @@
+# code: language=ansible
+---
+# Re-apply the Compose project after application/compose file changes.
+- name: Restart tts-phonon-adapter
+  community.docker.docker_compose_v2:
+    project_src: "{{ system_tts_phonon_adapter_base_dir }}"
+    state: restarted
+    build: present

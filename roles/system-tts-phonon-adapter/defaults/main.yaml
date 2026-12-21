@@ -1,0 +1,29 @@
+# code: language=yaml
+---
+# OpenAI-format TTS proxy in front of Ollama's Phonon TTS on this host
+# (English-only). Runs in Docker (Colima on malcolm) so the Hermes
+# gateway's OpenAI-dialect speech calls — voices like "alloy", formats
+# like mp3/opus, which Ollama rejects with 400 — work unmodified.
+# The proxy maps model/voice names, always asks Ollama for WAV and
+# transcodes locally with ffmpeg.
+
+# Bind the LAN address only, never 0.0.0.0, and do not forward the port:
+system_tts_phonon_adapter_bind_host: "{{ host_ipv4 }}"
+system_tts_phonon_adapter_port: 8001
+
+system_tts_phonon_adapter_base_dir: "{{ awfulwoman_opt_dir }}/tts-phonon-adapter"
+system_tts_phonon_adapter_container_name: "tts-phonon-adapter"
+
+# Uvicorn inside the container binds 0.0.0.0:8000; publishing is the only
+# place the LAN bind applies.
+system_tts_phonon_adapter_ollama_base_url: "http://{{ host_ipv4 }}:11434"
+
+# Upstream/timeout tuning (seconds). One retry covers transient blips;
+# 4xx answers from Ollama are never retried.
+system_tts_phonon_adapter_ollama_timeout: 10
+system_tts_phonon_adapter_ffmpeg_timeout: 5
+system_tts_phonon_adapter_health_timeout: 2
+system_tts_phonon_adapter_retries: 1
+
+# Emoji are stripped from synthesis input before it reaches Phonon.
+system_tts_phonon_adapter_strip_emojis: true
