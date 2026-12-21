@@ -334,12 +334,14 @@ composition_hermes_git_user_name: "{{ global_git_user_name }}"
 composition_hermes_git_user_email: "{{ global_git_user_email }}"
 
 # Bidirectional syncthing folder, bind-mounted into the container at
-# /opt/share. The folder is declared inventory-wide (jarvis-share in
-# syncthing_folders); this points at its host path inside the syncthing
-# composition's data volume. The agent's runtime writes work for Charlie
-# there and reads whatever she drops in; same host user as the syncthing
-# container, so both directions sync without permission conflicts.
-composition_hermes_share_dir: "/{{ compositions_dataset }}/syncthing/data/Jarvis"
+# /opt/share. The hermes-share folder is declared inventory-wide; this
+# points at its host path inside the syncthing composition's data
+# volume. The agent's runtime writes work for Charlie there and reads
+# whatever she drops in; same host user as the syncthing container, so
+# both directions sync without permission conflicts. Renamed from
+# jarvis-share (the old Jarvis/ data is still on disk, to be moved over
+# with the deferred transfer).
+composition_hermes_share_dir: "/{{ compositions_dataset }}/syncthing/data/hermes-share"
 
 # Matrix is gone (infra#530): cron push now reaches the phone through the
 # official connector plugin; the three jobs whose deliver was the Matrix

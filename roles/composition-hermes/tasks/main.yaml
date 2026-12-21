@@ -197,6 +197,19 @@
     mode: "0755"
   when: state | default('present') == 'present' and composition_hermes_share_dir | length > 0
 
+# Same root:root race as the share directory above: if the dataset
+# exists but compose deploys before any ownership pass, docker would
+# leave the bind path root:root. The dataset itself is created by
+# system-zfs; this only pins ownership of the mountpoint.
+- name: Ensure the work dataset mount directory exists
+  ansible.builtin.file:
+    path: "{{ composition_hermes_work_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: state | default('present') == 'present' and composition_hermes_work_dir | length > 0
+
 # This container has exactly one Hermes identity: the built-in "default"
 # profile. config.yaml.j2 reads composition_hermes_* directly, so no
 # per-call vars are needed here (unlike composition-hermes-agent, which
