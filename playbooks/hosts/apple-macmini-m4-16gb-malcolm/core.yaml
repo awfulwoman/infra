@@ -30,6 +30,8 @@
     tags: [system, system-tts-pocket-tts]
   - role: system-speech-to-speech
     tags: [system, system-speech-to-speech]
+  - role: system-tts-phonon-adapter
+    tags: [system, system-tts-phonon-adapter]
   - role: system-claude
     tags: [system, system-claude]
   - role: ansible-core
