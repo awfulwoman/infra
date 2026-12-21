@@ -56,7 +56,7 @@
   community.docker.docker_compose_v2:
     project_src: "{{ system_tts_phonon_adapter_base_dir }}"
     state: present
-    build: present
+    build: policy
     recreate: auto
     remove_orphans: true
 
