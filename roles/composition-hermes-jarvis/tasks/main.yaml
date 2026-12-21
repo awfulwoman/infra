@@ -38,6 +38,15 @@
     - github-app.pem
     - gh-shim.sh
     - mint-github-token.sh
+    - playrunner-shim.sh
+  when: state | default('present') == 'absent'
+
+# The env file lives on the data volume and outlives the composition root;
+# a teardown must not leave the actor token behind.
+- name: Remove the playrunner client env file
+  ansible.builtin.file:
+    path: "{{ composition_hermes_jarvis_playrunner_env_file }}"
+    state: absent
   when: state | default('present') == 'absent'
 
 - name: Remove GitHub token timer and units
@@ -317,6 +326,32 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   when: state | default('present') == 'present' and composition_hermes_jarvis_gh
+
+# The agent's terminal shells are deliberately secrets-free and compose
+# env_file content only lands at container creation, so the pair cannot be
+# delivered through either route. Same pattern as gh above: render the
+# secret pair to a 0600 file on the data volume and let the shim (see the
+# compose template) source it fresh on every call. The 1Password lookup
+# resolves at apply time against the field minted in infra#541 - no new
+# field, so no provision run is needed.
+- name: Deploy the playrunner client env file
+  ansible.builtin.template:
+    src: playrunner-env.j2
+    dest: "{{ composition_hermes_jarvis_playrunner_env_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_jarvis_playrunner
+
+- name: Deploy the playrunner client shim
+  ansible.builtin.template:
+    src: playrunner-shim.sh.j2
+    dest: "{{ composition_hermes_jarvis_playrunner_shim }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: state | default('present') == 'present' and composition_hermes_jarvis_playrunner
 
 # The noreply email needs the account's numeric ID; the login alone only
 # works for accounts created before July 2017.

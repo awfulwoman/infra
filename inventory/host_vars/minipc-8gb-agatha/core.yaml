@@ -285,6 +285,9 @@ composition_hermes_jarvis_mcp_env:
 composition_hermes_jarvis_github_app: true
 # gh CLI on the same App token (shim on PATH); see the role README.
 composition_hermes_jarvis_gh: true
+# Playrunner deploys for the agent: shim + vault-rendered env file (the
+# jarvis actor); see the role README.
+composition_hermes_jarvis_playrunner: true
 # Commits and pushes (to the helperbot's own forks) as the helperbot.
 composition_hermes_jarvis_git_github_login: "{{ lookup('onepassword_connect', 'External - GitHub', 'helperbot username') }}"
 # Attribute commits to the owner: the App token still authenticates every

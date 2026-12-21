@@ -34,6 +34,11 @@ services:
       # Shim on PATH: loads the rotating App token, then runs /opt/data/bin/gh-real.
       - "{{ composition_hermes_jarvis_gh_shim }}:/usr/local/bin/gh:ro"
 {% endif %}
+{% if composition_hermes_jarvis_playrunner %}
+      # Shim on PATH: sources the vault-rendered playrunner env file fresh on
+      # every call, then runs the given command (see README.md#playrunner).
+      - "{{ composition_hermes_jarvis_playrunner_shim }}:/usr/local/bin/playrunner:ro"
+{% endif %}
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.{{ composition_name }}.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"

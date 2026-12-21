@@ -125,6 +125,18 @@ composition_hermes_jarvis_gh_arch: "{{ 'arm64' if ansible_architecture in ['aarc
 composition_hermes_jarvis_gh_bin_dir: "{{ composition_config }}/data/bin"
 composition_hermes_jarvis_gh_shim: "{{ composition_root }}/gh-shim.sh"
 
+# Playrunner client. The agent's spawned shells are deliberately
+# secrets-free (.environment_vars never reaches them, and compose env_file
+# content lands only at container creation), so instead a shim bind-mounted
+# at /usr/local/bin/playrunner sources a vault-rendered env file
+# (PLAYRUNNER_API + PLAYRUNNER_TOKEN) fresh on every call and then runs the
+# given command; see README.md#playrunner. Needs the jarvis actor on
+# camina's composition_playrunner_actors (Global - Ansible, "token jarvis").
+composition_hermes_jarvis_playrunner: false
+composition_hermes_jarvis_playrunner_api: "https://playrunner.{{ domainname_infra }}"
+composition_hermes_jarvis_playrunner_env_file: "{{ composition_config }}/data/.playrunner.env"
+composition_hermes_jarvis_playrunner_shim: "{{ composition_root }}/playrunner-shim.sh"
+
 # `hermes setup` writes these into config.yaml; declare them here so the
 # role's template does not drop them on the next play. Empty = omit the key
 # (Hermes uses its own default).
