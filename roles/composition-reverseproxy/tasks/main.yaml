@@ -138,6 +138,9 @@
 - name: Start Docker Compose project
   community.docker.docker_compose_v2:
     project_src: "{{ composition_root }}"
+    # Flag beats the compose file name field and the directory name - see the
+    # pinned name in the template / PR #575.
+    project_name: "reverseproxy"
     state: present
     build: always
     remove_orphans: true

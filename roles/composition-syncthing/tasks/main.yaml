@@ -34,6 +34,10 @@
 - name: Start Docker Compose project
   community.docker.docker_compose_v2:
     project_src: "{{ composition_root }}"
+    # Flag overrides the compose file name field and the directory name, so
+    # the project is always "syncthing" - see the pinned name in the template
+    # and PR #575 for the host-wide composition_name leak this guards against.
+    project_name: "syncthing"
     state: present
     build: always
     remove_orphans: true
