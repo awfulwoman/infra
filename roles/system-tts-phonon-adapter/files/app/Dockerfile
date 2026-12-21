@@ -1,7 +1,7 @@
 # TTS Phonon adapter: OpenAI-format proxy in front of Ollama Phonon.
 # Built via roles/system-tts-phonon-adapter (awfulwoman/infra) with the
 # compose file rendered from that role. Renovate tracks the base image.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # ffmpeg (with libopus/libmp3lame) does the response_format transcoding
 # (wav -> opus/mp3/aac/flac); libopus lives in the debian repo packages.
