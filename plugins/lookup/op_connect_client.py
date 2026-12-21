@@ -4,19 +4,31 @@ Reads one field from one item, by item title. Never returns an empty value:
 every failure raises OpConnectError, naming the title and field, never a value.
 Also finds, creates and replaces whole items (scripts/onepassword.py). Errors
 name the HTTP status and Connect's own message, never a field value.
+
+GET requests are retried when Connect never answers (restart, dropped or
+reset connection): an unattended run must not fail on one lost request.
+Writes are never retried; a POST that reached the server cannot be replayed.
 """
 
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 _VAULT_ID = re.compile(r"^[a-z0-9]{26}$")
 
+_GET_ATTEMPTS = 3  # total tries per GET
+_GET_DELAYS = (1, 2)  # seconds before the 2nd and 3rd try
+
 
 class OpConnectError(Exception):
     pass
+
+
+class OpConnectTransportError(OpConnectError):
+    """Connect never answered; a GET may be retried, a write may not."""
 
 
 def _urllib_request(url, token, method="GET", body=None):
@@ -38,10 +50,29 @@ def _urllib_request(url, token, method="GET", body=None):
             pass
         raise OpConnectError(f"HTTP {err.code} from Connect ({where}){detail}") from None
     except (urllib.error.URLError, OSError, ValueError) as err:
-        raise OpConnectError(f"Connect unreachable or bad reply: {err}") from None
+        raise OpConnectTransportError(f"Connect unreachable or bad reply: {err}") from None
 
 
 _urllib_get = _urllib_request  # kept for callers that import the old name
+
+
+def _sleep(seconds):
+    time.sleep(seconds)
+
+
+def _with_get_retries(http):
+    """Retries idempotent GETs on transport failures; writes stay one-shot."""
+    def retrying(url, token, method="GET", body=None):
+        if method != "GET":
+            return http(url, token, method=method, body=body)
+        for attempt in range(_GET_ATTEMPTS):
+            try:
+                return http(url, token, method=method, body=body)
+            except OpConnectTransportError:
+                if attempt == _GET_ATTEMPTS - 1:
+                    raise
+                _sleep(_GET_DELAYS[attempt])
+    return retrying
 
 
 def _filter(attribute, value):
@@ -56,7 +87,7 @@ class OpConnectClient:
         self.host = host.rstrip("/")
         self.token = token
         self.vault = vault
-        self._http = http
+        self._http = _with_get_retries(http)
         self._vault_id = None
         self._items = {}
 
