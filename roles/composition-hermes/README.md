@@ -81,6 +81,13 @@ The agent talks to Ollama on Malcolm over its OpenAI-compatible endpoint
 provider. `config.yaml` is the only place that carries the model, provider and
 base URL - `LLM_MODEL` in `.env` was removed upstream.
 
+The endpoint is also registered as a named provider (`providers:
+ollama-macmini`, key/name from `composition_hermes_provider_key` /
+`composition_hermes_provider_label`) so the model picker shows
+"Ollama Cloud (via Mac Mini)" instead of the generic "Custom endpoint" the
+bare `custom` provider gets. The identity is the config key, so renaming the
+label later never re-routes sessions.
+
 **Ollama context length.** Hermes refuses to start on a context window under
 64,000 tokens: the system prompt, tool schemas and working conversation state
 do not fit in less. Malcolm sets `OLLAMA_CONTEXT_LENGTH: 8192`, which looks

@@ -35,6 +35,13 @@ composition_hermes_base_url: "{{ llm_default_openai_uri }}"
 # Ollama ignores the key, but the OpenAI client sends one. Not a secret.
 composition_hermes_api_key: "ollama"
 
+# The bare `custom` provider renders as a generic "Custom endpoint" in the
+# model picker. A named user-provider block (config `providers:`) carries a
+# real label instead; its identity is the config key, so renaming the label
+# later never re-routes sessions. Same endpoint and key as above.
+composition_hermes_provider_key: "ollama-macmini"
+composition_hermes_provider_label: "Ollama Cloud (via Mac Mini)"
+
 # Hermes rejects a context window below 64000 at startup: the system prompt,
 # tool schemas and conversation state do not fit in less. Ollama applies its
 # own OLLAMA_CONTEXT_LENGTH on the server side and silently truncates to it,

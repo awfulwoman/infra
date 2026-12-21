@@ -19,9 +19,21 @@
 # Re-check it after bumping the image tag in docker-compose.yaml.j2.
 _config_version: {{ composition_hermes_config_version }}
 
+{% if composition_hermes_provider_key %}
+# Named user provider: the model picker labels this endpoint with
+# `name` instead of the generic "Custom endpoint" the bare `custom`
+# provider gets. Identity is the config key, so a later label rename
+# never re-routes sessions.
+providers:
+  {{ composition_hermes_provider_key }}:
+    name: "{{ composition_hermes_provider_label }}"
+    base_url: "{{ composition_hermes_base_url }}"
+    api_key: "{{ composition_hermes_api_key }}"
+{% endif %}
+
 model:
   default: "{{ composition_hermes_model }}"
-  provider: custom
+  provider: {{ composition_hermes_provider_key | default('custom', true) }}
   base_url: "{{ composition_hermes_base_url }}"
   api_key: "{{ composition_hermes_api_key }}"
   context_length: {{ composition_hermes_context_length }}
@@ -32,7 +44,7 @@ model:
 auxiliary:
 {% for _task, _model in composition_hermes_auxiliary_models.items() %}
   {{ _task }}:
-    provider: custom
+    provider: {{ composition_hermes_provider_key | default('custom', true) }}
     model: "{{ _model }}"
     base_url: "{{ composition_hermes_base_url }}"
     api_key: "{{ composition_hermes_api_key }}"
@@ -41,7 +53,7 @@ auxiliary:
 {% if composition_hermes_delegation_model | length > 0 %}
 
 delegation:
-  provider: custom
+  provider: {{ composition_hermes_provider_key | default('custom', true) }}
   model: "{{ composition_hermes_delegation_model }}"
   base_url: "{{ composition_hermes_base_url }}"
   api_key: "{{ composition_hermes_api_key }}"
