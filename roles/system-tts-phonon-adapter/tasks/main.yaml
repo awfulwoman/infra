@@ -3,23 +3,39 @@
 - name: Assert macOS
   ansible.builtin.assert:
     that: ansible_facts['os_family'] == 'Darwin'
-    fail_msg: "system-tts-phonon-adapter targets the macOS Docker host (malcolm/Colima)"
+    fail_msg: >-
+      system-tts-phonon-adapter runs natively on macOS (uv venv + launchd);
+      Docker/Colima cannot bind a host LAN IP from inside the Colima VM.
 
-- name: Ensure base directory exists
+- name: Ensure uv is installed via Homebrew
+  community.general.homebrew:
+    name: uv
+    state: present
+
+# main.py shells out to ffmpeg for the wav -> opus/mp3/aac/flac transcodes.
+# Homebrew installs are slow, so only pull it when the binary is missing.
+- name: Check whether ffmpeg is already installed
+  ansible.builtin.stat:
+    path: /opt/homebrew/bin/ffmpeg
+  register: _tts_pa_ffmpeg_stat
+
+- name: Ensure ffmpeg is installed via Homebrew
+  community.general.homebrew:
+    name: ffmpeg
+    state: present
+  when: not _tts_pa_ffmpeg_stat.stat.exists
+
+- name: Ensure base/app/logs directories exist
   ansible.builtin.file:
-    path: "{{ system_tts_phonon_adapter_base_dir }}"
+    path: "{{ item }}"
     state: directory
     owner: "{{ ansible_facts['user_id'] }}"
     group: staff
     mode: "0755"
-
-- name: Ensure app build directory exists
-  ansible.builtin.file:
-    path: "{{ system_tts_phonon_adapter_base_dir }}/app"
-    state: directory
-    owner: "{{ ansible_facts['user_id'] }}"
-    group: staff
-    mode: "0755"
+  loop:
+    - "{{ system_tts_phonon_adapter_base_dir }}"
+    - "{{ system_tts_phonon_adapter_base_dir }}/app"
+    - "{{ system_tts_phonon_adapter_base_dir }}/logs"
 
 - name: Deploy proxy application files
   ansible.builtin.copy:
@@ -29,11 +45,10 @@
     group: staff
     mode: "0644"
   loop:
-    - Dockerfile
     - requirements.txt
     - translation.py
     - main.py
-  notify: Restart tts-phonon-adapter
+  register: _tts_pa_app_files
 
 - name: Deploy acceptance check script
   ansible.builtin.copy:
@@ -43,54 +58,85 @@
     group: staff
     mode: "0755"
 
-- name: Deploy Docker Compose file
+- name: Check whether the Python venv already resolves
+  ansible.builtin.command:
+    cmd: "{{ system_tts_phonon_adapter_base_dir }}/venv/bin/python --version"
+  register: _tts_pa_venv_python
+  changed_when: false
+  failed_when: false
+
+- name: Ensure Python venv exists
+  ansible.builtin.command:
+    cmd: >-
+      /opt/homebrew/bin/uv venv --clear
+      "{{ system_tts_phonon_adapter_base_dir }}/venv" --python 3.12
+  when: _tts_pa_venv_python.rc != 0
+  register: _tts_pa_venv
+  changed_when: true
+
+# Re-runs on every apply; uv no-ops with "Audited N packages" when the
+# pinned set is already installed (that is the idempotence signal).
+- name: Install pinned Python dependencies into the venv
+  ansible.builtin.command:
+    cmd: >-
+      /opt/homebrew/bin/uv pip install
+      --python "{{ system_tts_phonon_adapter_base_dir }}/venv/bin/python"
+      --requirement "{{ system_tts_phonon_adapter_base_dir }}/app/requirements.txt"
+  register: _tts_pa_uv_install
+  changed_when: >-
+    'Audited'
+    not in (_tts_pa_uv_install.stdout ~ _tts_pa_uv_install.stderr)
+
+- name: Ensure the user LaunchAgents directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/Library/LaunchAgents"
+    state: directory
+    owner: "{{ ansible_facts['user_id'] }}"
+    group: staff
+    mode: "0755"
+
+- name: Deploy launchd plist
   ansible.builtin.template:
-    src: docker-compose.yaml.j2
-    dest: "{{ system_tts_phonon_adapter_base_dir }}/docker-compose.yaml"
+    src: launchd.plist.j2
+    dest: "{{ ansible_facts.user_dir }}/Library/LaunchAgents/com.awfulwoman.tts-phonon-adapter.plist"
     owner: "{{ ansible_facts['user_id'] }}"
     group: staff
     mode: "0644"
-  notify: Restart tts-phonon-adapter
+  register: _tts_pa_plist
 
-- name: Locate the Homebrew docker-compose binary
-  ansible.builtin.stat:
-    path: "{{ item }}"
-  loop:
-    - /opt/homebrew/opt/docker-compose/docker-compose
-    - /opt/homebrew/opt/docker-compose/bin/docker-compose
-  register: _tts_pa_compose_bin_stats
-
-- name: Ensure Docker CLI plugin directory exists
-  ansible.builtin.file:
-    path: "{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.docker/cli-plugins"
-    state: directory
-    mode: "0755"
-
-- name: Link the compose plugin into the Docker CLI plugins directory
-  ansible.builtin.file:
-    src: "{{ _tts_pa_compose_bin_stats.results | selectattr('stat.exists', 'equalto', true) | map(attribute='stat.path') | list | first }}"
-    dest: "{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.docker/cli-plugins/docker-compose"
-    state: link
-    force: true
-  when: _tts_pa_compose_bin_stats.results | selectattr('stat.exists') | list | count > 0
-
-- name: Assert the compose plugin resolves
-  ansible.builtin.command: /opt/homebrew/bin/docker compose version
+- name: Unload service before reload on change # noqa: no-handler
+  ansible.builtin.command:
+    cmd: >-
+      launchctl unload
+      "{{ ansible_facts.user_dir }}/Library/LaunchAgents/com.awfulwoman.tts-phonon-adapter.plist"
+  when: >-
+    _tts_pa_plist.changed
+    or (_tts_pa_uv_install.changed | default(false))
+    or (_tts_pa_app_files.changed | default(false))
+    or (_tts_pa_venv.changed | default(false))
   changed_when: false
-  environment:
-    PATH: "/opt/homebrew/bin:{{ ansible_facts.env['PATH'] | default('', true) }}"
-    DOCKER_HOST: "unix://{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.colima/default/docker.sock"
+  failed_when: false
 
-- name: Build and start the adapter
-  community.docker.docker_compose_v2:
-    project_src: "{{ system_tts_phonon_adapter_base_dir }}"
-    state: present
-    build: policy
-    recreate: auto
-    remove_orphans: true
-  environment:
-    PATH: "/opt/homebrew/bin:{{ ansible_facts.env['PATH'] | default('', true) }}"
-    DOCKER_HOST: "unix://{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.colima/default/docker.sock"
+- name: Load service # noqa: no-handler
+  ansible.builtin.command:
+    cmd: >-
+      launchctl load
+      "{{ ansible_facts.user_dir }}/Library/LaunchAgents/com.awfulwoman.tts-phonon-adapter.plist"
+  when: >-
+    _tts_pa_plist.changed
+    or (_tts_pa_uv_install.changed | default(false))
+    or (_tts_pa_app_files.changed | default(false))
+    or (_tts_pa_venv.changed | default(false))
+  register: _tts_pa_load
+  changed_when: _tts_pa_load.rc == 0
+  failed_when: false
+
+- name: Ensure service is running
+  ansible.builtin.command:
+    cmd: launchctl list com.awfulwoman.tts-phonon-adapter
+  register: _tts_pa_status
+  changed_when: false
+  failed_when: _tts_pa_status.rc != 0
 
 - name: Wait for the adapter health endpoint
   ansible.builtin.uri:

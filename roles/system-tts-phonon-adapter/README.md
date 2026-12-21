@@ -9,16 +9,17 @@ upstream until this proxy. See `/opt/data/projects/speech-stack/voice-stack-stat
 (2026-12-21 verified facts) for the investigation.
 
 The proxy absorbs both discrepancies: it maps model and voice names,
-always requests WAV from Ollama, and transcodes locally with ffmpeg
-inside the container. English-only by design; the model map has a single
-entry. (Additional Ollama models could be added to the map later — it is
-a dict, `MODEL_MAP`, in the app's `translation.py`; no extra build.)
+always requests WAV from Ollama, and transcodes locally with ffmpeg.
+English-only by design; the model map has a single entry. (Additional
+Ollama models could be added to the map later — it is a dict, `MODEL_MAP`,
+in the app's `translation.py`; no extra build.)
 
-Runs in Docker (Colima) rather than natively: nothing here needs bare
-metal (MLX/Metal do not apply to a pure proxy), and a container keeps the
-host Python venvs clean. Formerly the TTS half of the speech stack lived
-in the native launchd roles; this role deliberately deploys via
-`docker compose` instead.
+Runs natively on macOS (uv venv + launchd), like every other malcolm
+service: Docker on malcolm lives inside the Colima VM, whose dockerd has
+no host LAN interface, so the former compose publish of
+`192.168.1.99:8001` failed with `cannot assign requested address`
+(run_e4222c90d412). A native service binds the LAN IP directly; the role
+no longer touches Docker or Colima.
 
 ## Endpoints
 
@@ -60,25 +61,39 @@ Defaults request ffmpeg at 64 kbit/s mono, which is more than enough for
 
 ## Deployment
 
+Native macOS launchd service, mirroring the proven pattern in
+`roles/system-speech-to-speech/` (uv venv + LaunchAgent). Docker on
+malcolm runs inside the Colima VM and dockerd there cannot bind the
+*host* LAN interface — compose publishing `192.168.1.99:8001` failed with
+`cannot assign requested address` (run_e4222c90d412), while Ollama
+(:11434) and speech-to-speech (:8765) have always bound the LAN IP
+natively. So the adapter now does the same, and the role carries no
+Docker/Colima dependency at all.
+
 Rendered to `{{ system_tts_phonon_adapter_base_dir }}/` (`/opt/awfulwoman/tts-phonon-adapter/`)
-on malcolm: `app/` (Dockerfile, app code, pinned `requirements.txt`),
-`docker-compose.yaml` (bound to the LAN address on port 8001) and a
-`check.sh` acceptance script. Deployed via `community.docker.docker_compose_v2`
-against the host's Colima-backed Docker daemon.
+on malcolm: `app/` (app code, pinned `requirements.txt`), `venv/`
+(uv-managed, Python 3.12, installs the pinned fastapi/httpx/uvicorn set),
+`logs/` and a `check.sh` acceptance script. The LaunchAgent
+`com.awfulwoman.tts-phonon-adapter.plist` (in the user's
+`Library/LaunchAgents`, `RunAtLoad` + `KeepAlive`) runs uvicorn from the
+venv, binding `{{ bind }}:{{ port }}` directly. ffmpeg is ensured via
+Homebrew, installed only when missing (brew installs are slow). App or
+plist changes reload the agent (`launchctl unload`/`load`, the S2S
+pattern); launchd restarts the process if it ever dies.
 
 | Variable (defaults)                                      | Value / meaning                        |
 |----------------------------------------------------------|----------------------------------------|
-| `system_tts_phonon_adapter_port`                         | `8001` — published container port      |
+| `system_tts_phonon_adapter_port`                         | `8001` — bound natively by uvicorn     |
 | `system_tts_phonon_adapter_bind_host`                    | `{{ host_ipv4 }}` — LAN bind, never 0.0.0.0 |
-| `system_tts_phonon_adapter_base_dir`                     | Deployment root for compose + files    |
+| `system_tts_phonon_adapter_base_dir`                     | Deployment root (app/, venv/, logs/, check.sh) |
 | `system_tts_phonon_adapter_ollama_base_url`              | `http://{{ host_ipv4 }}:11434` — Ollama upstream |
 | `system_tts_phonon_adapter_*_timeout`/`_retries`         | Ollama 10 s, ffmpeg 5 s, health 2 s, 1 retry |
 | `system_tts_phonon_adapter_strip_emojis`                 | `true`                                 |
 
-The container's Uvicorn binds `0.0.0.0:8000` inside its namespace; the
-compose service publishes only `192.168.1.99:8001 -> 8000`. The host-side
-network egress from the Colima VM to `192.168.1.99:11434` (Ollama) is the
-only dependency on the host LAN.
+Uvicorn binds `{{ bind }}:{{ port }}` directly on macOS — no container
+layer, no port publishing. The only host dependency is the same-machine
+Ollama upstream (the LAN address keeps parity with the previous Docker
+deployment; loopback would work equally well now).
 
 Deploy:
 
@@ -102,7 +117,7 @@ German acceptance test exists (scope decision 2026-12-21 — German TTS is
 explicitly out of scope).
 
 Unit tests (`tests/test_tts_phonon_adapter.py`, run in CI against the
-stdlib-only part) live repo-side; CI needs no Docker or Ollama.
+stdlib-only part) live repo-side; CI needs no Ollama.
 
 ## Gateway wiring (deployment note)
 
@@ -123,8 +138,9 @@ tts:
   sentence, native Ollama): 0.14 s. The 0.19 s figure measured earlier
   for the gated 40M German model is reference-only — German is out of
   scope and the map does not serve it.
-- Ollama is reached from the container via the VM's egress to the host
-  LAN IP; `OLLAMA_NUM_PARALLEL: 4` and `OLLAMA_KEEP_ALIVE: -1` on malcolm
+- Ollama is reached natively over the host LAN IP (the same address the
+  previous Docker deployment used — loopback would work equally now);
+  `OLLAMA_NUM_PARALLEL: 4` and `OLLAMA_KEEP_ALIVE: -1` on malcolm
   cover the adapter's light concurrency (two simultaneous requests), and
   the proxy adds a single retry on transient upstream failures.
 - No authentication: the service binds the LAN address only and the port
