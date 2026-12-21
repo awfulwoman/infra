@@ -76,10 +76,11 @@ Dialect notes, verified against the live v1.1.0 server (2026-12-21):
   provider config below passes `language: auto`, which the script treats
   as "no hint": EN and DE clips both auto-detect.
 
-Server URL: default `ws://malcolm:8765/v1/realtime`, overridable via the
-`S2S_STT_WS_URL` env var or `--server`. The s6 gateway container on agatha
-does not resolve the single-label name `malcolm`, so the template below
-points at malcolm's LAN address (`host_ipv4` = 192.168.1.99) explicitly.
+Server URL: default `ws://192.168.1.99:8765/v1/realtime`, overridable via
+the `S2S_STT_WS_URL` env var or `--server`. The default is pinned to
+malcolm's fixed LAN address (`host_ipv4` = 192.168.1.99) because the s6
+gateway container on agatha cannot resolve the single-label name
+`malcolm`; the template below pins the same address explicitly.
 The service has no authentication: it is reachable from the LAN only and
 the port must stay unforwarded.
 

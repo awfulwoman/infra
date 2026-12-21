@@ -60,7 +60,9 @@ except ImportError as exc:  # pragma: no cover - environment issue
 
 SCRIPT = "s2s-transcribe"
 
-DEFAULT_SERVER = "ws://malcolm:8765/v1/realtime"
+# The gateway container does not resolve the bare hostname malcolm (Docker's
+# embedded DNS knows no LAN records), so the default is its fixed LAN address.
+DEFAULT_SERVER = "ws://192.168.1.99:8765/v1/realtime"
 ENV_SERVER = "S2S_STT_WS_URL"
 
 TARGET_RATE = 16000  # Hz
