@@ -52,6 +52,35 @@
     mode: "0644"
   notify: Restart tts-phonon-adapter
 
+- name: Locate the Homebrew docker-compose binary
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /opt/homebrew/opt/docker-compose/docker-compose
+    - /opt/homebrew/opt/docker-compose/bin/docker-compose
+  register: _tts_pa_compose_bin_stats
+
+- name: Ensure Docker CLI plugin directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.docker/cli-plugins"
+    state: directory
+    mode: "0755"
+
+- name: Link the compose plugin into the Docker CLI plugins directory
+  ansible.builtin.file:
+    src: "{{ _tts_pa_compose_bin_stats.results | selectattr('stat.exists', 'equalto', true) | map(attribute='stat.path') | list | first }}"
+    dest: "{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.docker/cli-plugins/docker-compose"
+    state: link
+    force: true
+  when: _tts_pa_compose_bin_stats.results | selectattr('stat.exists') | list | count > 0
+
+- name: Assert the compose plugin resolves
+  ansible.builtin.command: /opt/homebrew/bin/docker compose version
+  changed_when: false
+  environment:
+    PATH: "/opt/homebrew/bin:{{ ansible_facts.env['PATH'] | default('', true) }}"
+    DOCKER_HOST: "unix://{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.colima/default/docker.sock"
+
 - name: Build and start the adapter
   community.docker.docker_compose_v2:
     project_src: "{{ system_tts_phonon_adapter_base_dir }}"
