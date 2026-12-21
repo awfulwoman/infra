@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.awfulwoman.tts-phonon-adapter</string>
+    <key>WorkingDirectory</key>
+    <string>{{ system_tts_phonon_adapter_base_dir }}/app</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ system_tts_phonon_adapter_base_dir }}/venv/bin/uvicorn</string>
+        <string>main:app</string>
+        <string>--host</string>
+        <string>{{ system_tts_phonon_adapter_bind_host }}</string>
+        <string>--port</string>
+        <string>{{ system_tts_phonon_adapter_port }}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>{{ system_tts_phonon_adapter_base_dir }}/logs/tts-phonon-adapter.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ system_tts_phonon_adapter_base_dir }}/logs/tts-phonon-adapter.err</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+        <key>HOME</key>
+        <string>{{ ansible_facts.user_dir }}</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+        <key>TTS_OLLAMA_BASE_URL</key>
+        <string>{{ system_tts_phonon_adapter_ollama_base_url }}</string>
+        <key>TTS_OLLAMA_TIMEOUT</key>
+        <string>{{ system_tts_phonon_adapter_ollama_timeout }}</string>
+        <key>TTS_RETRIES</key>
+        <string>{{ system_tts_phonon_adapter_retries }}</string>
+        <key>TTS_FFMPEG_TIMEOUT</key>
+        <string>{{ system_tts_phonon_adapter_ffmpeg_timeout }}</string>
+        <key>TTS_HEALTH_TIMEOUT</key>
+        <string>{{ system_tts_phonon_adapter_health_timeout }}</string>
+        <key>TTS_STRIP_EMOJIS</key>
+        <string>{{ '1' if system_tts_phonon_adapter_strip_emojis else '0' }}</string>
+    </dict>
+</dict>
+</plist>
