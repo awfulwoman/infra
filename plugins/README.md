@@ -50,7 +50,7 @@ github_stars_token: "{{ lookup('onepassword_connect', 'External - GitHub', 'star
 - **Scope:** fields only. Multi-line values and documents are not supported.
 - **Never print the result.** Put it in a task with `no_log: true`. See [`docs/1password-connect.md`](../docs/1password-connect.md).
 
-`op_connect_client.py` is its HTTP client, shared with `scripts/onepassword.py`. `op_audit.py` holds the checks that `playbooks/utility/audit-secrets.yaml` runs. It works on titles, tags and field labels only, never values. Tests are in `tests/test_op_connect_client.py` and `tests/test_op_audit.py`.
+`op_connect_client.py` is its HTTP client, shared with `scripts/onepassword.py`. GETs against Connect are retried twice with a short backoff when Connect never answers (a dropped request must not fail an unattended run); writes are never retried, as a POST that reached the server cannot be replayed. `op_audit.py` holds the checks that `playbooks/utility/audit-secrets.yaml` runs. It works on titles, tags and field labels only, never values. Tests are in `tests/test_op_connect_client.py` and `tests/test_op_audit.py`.
 
 ### `composition_dns_subdomains`
 

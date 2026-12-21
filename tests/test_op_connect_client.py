@@ -2,7 +2,8 @@ import urllib.parse
 
 import pytest
 
-from op_connect_client import OpConnectClient, OpConnectError
+import op_connect_client
+from op_connect_client import OpConnectClient, OpConnectError, OpConnectTransportError
 
 VAULT = "a" * 26
 HOST = "https://connect.example.test"
@@ -204,3 +205,84 @@ def test_write_failure_names_the_status_not_the_body():
     client = OpConnectClient(HOST, "tok", VAULT, http=http)
     with pytest.raises(OpConnectError, match="406"):
         client.create_item({"title": "T"})
+
+
+# --- transient transport failures -------------------------------------------
+# A dropped connection must not fail an unattended run: run_985dccb4d683
+# (storage-core, 2026-12-20) died on one GET whose connection Connect reset,
+# after preflight had already passed and 137 tasks had run green.
+
+
+def test_gets_are_retried_when_connect_resets(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(op_connect_client, "_sleep", sleeps.append)
+    resets = [2]
+    calls = []
+
+    def http(url, token, method="GET", body=None):
+        calls.append(method)
+        if resets[0]:
+            resets[0] -= 1
+            raise OpConnectTransportError(
+                "Connect unreachable or bad reply: <urlopen error [Errno 104] Connection reset by peer>"
+            )
+        if "/items?" in url:
+            return [{"id": "i1"}]  # the title search
+        return {"fields": [{"id": "f", "label": "f", "value": "v"}]}
+
+    client = OpConnectClient(HOST, "tok", VAULT, http=http)
+    assert client.get_field("T", "f") == "v"
+    assert calls == ["GET", "GET", "GET", "GET"]  # two resets, then search + item
+    assert sleeps == [1, 2]
+
+
+def test_gets_give_up_after_three_attempts(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(op_connect_client, "_sleep", sleeps.append)
+    calls = []
+
+    def http(url, token, method="GET", body=None):
+        calls.append(method)
+        raise OpConnectTransportError(
+            "Connect unreachable or bad reply: <urlopen error [Errno 104] Connection reset by peer>"
+        )
+
+    client = OpConnectClient(HOST, "tok", VAULT, http=http)
+    with pytest.raises(OpConnectTransportError, match="Connection reset by peer"):
+        client.get_field("T", "f")
+    assert calls == ["GET", "GET", "GET"]
+    assert sleeps == [1, 2]  # no sleep after the final attempt
+
+
+def test_http_status_errors_are_not_retried(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(op_connect_client, "_sleep", sleeps.append)
+    calls = []
+
+    def http(url, token, method="GET", body=None):
+        calls.append(method)
+        raise OpConnectError("HTTP 503 from Connect (GET /v1/vaults)")
+
+    client = OpConnectClient(HOST, "tok", VAULT, http=http)
+    with pytest.raises(OpConnectError, match="503"):
+        client.get_field("T", "f")
+    assert calls == ["GET"]
+    assert sleeps == []
+
+
+def test_writes_are_never_retried(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(op_connect_client, "_sleep", sleeps.append)
+    calls = []
+
+    def http(url, token, method="GET", body=None):
+        calls.append(method)
+        raise OpConnectTransportError(
+            "Connect unreachable or bad reply: <urlopen error [Errno 104] Connection reset by peer>"
+        )
+
+    client = OpConnectClient(HOST, "tok", VAULT, http=http)
+    with pytest.raises(OpConnectTransportError, match="Connection reset by peer"):
+        client.create_item({"title": "T"})
+    assert calls == ["POST"]
+    assert sleeps == []
