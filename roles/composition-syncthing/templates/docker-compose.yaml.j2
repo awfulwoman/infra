@@ -1,5 +1,12 @@
 # code: language=ansible
-name: "{{ composition_name }}"
+# The compose project name is pinned to the composition instead of reading
+# composition_name: that name is a single host-wide variable (agatha's
+# hermes-jarvis rename pin), and every role on the host sees it - so here it
+# rendered "hermes-jarvis" as the syncthing project. A compose up under that
+# name then hit a container-name conflict with the real syncthing container
+# while planning to stop the hermes container as an orphan of "its" project.
+# See PR #575.
+name: "syncthing"
 services:
   syncthing:
     container_name: syncthing
