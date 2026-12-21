@@ -100,6 +100,13 @@ dashboard:
     self_hosted:
       issuer: "{{ authentik_url }}/application/o/{{ composition_hermes_jarvis_oidc_app }}/"
       client_id: "{{ composition_hermes_jarvis_oidc_app }}"
+      # offline_access makes Authentik issue a refresh token, so the gate can
+      # renew the session silently instead of bouncing to a fresh Authentik
+      # sign-in when the one-hour access token expires. Only takes effect
+      # once the Authentik provider carries the offline_access scope mapping
+      # (the infra-oidc-apps blueprint adds it for every app); scopes
+      # template from composition_hermes_jarvis_oidc_scopes.
+      scopes: "{{ composition_hermes_jarvis_oidc_scopes }}"
 {% endif %}
 {% endif %}
 {% if composition_hermes_jarvis_disabled_toolsets | length > 0 %}
