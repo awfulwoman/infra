@@ -60,6 +60,15 @@ services:
       - "traefik.http.routers.{{ composition_name }}-api.service={{ composition_name }}-api"
       - "traefik.http.services.{{ composition_name }}-api.loadbalancer.server.port={{ composition_hermes_jarvis_api_server_port }}"
 {% endif %}
+{% if composition_hermes_jarvis_knuspr_proxy | default(false) %}
+      # Knuspr MCP auth proxy: Gatus monitors the proxy through this
+      # path-scoped router (/healthz only). /mcp is loopback-only inside
+      # the container and deliberately has NO Traefik route.
+      - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.rule=Host(`knuspr.{{ domainname_infra }}`) && PathPrefix(`/healthz`)"
+      - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.tls=true"
+      - "traefik.http.routers.{{ composition_name }}-knuspr-healthz.service={{ composition_name }}-knuspr-healthz"
+      - "traefik.http.services.{{ composition_name }}-knuspr-healthz.loadbalancer.server.port={{ composition_hermes_jarvis_knuspr_proxy_port }}"
+{% endif %}
     networks:
       - "{{ default_docker_network }}"
 {% if composition_hermes_jarvis_webapp %}

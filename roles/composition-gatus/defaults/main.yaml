@@ -42,6 +42,12 @@ composition_gatus_service_overrides:
   grafana:
     path: /api/health
     conditions: ["[STATUS] == 200"]
+  # knuspr MCP auth proxy on agatha: [BODY] == ok proves the proxy
+  # itself answered, not a Traefik 404 from a lost router rule
+  # (semaphore-style body assertion).
+  knuspr:
+    path: /healthz
+    conditions: ["[STATUS] == 200", "[BODY] == ok"]
   # Silo's web shell (and the image healthcheck) answers / with 200 even when
   # its bundled PostgreSQL is down. /api/v1/ready reports the database, so a
   # stopped database pages instead of looking healthy all day.
