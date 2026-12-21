@@ -245,6 +245,15 @@ composition_hermes_jarvis_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${N8N_MCP_TOKEN}"
+  knuspr:
+    # Knuspr grocery MCP, reached through a local auth proxy on 127.0.0.1:8766
+    # (loopback only, no Traefik). The proxy injects OAuth tokens server-side,
+    # so config.yaml stays credential-free - no headers, no mcp_env entry.
+    # The proxy script (/opt/data/bin/knuspr_mcp_proxy.py) is not
+    # Ansible-managed; a knuspr-watchdog cron revives it if it dies.
+    enabled: true
+    url: "http://127.0.0.1:8766/mcp"
+    connect_timeout: 30
 
 composition_hermes_jarvis_mcp_env:
   # mcp-devops /mcp token; the item is created by provision-secrets apps.yaml.
