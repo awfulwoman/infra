@@ -19,8 +19,10 @@ services:
     volumes:
       - /etc/localtime:/etc/localtime:ro
     networks:
-      - "{{ default_docker_network }}"{% for extra in reverseproxy_extra_networks | default([]) %}
-      - "{{ extra }}"{% endfor %}
+      - "{{ default_docker_network }}"
+{% for extra in reverseproxy_extra_networks | default([]) %}
+      - "{{ extra }}"
+{% endfor %}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80"]
       interval: 30s
@@ -71,8 +73,10 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - "/etc/localtime:/etc/localtime:ro"
     networks:
-      - "{{ default_docker_network }}"{% for extra in reverseproxy_extra_networks | default([]) %}
-      - "{{ extra }}"{% endfor %}
+      - "{{ default_docker_network }}"
+{% for extra in reverseproxy_extra_networks | default([]) %}
+      - "{{ extra }}"
+{% endfor %}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:80/ping"]
       interval: 10s
