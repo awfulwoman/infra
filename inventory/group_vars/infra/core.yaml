@@ -180,12 +180,16 @@ syncthing_folders:
     ignores: "{{ syncthing_obsidian_ignores }}"
     rescan_interval: "{{ syncthing_obsidian_rescan_interval }}"
   # Work the agent produces for Charlie - PDFs, markdown, images,
-  # spreadsheets - and files she drops in for it. The hermes-jarvis
-  # container bind-mounts the host path (composition_hermes_share_dir
-  # in agatha's host_vars); both containers run as the same host user, so
-  # the folder is bidirectional.
-  - id: jarvis-share
-    label: "Jarvis: shared work"
-    path: Jarvis
+  # spreadsheets - and files she drops in for it. The hermes containers
+  # bind-mount the host path (composition_hermes_share_dir in agatha's
+  # and server-64gb-storage's host_vars); both containers run as the
+  # same host user, so the folder is bidirectional. Renamed from
+  # jarvis-share (infra: role is composition-hermes now); agatha's old
+  # Jarvis/ directory stays on disk until its contents are moved over
+  # during the deferred fresh-install data transfer.
+  - id: hermes-share
+    label: "Hermes: shared work"
+    path: hermes-share
     hosts:
       - minipc-8gb-agatha
+      - server-64gb-storage

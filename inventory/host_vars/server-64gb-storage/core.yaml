@@ -441,6 +441,11 @@ composition_hermes_network: hermes-net
 composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
+# Bidirectional syncthing folder, bind-mounted into the container at
+# /opt/share. The hermes-share folder is declared inventory-wide; on
+# storage the syncthing data dir is slowpool/charlie/syncthing, so the
+# host path differs from agatha's composition-dataset layout.
+composition_hermes_share_dir: "{{ composition_syncthing_data_path }}/hermes-share"
 # Dedicated dataset for user-related agent work, snapshotted with the
 # rest of slowpool/charlie. Mounted into the container at /opt/work.
 composition_hermes_work_dir: /slowpool/charlie/hermes
