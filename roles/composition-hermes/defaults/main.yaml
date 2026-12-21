@@ -306,3 +306,14 @@ composition_hermes_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7d
 # conflicts. Empty = no mount.
 # -------------------------------------------------------------------
 composition_hermes_share_dir: ""
+
+# -------------------------------------------------------------------
+# WORK DATASET
+# Optional bind mount for user-related agent work, mounted into the
+# container at /opt/work. On storage this is the dedicated
+# slowpool/charlie/hermes dataset (declared in the host's datasets
+# tree), so snapshots cover it like any other user data. Owned by the
+# deploy user - the container's HERMES_UID - so the agent can write
+# freely. Empty = no mount.
+# -------------------------------------------------------------------
+composition_hermes_work_dir: ""

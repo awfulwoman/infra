@@ -305,6 +305,17 @@ folder's whole device list from the declaration on every run, so a
 device hand-added to this folder in the UI is removed on the next
 config run. New members join by extending the `hosts` list.
 
+## Work dataset
+
+`composition_hermes_work_dir` mounts a host directory into the
+container at `/opt/work` for user-related agent work the runtime should
+keep beyond session cleanup. On storage it is the dedicated
+`slowpool/charlie/hermes` dataset (declared in that host's `datasets`
+tree), so snapshots cover it like any other user data. The role
+creates the mountpoint owned by the deploy user - the container's
+`HERMES_UID` - on every play, so compose deploys never race the dataset
+into existence as root:root. Empty (the default) mounts nothing.
+
 ## GitHub
 
 Jarvis works on GitHub as a dedicated helperbot account, not as awfulwoman.
