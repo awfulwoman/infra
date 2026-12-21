@@ -59,6 +59,9 @@
     build: policy
     recreate: auto
     remove_orphans: true
+  environment:
+    PATH: "/opt/homebrew/bin:{{ ansible_facts.env['PATH'] | default('', true) }}"
+    DOCKER_HOST: "unix://{{ ansible_facts.user_dir | default('/Users/' + ansible_facts['user_id']) }}/.colima/default/docker.sock"
 
 - name: Wait for the adapter health endpoint
   ansible.builtin.uri:
