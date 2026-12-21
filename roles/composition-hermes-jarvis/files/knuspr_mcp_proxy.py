@@ -219,7 +219,6 @@ class Server(socketserver.ThreadingMixIn, __import__("http.server", fromlist=["H
 
 
 if __name__ == "__main__":
-    os.makedirs(os.path.dirname("/opt/data/var/log"), exist_ok=True)
     bind = os.environ.get("KNUSPR_PROXY_BIND", "0.0.0.0")
     srv = Server((bind, LISTEN_PORT), Proxy)
     print(f"{LOG_TAG}: listening {bind}:{LISTEN_PORT} -> https://{UPSTREAM_HOST}{UPSTREAM_PATH}", flush=True)
