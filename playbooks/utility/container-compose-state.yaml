@@ -1,18 +1,15 @@
-# Read-only diagnostic. Shows which compose project manages each container
-# (project, service, working directory and config files from the container
-# labels), where its data lives (mounts), the compose files present in each
-# composition directory, and the full list of projects Docker Compose knows
-# about. Nothing is changed.
+# Read-only diagnostic. Shows the compose books for every composition on the
+# host: the projects Docker Compose knows about (name, config files), the
+# project/service labels of every container (running or not), its mounts, and
+# the full contents of every directory Compose resolves config files from -
+# which is how stray leftover compose files (e.g. overrides from an older
+# layout) surface. Nothing is changed, no parameters needed.
 #
 #   path:   utility/container-compose-state
 #   limit:  ["minipc-8gb-agatha"]
-#   extra vars: none needed; containers and directories default to the
-#   syncthing and hermes-jarvis compositions on the agatha layout.
 - name: Container compose bookkeeping
   hosts: infra
   gather_facts: false
-  vars:
-    _containers: "{{ playrunner_containers | default(['syncthing', 'hermes-jarvis']) }}"
 
   tasks:
     - name: List compose projects known to the host
@@ -25,13 +22,19 @@
       ansible.builtin.debug:
         msg: "{{ _compose_ls.stdout }}"
 
+    - name: Read every container (running or not)
+      ansible.builtin.command:
+        cmd: docker ps -a --format '{% raw %}{{.Names}}{% endraw %}'
+      register: _names
+      changed_when: false
+
     - name: Read compose labels
       ansible.builtin.command:
         cmd: >-
           docker inspect --format
           '{% raw %}{{ .Name }} project={{ index .Config.Labels "com.docker.compose.project" }} service={{ index .Config.Labels "com.docker.compose.service" }} working_dir={{ index .Config.Labels "com.docker.compose.project.working_dir" }} config_files={{ index .Config.Labels "com.docker.compose.project.config_files" }}{% endraw %}'
           {{ item }}
-      loop: "{{ _containers }}"
+      loop: "{{ _names.stdout_lines }}"
       loop_control:
         label: "{{ item }}"
       register: _labels
@@ -46,10 +49,10 @@
       ansible.builtin.command:
         cmd: >-
           docker inspect --format
-          '{% raw %}{{ range .Mounts }}{{ .Source }} -> {{ .Destination }}
+          '{% raw %}{{ .Name }} mounts: {{ range .Mounts }}{{ .Source }} -> {{ .Destination }}
           {{ end }}{% endraw %}'
           {{ item }}
-      loop: "{{ _containers }}"
+      loop: "{{ _names.stdout_lines }}"
       loop_control:
         label: "{{ item }}"
       register: _mounts
@@ -60,19 +63,24 @@
       ansible.builtin.debug:
         msg: "{{ _mounts.results | map(attribute='stdout', default='') | list }}"
 
-    - name: List compose files in the composition directories
+    - name: Collect the project config directories
+      ansible.builtin.set_fact:
+        _dirs: >-
+          {{ _compose_ls.stdout | from_json | map(attribute='ConfigFiles') | map('dirname') | unique | list }}
+
+    - name: List and read every compose directory
       ansible.builtin.shell:
         cmd: >-
-          ls -la '{{ item }}' 2>/dev/null
-          && echo '--- docker-compose.yaml ---'
-          && sed -n '1,120p' '{{ item }}/docker-compose.yaml' 2>/dev/null
-          || echo 'directory missing: {{ item }}'
-      loop: "{{ playrunner_compose_dirs | default(['/fastpool/compositions/syncthing', '/fastpool/compositions/hermes-jarvis']) }}"
+          ls -la '{{ item }}'
+          && echo '--- docker-compose/compose files in {{ item }} ---'
+          && for f in '{{ item }}'/*.yaml '{{ item }}'/*.yml; do [ -f "$f" ] && echo "=== $f ===" && sed -n '1,150p' "$f"; done
+      loop: "{{ _dirs }}"
       loop_control:
         label: "{{ item }}"
-      register: _dirs
+      register: _dir_state
       changed_when: false
+      failed_when: false
 
-    - name: Show composition directories
+    - name: Show compose directories
       ansible.builtin.debug:
-        msg: "{{ _dirs.results | map(attribute='stdout') | list }}"
+        msg: "{{ _dir_state.results | map(attribute='stdout', default='') | list }}"
