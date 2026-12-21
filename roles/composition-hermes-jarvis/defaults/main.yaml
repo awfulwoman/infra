@@ -191,6 +191,13 @@ composition_hermes_jarvis_trusted_proxies: "172.16.0.0/12"
 composition_hermes_jarvis_oidc: false
 composition_hermes_jarvis_oidc_app: hermes-jarvis
 composition_hermes_jarvis_oidc_client_secret: "{{ authentik_oidc_apps[composition_hermes_jarvis_oidc_app].client_secret }}"
+# Scopes the Webapp sign-in requests from Authentik. offline_access makes
+# Authentik issue a refresh token, which lets the gate renew its session
+# silently instead of forcing a fresh sign-in every time the one-hour
+# access token expires. Authentik only grants it when the provider carries
+# the offline_access scope mapping too - the infra-oidc-apps blueprint adds
+# that for every app.
+composition_hermes_jarvis_oidc_scopes: "openid profile email offline_access"
 
 # -------------------------------------------------------------------
 # API SERVER

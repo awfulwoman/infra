@@ -27,9 +27,15 @@ entries:
           url: "{{ uri }}"
 {% endfor %}
       property_mappings:
+        # offline_access hands refresh tokens to clients that request it, so
+        # a Webapp sign-in can renew itself silently instead of bouncing to a
+        # fresh Authentik login when the one-hour access token expires. It is
+        # inert for clients that never ask: Authentik only grants scopes a
+        # client requests (Hermes needs it; Immich never does).
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-offline_access]]
   - model: authentik_core.application
     identifiers:
       slug: {{ slug }}
