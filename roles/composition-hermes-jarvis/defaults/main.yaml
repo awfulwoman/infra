@@ -209,6 +209,18 @@ composition_hermes_jarvis_api_server: false
 composition_hermes_jarvis_api_server_port: 8642
 composition_hermes_jarvis_api_server_key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"
 
+# Knuspr MCP auth proxy inside the container: /mcp is loopback-only (the
+# proxy injects OAuth tokens); /healthz is exposed to Gatus via the
+# path-scoped Traefik router below.
+composition_hermes_jarvis_knuspr_proxy: true
+composition_hermes_jarvis_knuspr_proxy_port: 8766
+# The script ships in the role (files/knuspr_mcp_proxy.py) and is deployed
+# onto the data volume; /opt/data is already bind-mounted {{ composition_config }}/data,
+# so the in-container path /opt/data/bin/knuspr_mcp_proxy.py does not move -
+# config.yaml mcp_servers.knuspr, the supervisor loop and the watchdog cron
+# stay as they are.
+composition_hermes_jarvis_knuspr_proxy_bin: "{{ composition_config }}/data/bin/knuspr_mcp_proxy.py"
+
 # Ansible owns config.yaml. Set false to template it once and then leave a
 # hand-edited or `hermes setup`-written file alone on later runs.
 composition_hermes_jarvis_manage_config: true
