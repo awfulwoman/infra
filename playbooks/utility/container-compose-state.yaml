@@ -1,0 +1,78 @@
+# Read-only diagnostic. Shows which compose project manages each container
+# (project, service, working directory and config files from the container
+# labels), where its data lives (mounts), the compose files present in each
+# composition directory, and the full list of projects Docker Compose knows
+# about. Nothing is changed.
+#
+#   path:   utility/container-compose-state
+#   limit:  ["minipc-8gb-agatha"]
+#   extra vars: none needed; containers and directories default to the
+#   syncthing and hermes-jarvis compositions on the agatha layout.
+- name: Container compose bookkeeping
+  hosts: infra
+  gather_facts: false
+  vars:
+    _containers: "{{ playrunner_containers | default(['syncthing', 'hermes-jarvis']) }}"
+
+  tasks:
+    - name: List compose projects known to the host
+      ansible.builtin.command:
+        cmd: docker compose ls --all --format json
+      register: _compose_ls
+      changed_when: false
+
+    - name: Show compose projects
+      ansible.builtin.debug:
+        msg: "{{ _compose_ls.stdout }}"
+
+    - name: Read compose labels
+      ansible.builtin.command:
+        cmd: >-
+          docker inspect --format
+          '{% raw %}{{ .Name }} project={{ index .Config.Labels "com.docker.compose.project" }} service={{ index .Config.Labels "com.docker.compose.service" }} working_dir={{ index .Config.Labels "com.docker.compose.project.working_dir" }} config_files={{ index .Config.Labels "com.docker.compose.project.config_files" }}{% endraw %}'
+          {{ item }}
+      loop: "{{ _containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _labels
+      changed_when: false
+      failed_when: false
+
+    - name: Show compose labels
+      ansible.builtin.debug:
+        msg: "{{ _labels.results | map(attribute='stdout', default='') | list }}"
+
+    - name: Read mounts
+      ansible.builtin.command:
+        cmd: >-
+          docker inspect --format
+          '{% raw %}{{ range .Mounts }}{{ .Source }} -> {{ .Destination }}
+          {{ end }}{% endraw %}'
+          {{ item }}
+      loop: "{{ _containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _mounts
+      changed_when: false
+      failed_when: false
+
+    - name: Show mounts
+      ansible.builtin.debug:
+        msg: "{{ _mounts.results | map(attribute='stdout', default='') | list }}"
+
+    - name: List compose files in the composition directories
+      ansible.builtin.shell:
+        cmd: >-
+          ls -la '{{ item }}' 2>/dev/null
+          && echo '--- docker-compose.yaml ---'
+          && sed -n '1,120p' '{{ item }}/docker-compose.yaml' 2>/dev/null
+          || echo 'directory missing: {{ item }}'
+      loop: "{{ playrunner_compose_dirs | default(['/fastpool/compositions/syncthing', '/fastpool/compositions/hermes-jarvis']) }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _dirs
+      changed_when: false
+
+    - name: Show composition directories
+      ansible.builtin.debug:
+        msg: "{{ _dirs.results | map(attribute='stdout') | list }}"
