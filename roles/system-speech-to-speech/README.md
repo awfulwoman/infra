@@ -46,6 +46,63 @@ running; logs land in `<base dir>/logs/`.
   configuration on malcolm since the Conduit overrides were removed
   (infra#532).
 
+## Client: `s2s-transcribe.py` (Hermes voice dictation)
+
+`files/client/s2s-transcribe.py` is a batch transcription client for this
+server's OpenAI Realtime WebSocket dialect, built for the Hermes gateway's
+command-provider STT registry (`stt.providers.<name>: type: command`).
+The gateway hands it the raw voice note (WebM/Opus, 48 kHz) via
+`{input_path}`; the script decodes it with ffmpeg to s16le/16 kHz mono PCM,
+streams ~1 s chunks (~43 KiB base64, under the 256 KiB client frame limit)
+as `input_audio_buffer.append`, prints the final transcript to stdout and
+exits non-zero on any failure (diagnostics go to stderr). Single file,
+stdlib plus `websockets` only.
+
+Dialect notes, verified against the live v1.1.0 server (2026-12-21):
+
+- There is no `input_audio_buffer.commit` in this dialect: server-side VAD
+  segments the audio and auto-commits, and the final transcript arrives as
+  `conversation.item.input_audio_transcription.completed` (the retired
+  Conduit relay's `audio_transcript.done` is still tolerated).
+- `session.update` needs the OpenAI GA schema fields `session.type:
+  "realtime"` and, nested inside it, `turn_detection.type: "server_vad"`.
+  The client sends transcription-only scheduling (`create_response: false`)
+  and the `{language}` hint as two separate updates, so one rejected field
+  cannot discard the suppression. With suppression applied the utterance
+  does not trigger the LLM/TTS stage.
+- The Parakeet TDT STT backend auto-detects the input language and rejects
+  any concrete language code ("Language 'en' is not supported by the
+  active STT backend"); such a rejection is non-fatal for the client. The
+  provider config below passes `language: auto`, which the script treats
+  as "no hint": EN and DE clips both auto-detect.
+
+Server URL: default `ws://malcolm:8765/v1/realtime`, overridable via the
+`S2S_STT_WS_URL` env var or `--server`. The s6 gateway container on agatha
+does not resolve the single-label name `malcolm`, so the template below
+points at malcolm's LAN address (`host_ipv4` = 192.168.1.99) explicitly.
+The service has no authentication: it is reachable from the LAN only and
+the port must stay unforwarded.
+
+Config snippet for the gateway (`/opt/data/config.yaml`; applied by the
+supervisor after review — this role ships only the client and its docs):
+
+```yaml
+stt:
+  provider: malcolm-s2s
+  providers:
+    malcolm-s2s:
+      type: command
+      command: >-
+        /opt/data/bin/s2s-transcribe.py
+        --input {input_path}
+        --language {language}
+        --server ws://192.168.1.99:8765/v1/realtime
+      language: auto    # {language} -> "auto": script omits the hint, Parakeet auto-detects
+      output_format: txt
+      timeout: 300
+      normalize: false  # the script decodes the WebM/Opus recording itself
+```
+
 ## Deploy
 
 ```bash
