@@ -200,8 +200,12 @@
 # Same root:root race as the share directory above: if the dataset
 # exists but compose deploys before any ownership pass, docker would
 # leave the bind path root:root. The dataset itself is created by
-# system-zfs; this only pins ownership of the mountpoint.
+# system-zfs - with become, so on a fresh deploy the mountpoint is
+# root:root and a plain file task (the deploy user) cannot chown it
+# (EPERM). Become root for the pin, then
+# hand the mountpoint to the deploy user.
 - name: Ensure the work dataset mount directory exists
+  become: true
   ansible.builtin.file:
     path: "{{ composition_hermes_work_dir }}"
     state: directory
