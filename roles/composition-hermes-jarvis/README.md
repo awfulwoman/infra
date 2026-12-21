@@ -184,6 +184,11 @@ playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
   -H 'Content-Type: application/json' -d '{"playbook": {"limit": ["minipc-8gb-camina"]}}'
 ```
 
+`playrunner --help` (also `-h`, `help`) prints a fixed usage block - endpoint
+primer, POST body contract, quoting advice - on stdout and exits 0, *before*
+any env-file check, so it works even while the file is broken. Everything
+else keeps the plain exec behaviour automation relies on.
+
 One activation rule worth pinning, learned with `.environment_vars`:
 `docker restart` re-runs the container with the environment it was
 **created** with; changed `env_file` content is only picked up by a
