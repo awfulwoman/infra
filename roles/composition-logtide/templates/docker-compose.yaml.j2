@@ -51,7 +51,7 @@ services:
       - "{{ default_docker_network }}"
 
   backend:
-    image: logtide/backend:1.9.1
+    image: logtide/backend:1.9.2
     container_name: logtide-backend
     hostname: logtide-backend
     restart: unless-stopped
@@ -85,7 +85,7 @@ services:
   worker:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
-    image: logtide/backend:1.9.1
+    image: logtide/backend:1.9.2
     container_name: logtide-worker
     hostname: logtide-worker
     restart: unless-stopped
