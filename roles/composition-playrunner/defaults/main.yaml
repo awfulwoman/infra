@@ -12,7 +12,7 @@ composition_dns_subdomains:
 
 # Pin all three services and schedule validation to the same image. The
 # Playrunner repository publishes images from v* tags.
-composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.2.1
+composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.2.2
 
 composition_playrunner_runners: [runner-a, runner-b]
 composition_playrunner_schedules: []
