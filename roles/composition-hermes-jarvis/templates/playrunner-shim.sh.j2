@@ -11,8 +11,10 @@
 #   playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
 #     -H "Authorization: Bearer $PLAYRUNNER_TOKEN" ...
 #
-# Mirrors gh-shim.sh (rotating secret on the data volume, shim on PATH);
-# see README.md#playrunner.
+# The api builtin wraps that pattern: "playrunner api METHOD /path [curl
+# args...]" lets this shell compose the header itself, so callers never
+# expand the token in their own command line. Mirrors gh-shim.sh (rotating
+# secret on the data volume, shim on PATH); see README.md#playrunner.
 set -euo pipefail
 
 ENV_FILE=/opt/data/.playrunner.env
@@ -25,14 +27,32 @@ if [ "$#" -gt 0 ]; then
     --help|-h|help)
       cat <<'USAGE'
 usage: playrunner <command> [args...]
+   or: playrunner api METHOD /path [extra curl args...]
 
 The shim sources /opt/data/.playrunner.env fresh per call (PLAYRUNNER_API,
 PLAYRUNNER_TOKEN - they never exist in the shell that invoked playrunner),
 then execs <command> with the pair set. Scripts and non-interactive callers
 keep that plain exec behaviour unchanged.
 
-Help:
+Built-ins:
   playrunner --help | -h | help      this block
+  playrunner api METHOD /path [extra curl args...]
+                                     curl wrapped by the shim: this shell
+                                     composes the base URL and the
+                                     Authorization header from the freshly
+                                     sourced env file, so the caller never
+                                     expands $PLAYRUNNER_TOKEN itself
+                                     (an outer expansion is usually empty
+                                     or stale => 401). Defaults to curl
+                                     -sS -m 20; extra args are appended
+                                     and win (pass your own -m 40 for run
+                                     POSTs, since the controller acks
+                                     only after its git work):
+
+    playrunner api GET /api/v1/playbooks
+    playrunner api POST /api/v1/playbooks/{path}/run -m 40 \
+      -H 'Content-Type: application/json' \
+      -d '{"playbook": {"limit": ["minipc-8gb-camina"], "check": true}}'
 
 Controller API (playrunner controller; openapi.json lists routes but does
 not document the POST body - this block is the discovery surface):
@@ -85,8 +105,9 @@ Operational notes:
 
 Quoting: the env file is sourced INSIDE the shim, so expanding
 $PLAYRUNNER_TOKEN in your own command line usually evaluates it too early
-(thus an empty or stale value => 401). Hand the expansion to a shell
-inside the shim instead:
+(thus an empty or stale value => 401). Prefer the api builtin above; when
+you need curl shapes the builtin does not express, hand the expansion to a
+shell inside the shim:
 
   playrunner bash -c 'curl -sS -m 40 \
     "$PLAYRUNNER_API/api/v1/playbooks" \
@@ -113,4 +134,42 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+
+# api builtin: this shell composes the URL and the Authorization header
+# from the freshly sourced env file, so callers never expand the token in
+# their own command line (an outer-shell expansion happens before this
+# shim runs and usually yields an empty or stale value - the infamous 401).
+# Secrets stay inside this shim and the exec'd curl only: nothing is
+# exported, echoed or logged here.
+if [ "$1" = "api" ]; then
+  pr_usage() {
+    echo "usage: playrunner api METHOD /path [extra curl args...]" >&2
+    exit 2
+  }
+  [ "$#" -ge 3 ] || pr_usage
+  case "$2" in
+    "" ) pr_usage ;;
+  esac
+  case "$3" in
+    /* ) ;;
+    * ) echo "playrunner api: PATH must start with / (got: $3)" >&2; exit 2 ;;
+  esac
+  if [ -z "${PLAYRUNNER_API:-}" ]; then
+    echo "playrunner api: PLAYRUNNER_API missing after sourcing $ENV_FILE" >&2
+    exit 2
+  fi
+  if [ -z "${PLAYRUNNER_TOKEN:-}" ]; then
+    echo "playrunner api: PLAYRUNNER_TOKEN missing after sourcing $ENV_FILE" >&2
+    exit 2
+  fi
+  method=$2
+  path=$3
+  shift 3
+  # Modest default timeout; appending e.g. -m 40 overrides it (curl wins
+  # with the last occurrence).
+  exec curl -sS -m 20 \
+    -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
+    -X "$method" "$PLAYRUNNER_API$path" "$@"
+fi
+
 exec "$@"
