@@ -176,13 +176,32 @@ controller's `jarvis` actor uses - `Global - Ansible`, `token jarvis`,
 `{{ composition_root }}/playrunner-shim.sh`, bind-mounted at
 `/usr/local/bin/playrunner`: it sources the file fresh on every call
 (rotating the actor token is a redeploy; no restart involved), then runs
-the given command with the pair exported:
+the given command with the pair exported.
+
+Prefer the `api` builtin - the shell inside the shim composes the URL and
+the Authorization header itself, so callers never have to expand
+`$PLAYRUNNER_TOKEN` in their own command line (an outer-shell expansion
+evaluates before the shim runs: empty or stale value, 401):
+
+```console
+playrunner api GET /api/v1/playbooks
+playrunner api POST /api/v1/playbooks/utility/playrunner-smoke/run -m 40 \
+  -H 'Content-Type: application/json' \
+  -d '{"playbook": {"limit": ["minipc-8gb-camina"], "check": true}}'
+```
+
+The `exec` fallback stays for scripts and non-interactive callers that
+compose their own curl:
 
 ```console
 playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
   -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
   -H 'Content-Type: application/json' -d '{"playbook": {"limit": ["minipc-8gb-camina"]}}'
 ```
+
+If the outer shell must expand the variables - it usually should not - hand
+the expansion to a shell inside the shim (`playrunner bash -c '...'`); see
+the playrunner README.
 
 `playrunner --help` (also `-h`, `help`) prints a fixed usage block - endpoint
 primer, POST body contract, quoting advice - on stdout and exits 0, *before*
