@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+#
+# Playrunner client shim. The agent's spawned terminal shells are
+# deliberately secrets-free, and compose env_file content only lands at
+# container creation - so PLAYRUNNER_* cannot reach the shell through the
+# environment. Instead this shim sources the vault-rendered env file fresh
+# on every call, then runs the given command with PLAYRUNNER_API and
+# PLAYRUNNER_TOKEN set:
+#
+#   playrunner curl -sS "$PLAYRUNNER_API/api/v1/..." \
+#     -H "Authorization: Bearer $PLAYRUNNER_TOKEN" ...
+#
+# Mirrors gh-shim.sh (rotating secret on the data volume, shim on PATH);
+# see README.md#playrunner.
+set -euo pipefail
+
+ENV_FILE=/opt/data/.playrunner.env
+if [ ! -r "$ENV_FILE" ]; then
+  echo "playrunner: $ENV_FILE missing or unreadable" >&2
+  exit 2
+fi
+if [ "$#" -eq 0 ]; then
+  echo "usage: playrunner <command> [args...]" >&2
+  exit 2
+fi
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+exec "$@"
