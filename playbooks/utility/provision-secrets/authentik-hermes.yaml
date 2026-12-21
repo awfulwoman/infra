@@ -1,0 +1,15 @@
+# Adds the `App - Authentik` › `hermes client secret` field (the renamed
+# composition-hermes role): the OIDC client secret the fresh install signs in
+# with through Authentik, read by its entry in group_vars/infra/authentik.yaml.
+# Fields are generated inside 1Password, so no value is ever seen or logged.
+#
+# Standalone spec, like the MCP servers' (apps.yaml cannot be applied
+# wholesale, infra#498): the App - Authentik item exists, so apply only adds
+# the missing field and leaves the others alone. Run with
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=authentik-hermes
+provision_items:
+  - title: "App - Authentik"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: hermes client secret, type: concealed, generate: on_create }

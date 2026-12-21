@@ -1,4 +1,4 @@
-"""Tests for the playrunner client shim template (composition-hermes-jarvis).
+"""Tests for the playrunner client shim template (composition-hermes).
 
 The template's only Jinja interpolation is the ``{{ ansible_managed }}``
 comment; everything else is literal shell, so the tests render by
@@ -9,7 +9,7 @@ with dummy credentials and a no-op command.
 Dummy credentials in this file are placeholders by design - they must never
 be replaced with real controller secrets.
 
-The ``api`` builtin (composition-hermes-jarvis) composes the URL and the
+The ``api`` builtin (composition-hermes) composes the URL and the
 Authorization header inside the shim from the freshly sourced env file;
 tests exercise it against a localhost HTTP echo server with none of the
 PLAYRUNNER_* variables exported (the exact 401-trap scenario it exists for).
@@ -24,7 +24,7 @@ import threading
 TEMPLATE = (
     pathlib.Path(__file__).resolve().parents[1]
     / "roles"
-    / "composition-hermes-jarvis"
+    / "composition-hermes"
     / "templates"
     / "playrunner-shim.sh.j2"
 )

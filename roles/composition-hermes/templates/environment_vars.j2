@@ -2,29 +2,29 @@ TZ=Europe/Berlin
 
 # The image remaps its internal `hermes` user to these before dropping
 # privileges, so files it writes under /opt/data stay writable on the host.
-HERMES_UID={{ composition_hermes_jarvis_uid }}
-HERMES_GID={{ composition_hermes_jarvis_gid }}
+HERMES_UID={{ composition_hermes_uid }}
+HERMES_GID={{ composition_hermes_gid }}
 
-{% if composition_hermes_jarvis_oidc %}
+{% if composition_hermes_oidc %}
 # Gateway Webapp sign-in (self-hosted OIDC). Only the client secret lives
 # here - Hermes reads the issuer and client id from config.yaml
 # (dashboard.oauth.self_hosted), and no env equivalent exists for them.
 # Without it Hermes treats the client as a public PKCE client and the token
 # endpoint rejects it.
-HERMES_DASHBOARD_OIDC_CLIENT_SECRET={{ composition_hermes_jarvis_oidc_client_secret }}
+HERMES_DASHBOARD_OIDC_CLIENT_SECRET={{ composition_hermes_oidc_client_secret }}
 {% endif %}
 
-{% if composition_hermes_jarvis_api_server %}
+{% if composition_hermes_api_server %}
 # OpenAI-compatible API server. The key is mandatory: Hermes only listens
 # beyond loopback when one is set.
 API_SERVER_HOST=0.0.0.0
-API_SERVER_PORT={{ composition_hermes_jarvis_api_server_port }}
-API_SERVER_KEY={{ composition_hermes_jarvis_api_server_key }}
+API_SERVER_PORT={{ composition_hermes_api_server_port }}
+API_SERVER_KEY={{ composition_hermes_api_server_key }}
 {% endif %}
 
-{% if composition_hermes_jarvis_mcp_env | dict2items | selectattr('value') | list | length > 0 %}
+{% if composition_hermes_mcp_env | dict2items | selectattr('value') | list | length > 0 %}
 # MCP server credentials - config.yaml references these as ${ENVVAR}
-{% for _k, _v in composition_hermes_jarvis_mcp_env.items() if _v %}
+{% for _k, _v in composition_hermes_mcp_env.items() if _v %}
 {{ _k }}={{ _v }}
 {% endfor %}
 {% endif %}
