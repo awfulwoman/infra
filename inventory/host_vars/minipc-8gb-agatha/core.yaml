@@ -190,7 +190,7 @@ composition_hermes_plugins_catalog:
   - name: hermes-security
     repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-security"
     version: "7828002508f90f974b9381c6c0dcc5a72e044526"
-  - name: memory-wiki
+  - name: hermes-memory-wiki
     repo: "https://github.com/NousResearch/hermes-official-plugins#memory-wiki"
     version: "29d4315d151fed9cd4c8c4e196f3dc5007ad4167"
 
