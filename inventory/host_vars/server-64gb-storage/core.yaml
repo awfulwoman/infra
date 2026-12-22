@@ -479,8 +479,10 @@ composition_hermes_knuspr_proxy: false
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).
 # Excluded: knuspr (loopback proxy inside agatha's container;
-# knuspr_proxy: false here) and homeassistant (its URL embeds a vaulted
-# secret path - a per-agent grant decision, not made for this agent).
+# knuspr_proxy: false here), homeassistant (its URL embeds a vaulted
+# secret path - a per-agent grant decision, not made for this agent) and
+# n8n (removed 2026-12-22; re-add the server entry and the vault key
+# lookup to give this agent workflow access again).
 # SearXNG is served by this host's mcp-searxng; its token field
 # (`App - MCP SearXNG` > `auth token`) already exists - the service's own
 # bearer - so no new vault field is minted (merge-gate rule).
@@ -531,13 +533,6 @@ composition_hermes_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_SEARXNG_TOKEN}"
-  n8n:
-    # This host's n8n instance-level MCP; only workflows toggled
-    # "available in MCP" can run.
-    url: "https://n8n.{{ domainname_infra }}/mcp-server/http"
-    enabled: true
-    headers:
-      Authorization: "Bearer ${N8N_MCP_TOKEN}"
 
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
@@ -548,7 +543,6 @@ composition_hermes_mcp_env:
   MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
   MCP_EBAY_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
   MCP_SEARXNG_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP SearXNG', 'auth token') }}"
-  N8N_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - n8n', 'mcp key') }}"
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
