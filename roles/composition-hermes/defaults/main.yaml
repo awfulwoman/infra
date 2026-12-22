@@ -23,6 +23,14 @@ composition_dns_subdomains:
 # routes keep working. See README, "Isolation: a network of its own".
 composition_hermes_network: "{{ default_docker_network }}"
 
+# Render gateway.multiplex_profiles: true into the container's config.yaml. Older
+# container images stamped this key at boot, so the live file always held it; boot
+# no longer writes it (the key is retired as a startup switch), which is exactly
+# what made every render differ from live and churn the file. Opt in on hosts that
+# serve profiles beside the default one so the rendered bytes stay identical to
+# what the runtime already holds. See the tail comment in config.yaml.j2.
+composition_hermes_multiplex_profiles: false
+
 
 # -------------------------------------------------------------------
 # MODEL

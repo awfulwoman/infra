@@ -171,6 +171,11 @@ composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
 
+# Profiles besides the default one live in this home (codey); older images
+# boot-stamped gateway.multiplex_profiles, so the template carries the key to
+# keep the deployed file byte-identical to the live one.
+composition_hermes_multiplex_profiles: true
+
 # Serves /v1/models and /v1/chat/completions on 8642 so OpenAI-compatible
 # clients can drive the agent - the awfulwoman-hermes-jarvis skill (Claude
 # Code) over Traefik at hermes-jarvis-api.<domain>, and anything on this
