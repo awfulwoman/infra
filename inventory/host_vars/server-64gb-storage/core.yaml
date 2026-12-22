@@ -94,9 +94,10 @@ zfs:
           # already holds a version of it.
           gitea:
             policy: high
-          # Silo replaced jellyfin and audiobookshelf. Its config holds the
-          # accounts and the watch history imported from Jellyfin; the media
-          # itself stays on slowpool/shared/media.
+          # Silo replaced jellyfin (its watch history was imported; the
+          # media stays on slowpool/shared/media). audiobookshelf returned
+          # to the standalone composition in the same rollback, and both
+          # keep the `high` policy they had.
           silo:
             policy: high
           audiobookshelf:
@@ -424,6 +425,14 @@ zfs_nfs_exports:
 # not re-import.
 composition_silo_history_import: false
 
+# Silo's Audiobookshelf-compatible endpoint is off here: the real
+# Audiobookshelf clients were not API-compatible enough with it, so the
+# standalone composition-audiobookshelf (see the compositions list below)
+# serves audiobooks again from its preserved data. The flag retires silo's
+# port 13378 publish, its Traefik router and its `audiobookshelf` DNS claim;
+# silo keeps serving films and series.
+composition_silo_audiobookshelf_enabled: false
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,
@@ -457,13 +466,18 @@ composition_hermes_knuspr_proxy: false
 # -------------------------------------------------------------------
 # COMPOSITIONS
 # Internal DNS for this host is derived from this list by the dns_records
-# filter (roles/infra-named), for every composition except the two above.
+# filter (roles/infra-named), for every composition except the structured
+# entries pinned below.
 # Overrides below all reproduce exactly what's live today:
 #   - reverseproxy: only traefik-{host} was ever registered, never whoami.
 #     (Originally traefik.<pfqdn>, an older multi-label format - updated to
 #     the single-label traefik-{host} default in #271, since a *.<domain>
 #     wildcard cert can't cover a multi-level name.)
 #   - mcp-openzim: its declared default was never registered here.
+#   - loki: parked on this host; the composition stays in the repository but
+#     the label must not enter DNS while it is marked state: absent.
+#   - silo: labels follow composition_silo_audiobookshelf_enabled (plain
+#     YAML DNS discovery cannot evaluate it).
 # -------------------------------------------------------------------
 compositions:
   - zfs-api
@@ -492,13 +506,28 @@ compositions:
   - finances
   - gitea
   - gitea-runners
-  # Silo is the media server. composition-jellyfin and
-  # composition-audiobookshelf stay in the repository and their data stays on
-  # disk for rollback, but neither is deployed.
-  - silo
+  # Silo serves films and series. composition-jellyfin stays retired (its
+  # role and data remain in the repository for rollback); its DNS name is
+  # silo's Jellyfin-compatible endpoint now. The labels are pinned because
+  # the composition_dns_subdomains lookup reads the role default as plain
+  # YAML and cannot evaluate composition_silo_audiobookshelf_enabled, which
+  # is false here: silo must not claim the audiobookshelf label once the
+  # restored composition below re-owns it (the infra-named duplicate-CNAME
+  # assertion rejects the zone otherwise). The expression resolves from
+  # inventory variables alone - role defaults are out of scope for the
+  # dns_records export play - and uses the same drop rule the role applies.
+  - composition: silo
+    labels: >-
+      {{ ['silo', 'jellyfin', 'audiobookshelf']
+         | silo_abs_subdomains(composition_silo_audiobookshelf_enabled) }}
   - immich
   - llm-inference-calculator
   - phanpy
+  # Audiobooks on the restored standalone Audiobookshelf (back in its
+  # pre-migration position). Its compose project and data were preserved
+  # through the Silo migration, so the composition run re-creates the
+  # container against the existing volumes and keeps its admin state.
+  - audiobookshelf
   - downloads
   - syncthing
   - karakeep

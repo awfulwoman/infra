@@ -9,7 +9,7 @@ SILO_SIGNUP_ENABLED="false"
 SILO_JELLYFIN_ENABLED="true"
 SILO_JELLYFIN_PUBLIC_URL="https://{{ composition_silo_jellyfin_host }}"
 SILO_JELLYFIN_SERVER_NAME="Silo"
-SILO_AUDIOBOOKSHELF_ENABLED="true"
+SILO_AUDIOBOOKSHELF_ENABLED="{{ 'true' if composition_silo_audiobookshelf_enabled | bool else 'false' }}"
 {% if composition_silo_hw_accel_enabled | default(false) | bool %}
 SILO_HW_ACCEL="{{ composition_silo_hw_accel | default('auto') }}"
 SILO_HW_DEVICE="{{ composition_silo_render_device }}"

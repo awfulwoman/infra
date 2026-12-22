@@ -118,7 +118,7 @@
 - name: Find the predecessor compose projects
   ansible.builtin.stat:
     path: "/{{ compositions_dataset }}/{{ item }}/docker-compose.yaml"
-  loop: "{{ composition_silo_predecessors }}"
+  loop: "{{ composition_silo_predecessors_to_retire }}"
   register: _silo_predecessor_projects
   when: composition_silo_retire_predecessors | bool
 
