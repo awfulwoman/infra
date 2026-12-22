@@ -469,6 +469,90 @@
   notify: Restart Hermes
 
 # ----------------------------
+# MCP placeholder env-file delivery
+# ----------------------------
+
+# With two or more profiles registered, v1.0.8 is multiplex-only: the boot
+# settles the mode itself (gateway_multiplex_mode.resolve_multiplex_mode;
+# an explicit false is retired and resolves like an unset key) and persists
+# gateway.multiplex_profiles: true into config.yaml. Under multiplex, the
+# ${VAR} resolver in mcp_servers reads ONLY the profile secret scope
+# (tools/mcp/transport.py via agent/secret_scope.py): /opt/data/.env for the
+# launch profile (env_loader loads it with override=True, so the file wins)
+# and each routed profile's own /opt/data/profiles/<name>/.env - never the
+# container environment. .environment_vars is invisible to it, which is how
+# every credentialed server failed closed before these tasks existed. The
+# delivered set is the intersection: a key must be a ${VAR} the servers
+# reference AND have a non-empty mcp_env value, so keys that only serve
+# shims (gh, playrunner, ...) never reach the env files.
+#
+# A running gateway memoizes its secret scopes; writing the files does not
+# invalidate them, so changes must notify Restart Hermes for the per-profile
+# startup discovery (gateway/run.py runs it once per served profile in its
+# runtime scope) to re-read them. .environment_vars is left exactly as it
+# is: the same values travel both paths, and /opt/data/.env wins in-process
+# anyway.
+#
+# .env is Hermes-managed (a ~545-line commented example plus its own keys),
+# so lineinfile edits in place; create: true only covers a fresh data
+# volume. Deployed profiles are found live: profiles created after a deploy
+# pick their values up on the next apply, and removed profiles leave no
+# orphans.
+- name: Collect the MCP placeholder keys mcp_servers references and mcp_env resolves
+  ansible.builtin.set_fact:
+    _hermes_mcp_env_deliveries: >-
+      {{ (composition_hermes_mcp_servers | to_json
+          | regex_findall('\$\{([A-Za-z_][A-Za-z0-9_]*)\}')
+          | unique | sort)
+         | intersect(composition_hermes_mcp_env
+                     | dict2items | selectattr('value', 'ne', '')
+                     | map(attribute='key') | list) }}
+  no_log: true
+  when: state | default('present') == 'present'
+
+- name: Ensure the launch profile env file holds the MCP placeholder values
+  ansible.builtin.lineinfile:
+    path: "{{ composition_config }}/data/.env"
+    regexp: "^{{ _hermes_mcp_key }}="
+    line: "{{ _hermes_mcp_key }}={{ composition_hermes_mcp_env[_hermes_mcp_key] }}"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  loop: "{{ _hermes_mcp_env_deliveries }}"
+  loop_control:
+    loop_var: _hermes_mcp_key
+  no_log: true
+  notify: Restart Hermes
+  when: state | default('present') == 'present'
+
+- name: Find the routed profile env-file directories
+  ansible.builtin.find:
+    paths: "{{ composition_config }}/data/profiles"
+    file_type: directory
+  register: _hermes_profile_dirs
+  when: state | default('present') == 'present'
+
+- name: Ensure each routed profile's env file holds the MCP placeholder values
+  ansible.builtin.lineinfile:
+    path: "{{ _hermes_mcp_pair[0] }}/.env"
+    regexp: "^{{ _hermes_mcp_pair[1] }}="
+    line: "{{ _hermes_mcp_pair[1] }}={{ composition_hermes_mcp_env[_hermes_mcp_pair[1]] }}"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  loop: >-
+    {{ _hermes_profile_dirs.files | default([])
+       | map(attribute='path')
+       | product(_hermes_mcp_env_deliveries) | list }}
+  loop_control:
+    loop_var: _hermes_mcp_pair
+  no_log: true
+  notify: Restart Hermes
+  when: state | default('present') == 'present'
+
+# ----------------------------
 # Start composition
 # ----------------------------
 

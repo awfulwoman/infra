@@ -171,16 +171,18 @@ composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
 
-# Profiles besides the default one live in this home (codey). The key was
-# pinned true only for config.yaml byte-stability: older images boot-stamped
-# it. In v1.0.8 an explicit true skips Hermes' multiplex preflight guard and
-# arms the fail-closed profile secret scope, under which ${ENVVAR} in
-# mcp_servers never resolves from the container environment
-# (.environment_vars) - observed live as every tokened MCP server failing
-# closed. False lets the boot guard keep the per-profile gateway processes
-# standalone, which restores ambient-env token resolution; the path to real
-# multiplexing is `hermes gateway migrate --multiplex`.
-composition_hermes_multiplex_profiles: false
+# Profiles besides the default one (codey) live in this home, so v1.0.8 is
+# multiplex-only here: at boot the gateway settles the mode itself and
+# persists gateway.multiplex_profiles: true into config.yaml
+# (persist_resolved_default), rewriting an explicit false in place.
+# Rendering the key keeps the deployed file byte-identical with what the
+# boot holds - without it every apply renders without the key, the boot
+# writes it back, and Restart Hermes fires. Under multiplex ${ENVVAR} in
+# mcp_servers resolves only from the profile env files (/opt/data/.env for
+# the launch profile, each profile's own .env for routed ones), never from
+# the container environment; the role's env-file tasks deliver the
+# placeholder values there (mcp_env keeps them in .environment_vars too).
+composition_hermes_multiplex_profiles: true
 
 # Serves /v1/models and /v1/chat/completions on 8642 so OpenAI-compatible
 # clients can drive the agent - the awfulwoman-hermes-jarvis skill (Claude
