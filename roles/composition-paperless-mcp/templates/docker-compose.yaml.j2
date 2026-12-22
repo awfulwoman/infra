@@ -3,7 +3,7 @@ name: "{{ composition_name }}"
 services:
   paperless-mcp:
     container_name: paperless-mcp
-    image: ghcr.io/orellbuehler/paperless-mcp:1.10.4
+    image: ghcr.io/orellbuehler/paperless-mcp:1.10.5
     restart: unless-stopped
     env_file: .environment_vars
     volumes:
