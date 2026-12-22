@@ -193,6 +193,9 @@ composition_hermes_plugins_catalog:
   - name: memory-wiki
     repo: "https://github.com/NousResearch/hermes-official-plugins#memory-wiki"
     version: "29d4315d151fed9cd4c8c4e196f3dc5007ad4167"
+  - name: quota
+    repo: "https://github.com/rarf/hermes-quota-plugin"
+    version: "39708d74349d482b568009835c54cd5b6a123d0c"
 
 # Profiles besides the default one live in this home (codey); older images
 # boot-stamped gateway.multiplex_profiles, so the template carries the key to
