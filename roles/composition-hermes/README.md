@@ -286,6 +286,19 @@ SHA, and `name` is the plugin manifest's name - the directory it lands in
 under `data/plugins/` and the key its `.install-metadata.json` record
 writes. The default stays empty; hosts gain plugins by listing entries.
 
+The list is the single install knob - it can absorb a plugin already
+installed through its own chain. The mobile-app connector migrated this way
+on agatha: drop the `composition_hermes_mobile_app_connector` bool, add an
+entry carrying the same repo identifier and commit SHA, and the rendered
+`enabled` list keeps one entry for it while the install and re-pin tasks
+converge on the existing record without reinstalling. The template renders
+`enabled` through a `unique` filter, so a host that still sets the bool
+alongside a catalog entry for the same plugin still gets exactly one line.
+A subtlety: manifest name and catalogue subdir can differ -
+`hermes-memory-wiki` installs from `#memory-wiki`, the same split its
+install record shows. Names render first-occurrence order, so list entries
+in the order the enabled list should have.
+
 The install chain at the end of `tasks/main.yaml` is the mobile-app
 connector's, looped over the list: stat the directory, slurp the record,
 install missing plugins at `--ref <version>` and reinstall with `--force`

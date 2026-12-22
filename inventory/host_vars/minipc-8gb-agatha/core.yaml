@@ -169,16 +169,30 @@ composition_hermes_dashboard_font: system-sans
 # speech server (infra#532) and the Matrix platform (infra#530).
 composition_hermes_webapp: true
 composition_hermes_oidc: true
-composition_hermes_mobile_app_connector: true
-# Catalogue plugins: REA first (reverse-engineer-anything: rea-agents MCP
-# server plus its skills). Pinned at the live catalogue's reviewed commit
-# (retrieved 2026-12-22); REA's native-binary decompilation wants the user's
-# own Ghidra/IDA, which this host has not - the plugin still ships the MCP
-# transport, skills and consent gates.
+# Catalogue plugins: the single install knob. The mobile-app connector
+# migrated here from its explicit bool - its install record is already
+# pinned at the same commit, so the catalog chain converges on it without a
+# reinstall and the rendered enabled list gains no line for it. Pinned at
+# the live catalogue's reviewed commits (retrieved 2026-12-22). name is the
+# plugin manifest's name, which may differ from the catalogue subdir:
+# hermes-memory-wiki installs from #memory-wiki (same split as its existing
+# record). REA's native-binary decompilation wants the user's own Ghidra/IDA,
+# which this host has not - the plugin still ships the MCP transport, skills
+# and consent gates. hermes-security and hermes-memory-wiki need no local
+# tooling; both require hermes >= 0.21.
 composition_hermes_plugins_catalog:
+  - name: hermes-mobile-app-connector
+    repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector"
+    version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
   - name: rea
     repo: "https://github.com/NousResearch/hermes-official-plugins#rea"
     version: "76b76ff8b7a872b62d8fcc35f4b81dfa68a9aae1"
+  - name: hermes-security
+    repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-security"
+    version: "7828002508f90f974b9381c6c0dcc5a72e044526"
+  - name: hermes-memory-wiki
+    repo: "https://github.com/NousResearch/hermes-official-plugins#memory-wiki"
+    version: "29d4315d151fed9cd4c8c4e196f3dc5007ad4167"
 
 # Profiles besides the default one live in this home (codey); older images
 # boot-stamped gateway.multiplex_profiles, so the template carries the key to

@@ -15,6 +15,8 @@ bytes and the render is the only writer.
 import re
 from pathlib import Path
 
+import yaml
+
 REPO = Path(__file__).resolve().parents[1]
 TEMPLATE = REPO / "roles/composition-hermes/templates/config.yaml.j2"
 DEFAULTS = REPO / "roles/composition-hermes/defaults/main.yaml"
@@ -82,4 +84,22 @@ def test_catalog_plugin_tasks_are_pinned_and_consent_free():
         assert "--ref {{ catalog_plugin.version }}" in chain, marker
         assert "--yes-deps --enable" in chain, marker
         assert ("--force --yes-deps" in chain) == force, marker
+
+
+def test_agatha_migrated_to_single_catalog_knob():
+    agatha = yaml.safe_load(HERMES_HOSTS[0].read_text())
+    assert "composition_hermes_mobile_app_connector" not in agatha, (
+        "the catalog list is the single install knob - the explicit bool"
+        " migrated into it"
+    )
+    entries = agatha["composition_hermes_plugins_catalog"]
+    names = [e["name"] for e in entries]
+    assert names[0] == "hermes-mobile-app-connector", names
+    assert len(names) == len(set(names)), names
+    for entry in entries:
+        assert re.fullmatch(r"[0-9a-f]{40}", entry["version"]), entry
+        assert "#" in entry["repo"], entry
+    storage = yaml.safe_load(HERMES_HOSTS[1].read_text())
+    assert "composition_hermes_mobile_app_connector" in storage
+    assert not storage.get("composition_hermes_plugins_catalog"), storage
 
