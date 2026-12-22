@@ -426,7 +426,7 @@ choices:
 | `composition_hermes_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
 | `composition_hermes_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-api.{{ domainname_infra }}` |
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
-| `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` into `config.yaml` - Hermes boot used to stamp the key; rendering what the runtime already holds keeps the file byte-stable (see config.yaml ownership) |
+| `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts. In v1.0.8 an explicit true skips the multiplex boot guard and arms the fail-closed profile secret scope, so `${ENVVAR}` in `mcp_servers` never resolves from `.environment_vars`; keep false unless the fleet is deliberately migrated to one multiplexed gateway (see config.yaml ownership) |
 | `composition_hermes_share_dir` | `""` | Host path of the shared-work syncthing folder, mounted at `/opt/share` - see Shared work section |
 
 ## Secrets
@@ -465,6 +465,16 @@ records anything, while explicit `hermes plugins install` still works) and
 renders the multiplex key on opt-in hosts
 (`composition_hermes_multiplex_profiles`), so the deployed file matches its
 render byte for byte from the first post-merge run on.
+
+The flag was later found to change runtime secret-scope semantics, not just
+bytes: in v1.0.8 an explicit true skips the multiplex boot guard and arms
+the fail-closed profile secret scope, so `${ENVVAR}` placeholders in
+`mcp_servers` never resolve from `.environment_vars` (the container
+environment). Both hermes hosts therefore opt out: the boot guard keeps the
+per-profile gateway processes standalone while they own their gateway
+services, which keeps the deployed file byte-stable on the standalone side
+too. Real multiplexing is a deliberate later step
+(`hermes gateway migrate --multiplex`).
 
 ## /opt/data/.env beats the container environment
 

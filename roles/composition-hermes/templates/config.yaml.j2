@@ -165,11 +165,12 @@ plugins:
 {% endif %}
 {% if composition_hermes_multiplex_profiles %}
 
-# One gateway process serves the profiles beside the default one. Older
-# releases stamped gateway.multiplex_profiles into this file on boot; boot
-# writes nothing now (the key is retired as a startup switch), so the
-# template carries the key and the deployed file stays byte-identical with
-# what the runtime already holds.
+# WARNING: rendering this key true tells the gateway to multiplex WITHOUT
+# the boot preflight guard, and arms the fail-closed profile secret scopes,
+# so ${ENVVAR} placeholders in mcp_servers stop resolving from the container
+# environment. Only set it when the fleet is deliberately migrated
+# (`hermes gateway migrate --multiplex`) and MCP tokens are delivered
+# through the profile env files instead.
 gateway:
   multiplex_profiles: true
 {% endif %}
