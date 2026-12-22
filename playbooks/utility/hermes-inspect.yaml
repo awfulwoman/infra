@@ -198,3 +198,86 @@
       when:
         - item.stdout is defined
         - item.stdout | length > 0
+
+    # Only var NAMES of the RUNNING gateway processes: the container's
+    # Config.Env is the creation-time view, but s6-supervised services may run
+    # with a curated environment. `${VAR}` in mcp_servers needs these to
+    # resolve when multiplexing is off (with it on, the profile secret scope
+    # decides and os.environ is never consulted).
+    - name: Gateway process environments (names only)
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}for d in /proc/[0-9]*; do p=${d#/proc/}; cmd=$(tr "\0" " " < "$d/cmdline" 2>/dev/null | head -c 90) || continue; case "$cmd" in *gateway*|*hermes*) printf "PID %s: %s -> %s\n" "$p" "$cmd" "$(tr "\0" "\n" < "$d/environ" 2>/dev/null | cut -d= -f1 | grep -E "^(MCP_|N8N_|HA_|GH_TOKEN|API_SERVER)" | sort | tr "\n" " ")";; esac; done{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _proc_env
+      changed_when: false
+
+    - name: Print the gateway process environments
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (gateway process env names) ===\n{{ item.stdout }}"
+      loop: "{{ _proc_env.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read the live gateway section of config.yaml
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}grep -n -A3 "^gateway:" /opt/data/config.yaml || echo "no gateway section"{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _gateway_section
+      changed_when: false
+
+    - name: Print the live gateway section
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (config.yaml gateway section) ===\n{{ item.stdout }}"
+      loop: "{{ _gateway_section.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # Profile configs carry their own mcp_servers; a profile listing a server
+    # it cannot resolve produces the periodic single-server warnings that are
+    # easy to misread as the launch profile failing.
+    - name: Read each profile's mcp_servers section
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}for f in /opt/data/profiles/*/config.yaml; do [ -f "$f" ] || continue; echo "--- $f"; awk "/^mcp_servers:/{f=1} f&&/^[a-z_]+:/&&!/^mcp_servers:/{exit} f{print}" "$f" | head -60; done{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _profile_mcp
+      changed_when: false
+
+    - name: Print the profile mcp_servers sections
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (profile mcp_servers) ===\n{{ item.stdout }}"
+      loop: "{{ _profile_mcp.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: List each profile's .env key names
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}for f in /opt/data/profiles/*/.env /opt/data/profiles/*/*/.env; do [ -f "$f" ] || continue; echo "--- $f"; grep -v -e "^\s*#" -e "^\s*$" "$f" | cut -d= -f1; done{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _profile_env
+      changed_when: false
+
+    - name: Print the profile .env key names
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (profile env keys) ===\n{{ item.stdout }}"
+      loop: "{{ _profile_env.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
