@@ -170,15 +170,6 @@ composition_hermes_dashboard_font: system-sans
 composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
-# Catalogue plugins: REA first (reverse-engineer-anything: rea-agents MCP
-# server plus its skills). Pinned at the live catalogue's reviewed commit
-# (retrieved 2026-12-22); REA's native-binary decompilation wants the user's
-# own Ghidra/IDA, which this host has not - the plugin still ships the MCP
-# transport, skills and consent gates.
-composition_hermes_plugins_catalog:
-  - name: rea
-    repo: "https://github.com/NousResearch/hermes-official-plugins#rea"
-    version: "76b76ff8b7a872b62d8fcc35f4b81dfa68a9aae1"
 
 # Profiles besides the default one live in this home (codey); older images
 # boot-stamped gateway.multiplex_profiles, so the template carries the key to

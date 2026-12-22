@@ -275,32 +275,6 @@ enables push (approvals, questions, cron deliveries). Push previews are
 end-to-end encrypted (AES-256-GCM); the relay and the push providers cannot
 read them.
 
-### Catalog plugins
-
-Beyond the mobile-app connector, the role installs further plugins from the
-official catalogue through `composition_hermes_plugins_catalog`: a list of
-`{name, repo, version}` mappings. `repo` is the catalogue's
-`install_identifier` (Git URL + `#subdir`, byte-identical so the install
-stays on the `--ref` custom-pin path), `version` is the full 40-char commit
-SHA, and `name` is the plugin manifest's name - the directory it lands in
-under `data/plugins/` and the key its `.install-metadata.json` record
-writes. The default stays empty; hosts gain plugins by listing entries.
-
-The install chain at the end of `tasks/main.yaml` is the mobile-app
-connector's, looped over the list: stat the directory, slurp the record,
-install missing plugins at `--ref <version>` and reinstall with `--force`
-only when the record disagrees with the var (a deliberate version bump).
-Names render into `plugins.enabled` in `config.yaml`, so the
-`--enable` write that `hermes plugins install` performs inside the
-container converges with the template instead of fighting it - the
-render is the only writer, matching the ownership rules above.
-
-The first entry (agatha) is REA - the reverse-engineer-anything MCP server
-at `NousResearch/hermes-official-plugins#rea`, plus the REA skills - pinned
-at the catalogue's reviewed commit. The plugin brings no decompiler of its
-own: native-binary work wants the user's Ghidra or IDA on PATH, which the
-hosts have not, so REA loads as the MCP transport, skills and consent gates.
-
 ## Shared work (syncthing)
 
 `composition_hermes_share_dir` names the host path of a syncthing
@@ -450,7 +424,6 @@ choices:
 | `composition_hermes_mobile_app_connector` | `false` | Install the official Hermes mobile connector plugin (pairing + E2EE push) - see Hermes mobile app section |
 | `composition_hermes_mobile_app_connector_repo` | `https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector` | Plugin install source, the catalogue's own `install_identifier` (Git URL + `#subdir`) |
 | `composition_hermes_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
-| `composition_hermes_plugins_catalog` | `[]` | Further catalogue plugins as `{name, repo, version}` mappings - installed and re-pinned like the mobile connector, names rendered into `plugins.enabled` - see Catalog plugins section |
 | `composition_hermes_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-api.{{ domainname_infra }}` |
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` into `config.yaml` - Hermes boot used to stamp the key; rendering what the runtime already holds keeps the file byte-stable (see config.yaml ownership) |
