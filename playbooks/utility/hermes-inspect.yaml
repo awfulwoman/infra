@@ -1,0 +1,200 @@
+# Read-only diagnostic for Hermes agent containers (composition-hermes on any
+# host). The plain `utility/container-logs` tail is easily drowned by
+# `s6-supervise: fatal: unable to chdir ...` spam from a profile gateway whose
+# service directory is missing (one line per second), so the boot window that
+# shows the MCP client's first connect attempts scrolls out of `--tail 200`.
+# This playbook therefore greps the whole container log for MCP lines and
+# takes a supervise-free tail, and reads the state that decides whether
+# ${ENVVAR} placeholders in config.yaml can resolve:
+#
+#   - the `mcp_servers:` section of the live /opt/data/config.yaml (the file
+#     carries no secrets: headers hold ${ENVVAR} placeholders by design),
+#   - the NAMES of the environment variables the container was created with
+#     (docker inspect, keys only - `env_file` content only activates on
+#     recreate, never on a restart),
+#   - the NAMES of the keys Hermes' own /opt/data/.env defines (non-comment
+#     lines, keys only),
+#   - the registered Hermes profile directories and the s6 service list.
+#
+# Nothing here prints a variable VALUE: only key names, placeholders and log
+# lines (Hermes logs no bearer values).
+#
+#   path:  utility/hermes-inspect
+#   limit: ["server-64gb-storage"]
+#   extra vars: {"playrunner_service": "hermes"}
+- name: Hermes agent inspection
+  hosts: infra
+  gather_facts: false
+
+  tasks:
+    - name: List matching containers
+      ansible.builtin.command:
+        cmd: >-
+          docker ps
+          {{ ('--filter name=' ~ playrunner_service) if playrunner_service | default('') | length > 0 else '' }}
+          --format '{% raw %}{{ .Names }}{% endraw %}'
+      register: _ps
+      changed_when: false
+
+    - name: Select matching containers
+      ansible.builtin.set_fact:
+        _hermes_containers: "{{ _ps.stdout_lines }}"
+
+    - name: Fail when no container matches
+      ansible.builtin.fail:
+        msg: "No container matches playrunner_service={{ playrunner_service | default('') }} on {{ inventory_hostname }}"
+      when: _hermes_containers | length == 0
+
+    # `head` keeps the BOOT window: every MCP server's first connect attempt
+    # happens right after the gateway banner, and a fresh container's whole
+    # history is short anyway.
+    - name: MCP lines from the container log (boot onwards)
+      ansible.builtin.shell:
+        cmd: >-
+          docker logs "{{ item }}" 2>&1
+          | grep -i mcp | head -n 120
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _mcp_boot
+      changed_when: false
+
+    - name: Print MCP log lines
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (mcp, head 120) ===\n{{ item.stdout }}"
+      loop: "{{ _mcp_boot.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
+
+    - name: Recent log tail without supervise spam
+      ansible.builtin.shell:
+        cmd: docker logs --tail 400 "{{ item }}" 2>&1 | grep -Ev 's6-supervise' | tail -n 80
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _tail
+      changed_when: false
+
+    - name: Print the recent tail
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (tail, supervise-free) ===\n{{ item.stdout }}"
+      loop: "{{ _tail.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
+
+    # mcp_servers exactly as the file renders it: the section starts at its
+    # key and ends at the next top-level key; awk prints until either.
+    - name: Read the live mcp_servers section of config.yaml
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}awk "/^mcp_servers:/{f=1} f && /^[a-z_]+:/ && !/^mcp_servers:/{exit} f{print}" /opt/data/config.yaml{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _mcp_section
+      changed_when: false
+
+    - name: Print the live mcp_servers section
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (config.yaml mcp_servers) ===\n{{ item.stdout }}"
+      loop: "{{ _mcp_section.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
+
+    # Which ${ENVVAR} placeholders can the process environment supply?
+    # env_file content only applies at container creation, so these names
+    # answer that - names only, never values.
+    - name: List environment variable names the container was created with
+      ansible.builtin.shell:
+        cmd: >-
+          docker inspect "{{ item }}"
+          --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}'
+          | cut -d= -f1
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _env_names
+      changed_when: false
+
+    - name: Print the container environment variable names
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (container env names) ===\n{{ item.stdout }}"
+      loop: "{{ _env_names.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # Hermes writes user-entered API keys into /opt/data/.env with
+    # override=True, so that layer - not the container environment - wins for
+    # any name both sides define. Key names only.
+    - name: List /opt/data/.env key names
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}grep -v -e "^\s*#" -e "^\s*$" /opt/data/.env 2>/dev/null | cut -d= -f1{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _dotenv_keys
+      changed_when: false
+
+    - name: Print the /opt/data/.env key names
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (/opt/data/.env keys) ===\n{{ item.stdout }}"
+      loop: "{{ _dotenv_keys.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
+
+    - name: List registered profile directories
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}ls -1 /opt/data/profiles 2>/dev/null{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _profiles
+      changed_when: false
+
+    - name: Print the registered profiles
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (profiles) ===\n{{ item.stdout }}"
+      loop: "{{ _profiles.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
+
+    - name: List s6 services
+      ansible.builtin.shell:
+        cmd: >-
+          docker exec "{{ item }}" sh -c
+          '{% raw %}ls -1 /run/service 2>/dev/null{% endraw %}'
+      loop: "{{ _hermes_containers }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _services
+      changed_when: false
+
+    - name: Print the s6 services
+      ansible.builtin.debug:
+        msg: "=== {{ item.item }} (s6 services) ===\n{{ item.stdout }}"
+      loop: "{{ _services.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - item.stdout is defined
+        - item.stdout | length > 0
