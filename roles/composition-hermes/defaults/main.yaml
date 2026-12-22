@@ -1,13 +1,27 @@
-# Composition name (used by composition-common dependency)
-composition_name: hermes-jarvis
+# Composition name (used by composition-common dependency). A host may
+# override this (agatha's renamed-but-live pin does), and composition-common
+# inherits the same value because meta/main.yaml does not pin it.
+composition_name: hermes
 
 # Static list: infra-named derives DNS from it without templating it.
-# hermes-jarvis-api is the Traefik-published route to the API server. The
-# record exists even while the API server is off; the compose file only
-# routes it when it is on. The API key gates every request.
+# hermes is the Traefik-published route to the gateway Webapp; hermes-api is
+# the Traefik-published route to the API server. The record exists even while
+# the API server is off; the compose file only routes it when it is on. The
+# API key gates every request. A host can override the list for its instance
+# (via the compositions entry's labels) - agatha keeps hermes-jarvis*.
 composition_dns_subdomains:
-  - hermes-jarvis
-  - hermes-jarvis-api
+  - hermes
+  - hermes-api
+
+# The network the container joins. Default: the fleet's shared
+# {{ default_docker_network }}, like every other composition. Hosts that want
+# the agent container isolated from shared-default east-west traffic opt in
+# by naming a dedicated bridge (server-64gb-storage sets hermes-net): the
+# role's ensure task materialises it before compose up, the compose file
+# references it as external so compose never prunes it, and the host's
+# reverse proxy joins it via reverseproxy_extra_networks so the Traefik
+# routes keep working. See README, "Isolation: a network of its own".
+composition_hermes_network: "{{ default_docker_network }}"
 
 
 # -------------------------------------------------------------------
@@ -16,16 +30,23 @@ composition_dns_subdomains:
 # an arbitrary OpenAI-compatible endpoint the "custom" provider.
 # Docs: https://hermes.nousresearch.com/integrations/providers
 # -------------------------------------------------------------------
-composition_hermes_jarvis_model: "{{ llm_default_model }}"
-composition_hermes_jarvis_base_url: "{{ llm_default_openai_uri }}"
+composition_hermes_model: "{{ llm_default_model }}"
+composition_hermes_base_url: "{{ llm_default_openai_uri }}"
 # Ollama ignores the key, but the OpenAI client sends one. Not a secret.
-composition_hermes_jarvis_api_key: "ollama"
+composition_hermes_api_key: "ollama"
+
+# The bare `custom` provider renders as a generic "Custom endpoint" in the
+# model picker. A named user-provider block (config `providers:`) carries a
+# real label instead; its identity is the config key, so renaming the label
+# later never re-routes sessions. Same endpoint and key as above.
+composition_hermes_provider_key: "ollama-macmini"
+composition_hermes_provider_label: "Ollama Cloud (via Mac Mini)"
 
 # Hermes rejects a context window below 64000 at startup: the system prompt,
 # tool schemas and conversation state do not fit in less. Ollama applies its
 # own OLLAMA_CONTEXT_LENGTH on the server side and silently truncates to it,
 # so Malcolm's value must be at least this too. See README.
-composition_hermes_jarvis_context_length: 64000
+composition_hermes_context_length: 64000
 
 # Schema version config.yaml is written against, as declared by the image's
 # hermes_cli.config.DEFAULT_CONFIG. Verified against
@@ -33,12 +54,12 @@ composition_hermes_jarvis_context_length: 64000
 # checked against v0.23.3 and was left behind when the image was bumped).
 # Re-check when bumping the image - the migration warning names an older
 # number than the real one.
-composition_hermes_jarvis_config_version: 60
+composition_hermes_config_version: 60
 
 # Backend for the agent's shell tool. "local" runs commands inside this
 # container. "docker" would need the host Docker socket mounted, which hands
 # the agent the host - do not set it here.
-composition_hermes_jarvis_terminal_backend: local
+composition_hermes_terminal_backend: local
 
 # -------------------------------------------------------------------
 # MODEL ROUTING
@@ -51,8 +72,8 @@ composition_hermes_jarvis_terminal_backend: local
 # delegation_model sets the model for delegated subagents; empty = inherit.
 # There is no fallback_model: this role does not configure one.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_auxiliary_models: {}
-composition_hermes_jarvis_delegation_model: ""
+composition_hermes_auxiliary_models: {}
+composition_hermes_delegation_model: ""
 
 # -------------------------------------------------------------------
 # TOOLS
@@ -61,16 +82,16 @@ composition_hermes_jarvis_delegation_model: ""
 # composition-hermes-agent was. disabled_toolsets is toolset-granular only
 # (Hermes ignores bare tool names) -> agent.disabled_toolsets.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_mcp_servers: {}
-composition_hermes_jarvis_disabled_toolsets: []
+composition_hermes_mcp_servers: {}
+composition_hermes_disabled_toolsets: []
 
 # -------------------------------------------------------------------
 # MCP CREDENTIALS
 # ENVVAR: value pairs rendered into .environment_vars. Reference them from
-# composition_hermes_jarvis_mcp_servers headers as ${ENVVAR}. config.yaml stays
+# composition_hermes_mcp_servers headers as ${ENVVAR}. config.yaml stays
 # secret-free; empty values are skipped.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_mcp_env: {}
+composition_hermes_mcp_env: {}
 
 # -------------------------------------------------------------------
 # GIT
@@ -81,15 +102,15 @@ composition_hermes_jarvis_mcp_env: {}
 # account's noreply address, looked up from the public GitHub API.
 # Empty = leave git unconfigured.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_git_github_login: ""
+composition_hermes_git_github_login: ""
 
 # Optional override for the [user] block of the agent's gitconfig: the
 # credential helper (App installation token or helperbot PAT) still
 # authenticates every push, but commits are stamped with this identity
 # instead of <app_slug>[bot] / the login. Set both, or neither - a role
 # assert enforces the pairing at deploy time.
-composition_hermes_jarvis_git_user_name: ""
-composition_hermes_jarvis_git_user_email: ""
+composition_hermes_git_user_name: ""
+composition_hermes_git_user_email: ""
 
 # GITHUB APP (the opencode method, see system-opencode)
 # Git pushes as a GitHub App installation instead of a static PAT. A host
@@ -100,30 +121,30 @@ composition_hermes_jarvis_git_user_email: ""
 # which is not mounted into the container.
 # When on, git_github_login is ignored: the commit identity is
 # <app_slug>[bot]. Only reaches repos the App is installed on.
-composition_hermes_jarvis_github_app: false
+composition_hermes_github_app: false
 # The App is fleet-wide, so the slug default comes from
 # global_github_helper_bot_name (group_vars/all.yaml - the GitHub App the
 # agents act as, not the helperbot PAT account). Override per host only for a
 # genuinely different App.
-composition_hermes_jarvis_github_app_slug: "{{ global_github_helper_bot_name }}"
-composition_hermes_jarvis_github_app_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app id') }}"
-composition_hermes_jarvis_github_app_installation_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app installation id') }}"
-composition_hermes_jarvis_github_app_key_file: "{{ composition_root }}/github-app.pem"
-composition_hermes_jarvis_github_mint_helper: "{{ composition_root }}/mint-github-token.sh"
-composition_hermes_jarvis_github_token_file: "{{ composition_config }}/data/.gh-token"
+composition_hermes_github_app_slug: "{{ global_github_helper_bot_name }}"
+composition_hermes_github_app_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app id') }}"
+composition_hermes_github_app_installation_id: "{{ lookup('onepassword_connect', 'External - GitHub', 'app installation id') }}"
+composition_hermes_github_app_key_file: "{{ composition_root }}/github-app.pem"
+composition_hermes_github_mint_helper: "{{ composition_root }}/mint-github-token.sh"
+composition_hermes_github_token_file: "{{ composition_config }}/data/.gh-token"
 # Tokens last 60 min; refresh at 45 to leave margin for a slow GitHub reply.
-composition_hermes_jarvis_github_token_refresh_minutes: 45
+composition_hermes_github_token_refresh_minutes: 45
 
 # gh CLI. The image ships none. The static release binary goes on the data
 # volume (/opt/data/bin/gh-real) and a shim bind-mounted at /usr/local/bin/gh
 # loads GH_TOKEN from the rotating token file, as system-opencode's gh shim
 # does. Needs github_app. Subject to the App's permissions and install scope.
-composition_hermes_jarvis_gh: false
+composition_hermes_gh: false
 # renovate: datasource=github-releases depName=cli/cli
-composition_hermes_jarvis_gh_version: "2.104.0"
-composition_hermes_jarvis_gh_arch: "{{ 'arm64' if ansible_architecture in ['aarch64', 'arm64'] else 'amd64' }}"
-composition_hermes_jarvis_gh_bin_dir: "{{ composition_config }}/data/bin"
-composition_hermes_jarvis_gh_shim: "{{ composition_root }}/gh-shim.sh"
+composition_hermes_gh_version: "2.104.0"
+composition_hermes_gh_arch: "{{ 'arm64' if ansible_architecture in ['aarch64', 'arm64'] else 'amd64' }}"
+composition_hermes_gh_bin_dir: "{{ composition_config }}/data/bin"
+composition_hermes_gh_shim: "{{ composition_root }}/gh-shim.sh"
 
 # Playrunner client. The agent's spawned shells are deliberately
 # secrets-free (.environment_vars never reaches them, and compose env_file
@@ -132,16 +153,16 @@ composition_hermes_jarvis_gh_shim: "{{ composition_root }}/gh-shim.sh"
 # (PLAYRUNNER_API + PLAYRUNNER_TOKEN) fresh on every call and then runs the
 # given command; see README.md#playrunner. Needs the jarvis actor on
 # camina's composition_playrunner_actors (Global - Ansible, "token jarvis").
-composition_hermes_jarvis_playrunner: false
-composition_hermes_jarvis_playrunner_api: "https://playrunner.{{ domainname_infra }}"
-composition_hermes_jarvis_playrunner_env_file: "{{ composition_config }}/data/.playrunner.env"
-composition_hermes_jarvis_playrunner_shim: "{{ composition_root }}/playrunner-shim.sh"
+composition_hermes_playrunner: false
+composition_hermes_playrunner_api: "https://playrunner.{{ domainname_infra }}"
+composition_hermes_playrunner_env_file: "{{ composition_config }}/data/.playrunner.env"
+composition_hermes_playrunner_shim: "{{ composition_root }}/playrunner-shim.sh"
 
 # `hermes setup` writes these into config.yaml; declare them here so the
 # role's template does not drop them on the next play. Empty = omit the key
 # (Hermes uses its own default).
-composition_hermes_jarvis_dashboard_theme: ""
-composition_hermes_jarvis_dashboard_font: ""
+composition_hermes_dashboard_theme: ""
+composition_hermes_dashboard_font: ""
 
 # -------------------------------------------------------------------
 # GATEWAY WEBAPP
@@ -158,10 +179,10 @@ composition_hermes_jarvis_dashboard_font: ""
 #
 # Docs: https://hermesagent.com/docs/user-guide/features/webapp-auth
 # -------------------------------------------------------------------
-composition_hermes_jarvis_webapp: false
+composition_hermes_webapp: false
 # Upstream's default Webapp port. The Traefik router label points here, and
 # the healthcheck probes this port.
-composition_hermes_jarvis_webapp_port: 9120
+composition_hermes_webapp_port: 9120
 # public_url is derived from the DNS list, not a variable, so router host,
 # public URL and the Authentik callback cannot drift:
 #   https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}
@@ -175,7 +196,7 @@ composition_hermes_jarvis_webapp_port: 9120
 # value composition-tubehaus trusts its Caddy with. Hermes rejects `*`,
 # 0.0.0.0/0 and ::/0; never widen past that.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_trusted_proxies: "172.16.0.0/12"
+composition_hermes_trusted_proxies: "172.16.0.0/12"
 
 # -------------------------------------------------------------------
 # WEBAPP SIGN-IN: SELF-HOSTED OIDC
@@ -186,18 +207,22 @@ composition_hermes_jarvis_trusted_proxies: "172.16.0.0/12"
 # from the Authentik blueprint; the secret comes from the same entry.
 #
 # Requires webapp. Requires authentik_url and a client_secret on the
-# `App - Authentik` 1Password item (field: hermes-jarvis client secret).
+# `App - Authentik` 1Password item (field: `<oidc_app> client secret`,
+# e.g. `hermes client secret`, minted by provision-secrets).
 # -------------------------------------------------------------------
-composition_hermes_jarvis_oidc: false
-composition_hermes_jarvis_oidc_app: hermes-jarvis
-composition_hermes_jarvis_oidc_client_secret: "{{ authentik_oidc_apps[composition_hermes_jarvis_oidc_app].client_secret }}"
+composition_hermes_oidc: false
+# Authentik app slug this install signs in with (see group_vars/infra/authentik.yaml).
+# Fresh installs use the hermes app; agatha's live instance keeps
+# composition_hermes_oidc_app: hermes-jarvis via its host_vars override.
+composition_hermes_oidc_app: hermes
+composition_hermes_oidc_client_secret: "{{ authentik_oidc_apps[composition_hermes_oidc_app].client_secret }}"
 # Scopes the Webapp sign-in requests from Authentik. offline_access makes
 # Authentik issue a refresh token, which lets the gate renew its session
 # silently instead of forcing a fresh sign-in every time the one-hour
 # access token expires. Authentik only grants it when the provider carries
 # the offline_access scope mapping too - the infra-oidc-apps blueprint adds
 # that for every app.
-composition_hermes_jarvis_oidc_scopes: "openid profile email offline_access"
+composition_hermes_oidc_scopes: "openid profile email offline_access"
 
 # -------------------------------------------------------------------
 # API SERVER
@@ -205,25 +230,25 @@ composition_hermes_jarvis_oidc_scopes: "openid profile email offline_access"
 # with it on, anything on the shared Docker network can drive the agent.
 # Enabling it requires a key - the assert in tasks/main.yaml enforces that.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_api_server: false
-composition_hermes_jarvis_api_server_port: 8642
-composition_hermes_jarvis_api_server_key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"
+composition_hermes_api_server: false
+composition_hermes_api_server_port: 8642
+composition_hermes_api_server_key: "{{ lookup('onepassword_connect', 'App - Hermes Jarvis', 'api server key') }}"
 
 # Knuspr MCP auth proxy inside the container: /mcp is loopback-only (the
 # proxy injects OAuth tokens); /healthz is exposed to Gatus via the
 # path-scoped Traefik router below.
-composition_hermes_jarvis_knuspr_proxy: true
-composition_hermes_jarvis_knuspr_proxy_port: 8766
+composition_hermes_knuspr_proxy: true
+composition_hermes_knuspr_proxy_port: 8766
 # The script ships in the role (files/knuspr_mcp_proxy.py) and is deployed
 # onto the data volume; /opt/data is already bind-mounted {{ composition_config }}/data,
 # so the in-container path /opt/data/bin/knuspr_mcp_proxy.py does not move -
 # config.yaml mcp_servers.knuspr, the supervisor loop and the watchdog cron
 # stay as they are.
-composition_hermes_jarvis_knuspr_proxy_bin: "{{ composition_config }}/data/bin/knuspr_mcp_proxy.py"
+composition_hermes_knuspr_proxy_bin: "{{ composition_config }}/data/bin/knuspr_mcp_proxy.py"
 
 # Ansible owns config.yaml. Set false to template it once and then leave a
 # hand-edited or `hermes setup`-written file alone on later runs.
-composition_hermes_jarvis_manage_config: true
+composition_hermes_manage_config: true
 
 # -------------------------------------------------------------------
 # MATRIX (REMOVED)
@@ -246,7 +271,7 @@ composition_hermes_jarvis_manage_config: true
 # keeps a boot-installed copy from living at a different commit than the
 # role declares.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_mobile_app_connector: false
+composition_hermes_mobile_app_connector: false
 # Install identifier, byte-identical to the catalogue's own
 # PluginCatalogEntry.install_identifier at v1.0.8
 # (hermes_cli/plugin_catalog.py: repo#subdir where repo is the entry's Git
@@ -257,7 +282,7 @@ composition_hermes_jarvis_mobile_app_connector: false
 # install_catalog_entry(); the explicit source keeps the install on the
 # --ref custom-pin path even if the entry is renamed or the live catalog
 # is unavailable.
-composition_hermes_jarvis_mobile_app_connector_repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector"
+composition_hermes_mobile_app_connector_repo: "https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector"
 # Full 40-char commit SHA to install. This is the pin the v1.0.8 catalogue
 # ships (plugin version 2.0.4); Renovate has no datasource that tracks a
 # repo's HEAD commit, so bumps are manual by design: read the plugin's
@@ -265,7 +290,7 @@ composition_hermes_jarvis_mobile_app_connector_repo: "https://github.com/NousRes
 # manifest's name, hermes-mobile-app-connector, with pinned: true and
 # revision: <sha> (hermes_cli/plugins_cmd_install.py, requested_revision from
 # --ref), so the next run's re-pin check reads a match and is a no-op.
-composition_hermes_jarvis_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
+composition_hermes_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
 
 # -------------------------------------------------------------------
 # SHARED WORK
@@ -280,4 +305,15 @@ composition_hermes_jarvis_mobile_app_connector_version: "104633dfa7e0f3a8e9fe204
 # so files interoperate in both directions without permission
 # conflicts. Empty = no mount.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_share_dir: ""
+composition_hermes_share_dir: ""
+
+# -------------------------------------------------------------------
+# WORK DATASET
+# Optional bind mount for user-related agent work, mounted into the
+# container at /opt/work. On storage this is the dedicated
+# slowpool/charlie/hermes dataset (declared in the host's datasets
+# tree), so snapshots cover it like any other user data. Owned by the
+# deploy user - the container's HERMES_UID - so the agent can write
+# freely. Empty = no mount.
+# -------------------------------------------------------------------
+composition_hermes_work_dir: ""

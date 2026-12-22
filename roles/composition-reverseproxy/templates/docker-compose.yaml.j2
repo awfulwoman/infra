@@ -1,5 +1,9 @@
 # code: language=jinja-dockerfile
-name: "{{ composition_name }}"
+# Project name pinned to the composition, NOT composition_name: a host-wide
+# identity pin (agatha's hermes-jarvis rename pin) would re-path this
+# composition's compose project under it on the next render and conflict with
+# the running reverseproxy project. See PR #575.
+name: "reverseproxy"
 services:
 {% if reverseproxy_whoami %}
   whoami:
@@ -20,6 +24,9 @@ services:
       - /etc/localtime:/etc/localtime:ro
     networks:
       - "{{ default_docker_network }}"
+{% for extra in reverseproxy_extra_networks | default([]) %}
+      - "{{ extra }}"
+{% endfor %}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:80"]
       interval: 30s
@@ -71,6 +78,9 @@ services:
       - "/etc/localtime:/etc/localtime:ro"
     networks:
       - "{{ default_docker_network }}"
+{% for extra in reverseproxy_extra_networks | default([]) %}
+      - "{{ extra }}"
+{% endfor %}
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:80/ping"]
       interval: 10s
@@ -81,3 +91,7 @@ services:
 networks:
   "{{ default_docker_network }}":
     external: true
+{% for extra in reverseproxy_extra_networks | default([]) %}
+  "{{ extra }}":
+    external: true
+{% endfor %}

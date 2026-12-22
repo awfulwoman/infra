@@ -117,7 +117,15 @@ traefik_providers:
 # (infra#526), so jarvis is the only one left.
 # -------------------------------------------------------------------
 compositions:
-  - hermes-jarvis
+  # Rename: role defaults are now hermes/hermes-api (the storage fresh
+  # install); keep this host's live labels explicit. The file-scoped DNS
+  # discovery cannot see per-instance overrides, so the labels are required
+  # here - a bare entry would claim the hermes record for this host too and
+  # collide with storage's.
+  - composition: hermes
+    labels:
+      - hermes-jarvis
+      - hermes-jarvis-api
   # Obsidian vaults (Charlie, AgentMemory) for the agents here. Registers
   # `syncthing-{host}`; folders are set from camina (system-syncthing-config).
   - syncthing
@@ -139,8 +147,17 @@ cnames_additional:
 # Charlie's phone through the official Hermes mobile connector (infra#533);
 # Matrix, its former channel, was retired with infra#530.
 # -------------------------------------------------------------------
-composition_hermes_jarvis_dashboard_theme: midnight
-composition_hermes_jarvis_dashboard_font: system-sans
+# The role was renamed to composition-hermes for agatha's fresh-install twin
+# on server-64gb-storage. This host pins every deployed identity var so the
+# rename is a no-op here: same container, same dataset, same names, same
+# Authentik app. The compositions entry below carries the same DNS labels.
+composition_name: hermes-jarvis
+composition_dns_subdomains:
+  - hermes-jarvis
+  - hermes-jarvis-api
+composition_hermes_oidc_app: hermes-jarvis
+composition_hermes_dashboard_theme: midnight
+composition_hermes_dashboard_font: system-sans
 
 # Gateway Webapp + sign-in + official iOS app (infra#533). The Webapp listener
 # (9120) serves the browser UI and the Hermes iOS app at the hermes-jarvis
@@ -150,9 +167,9 @@ composition_hermes_jarvis_dashboard_font: system-sans
 # connector plugin (official mobile plugin, pinned commit) handles pairing and
 # end-to-end encrypted push previews; it replaced the Conduit plugin and its
 # speech server (infra#532) and the Matrix platform (infra#530).
-composition_hermes_jarvis_webapp: true
-composition_hermes_jarvis_oidc: true
-composition_hermes_jarvis_mobile_app_connector: true
+composition_hermes_webapp: true
+composition_hermes_oidc: true
+composition_hermes_mobile_app_connector: true
 
 # Serves /v1/models and /v1/chat/completions on 8642 so OpenAI-compatible
 # clients can drive the agent - the awfulwoman-hermes-jarvis skill (Claude
@@ -160,13 +177,13 @@ composition_hermes_jarvis_mobile_app_connector: true
 # host's Docker network by container name. No host port is published, so
 # only those two routes reach it; the key is what stops anything else on
 # that network driving Jarvis, and the role asserts it is set.
-composition_hermes_jarvis_api_server: true
+composition_hermes_api_server: true
 
 # Per-task models on Ollama Cloud (via the same endpoint as the main model).
 # Vision is unset on purpose: it stays on the main model, which has vision
 # (glm-5.3-flash:cloud, per Ollama's capabilities report). Prices and
 # reasoning are in composition-hermes-jarvis README.md#model-routing.
-composition_hermes_jarvis_auxiliary_models:
+composition_hermes_auxiliary_models:
   # Small, frequent, low-stakes calls.
   title_generation: "gpt-oss:20b-cloud"
   memory_query_rewrite: "gpt-oss:20b-cloud"
@@ -182,9 +199,9 @@ composition_hermes_jarvis_auxiliary_models:
   background_review: "glm-5.3-flash:cloud"
   triage_specifier: "glm-5.3-flash:cloud"
   kanban_decomposer: "glm-5.3-flash:cloud"
-composition_hermes_jarvis_delegation_model: "mimo-v2.6-flash:cloud"
+composition_hermes_delegation_model: "mimo-v2.6-flash:cloud"
 
-composition_hermes_jarvis_mcp_servers:
+composition_hermes_mcp_servers:
   devops:
     # The dev-ops trio (Semaphore inspection, repos overview, meta issues)
     # split out of gateway (meta#74). Labels this client "hermes" in its
@@ -265,7 +282,7 @@ composition_hermes_jarvis_mcp_servers:
     url: "http://127.0.0.1:8766/mcp"
     connect_timeout: 30
 
-composition_hermes_jarvis_mcp_env:
+composition_hermes_mcp_env:
   # mcp-devops /mcp token; the item is created by provision-secrets apps.yaml.
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
   # mcp-email /mcp token; created by provision-secrets mcp-email.yaml.
@@ -301,28 +318,30 @@ composition_hermes_jarvis_mcp_env:
 # installed on. git_github_login is the PAT fallback, ignored while this is on.
 # The App is fleet-wide: the role's slug default is global_github_helper_bot_name
 # (group_vars/all.yaml), so no slug is pinned here.
-composition_hermes_jarvis_github_app: true
+composition_hermes_github_app: true
 # gh CLI on the same App token (shim on PATH); see the role README.
-composition_hermes_jarvis_gh: true
+composition_hermes_gh: true
 # Playrunner deploys for the agent: shim + vault-rendered env file (the
 # jarvis actor); see the role README.
-composition_hermes_jarvis_playrunner: true
+composition_hermes_playrunner: true
 # Commits and pushes (to the helperbot's own forks) as the helperbot.
-composition_hermes_jarvis_git_github_login: "{{ lookup('onepassword_connect', 'External - GitHub', 'helperbot username') }}"
+composition_hermes_git_github_login: "{{ lookup('onepassword_connect', 'External - GitHub', 'helperbot username') }}"
 # Attribute commits to the owner: the App token still authenticates every
 # push (gh keeps working off the same token), but git stamps user.name/
 # user.email from the Global - Git item, so commits land under awfulwoman
 # instead of the App bot.
-composition_hermes_jarvis_git_user_name: "{{ global_git_user_name }}"
-composition_hermes_jarvis_git_user_email: "{{ global_git_user_email }}"
+composition_hermes_git_user_name: "{{ global_git_user_name }}"
+composition_hermes_git_user_email: "{{ global_git_user_email }}"
 
 # Bidirectional syncthing folder, bind-mounted into the container at
-# /opt/share. The folder is declared inventory-wide (jarvis-share in
-# syncthing_folders); this points at its host path inside the syncthing
-# composition's data volume. The agent's runtime writes work for Charlie
-# there and reads whatever she drops in; same host user as the syncthing
-# container, so both directions sync without permission conflicts.
-composition_hermes_jarvis_share_dir: "/{{ compositions_dataset }}/syncthing/data/Jarvis"
+# /opt/share. The hermes-share folder is declared inventory-wide; this
+# points at its host path inside the syncthing composition's data
+# volume. The agent's runtime writes work for Charlie there and reads
+# whatever she drops in; same host user as the syncthing container, so
+# both directions sync without permission conflicts. Renamed from
+# jarvis-share (the old Jarvis/ data is still on disk, to be moved over
+# with the deferred transfer).
+composition_hermes_share_dir: "/{{ compositions_dataset }}/syncthing/data/hermes-share"
 
 # Matrix is gone (infra#530): cron push now reaches the phone through the
 # official connector plugin; the three jobs whose deliver was the Matrix

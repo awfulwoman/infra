@@ -1,0 +1,86 @@
+# Read-only diagnostic. Shows the compose books for every composition on the
+# host: the projects Docker Compose knows about (name, config files), the
+# project/service labels of every container (running or not), its mounts, and
+# the full contents of every directory Compose resolves config files from -
+# which is how stray leftover compose files (e.g. overrides from an older
+# layout) surface. Nothing is changed, no parameters needed.
+#
+#   path:   utility/container-compose-state
+#   limit:  ["minipc-8gb-agatha"]
+- name: Container compose bookkeeping
+  hosts: infra
+  gather_facts: false
+
+  tasks:
+    - name: List compose projects known to the host
+      ansible.builtin.command:
+        cmd: docker compose ls --all --format json
+      register: _compose_ls
+      changed_when: false
+
+    - name: Show compose projects
+      ansible.builtin.debug:
+        msg: "{{ _compose_ls.stdout }}"
+
+    - name: Read every container (running or not)
+      ansible.builtin.command:
+        cmd: docker ps -a --format '{% raw %}{{.Names}}{% endraw %}'
+      register: _names
+      changed_when: false
+
+    - name: Read compose labels
+      ansible.builtin.command:
+        cmd: >-
+          docker inspect --format
+          '{% raw %}{{ .Name }} project={{ index .Config.Labels "com.docker.compose.project" }} service={{ index .Config.Labels "com.docker.compose.service" }} working_dir={{ index .Config.Labels "com.docker.compose.project.working_dir" }} config_files={{ index .Config.Labels "com.docker.compose.project.config_files" }}{% endraw %}'
+          {{ item }}
+      loop: "{{ _names.stdout_lines }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _labels
+      changed_when: false
+      failed_when: false
+
+    - name: Show compose labels
+      ansible.builtin.debug:
+        msg: "{{ _labels.results | map(attribute='stdout', default='') | list }}"
+
+    - name: Read mounts
+      ansible.builtin.command:
+        cmd: >-
+          docker inspect --format
+          '{% raw %}{{ .Name }} mounts: {{ range .Mounts }}{{ .Source }} -> {{ .Destination }}
+          {{ end }}{% endraw %}'
+          {{ item }}
+      loop: "{{ _names.stdout_lines }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _mounts
+      changed_when: false
+      failed_when: false
+
+    - name: Show mounts
+      ansible.builtin.debug:
+        msg: "{{ _mounts.results | map(attribute='stdout', default='') | list }}"
+
+    - name: Collect the project config directories
+      ansible.builtin.set_fact:
+        _dirs: >-
+          {{ _compose_ls.stdout | from_json | map(attribute='ConfigFiles') | map('dirname') | unique | list }}
+
+    - name: List and read every compose directory
+      ansible.builtin.shell:
+        cmd: >-
+          ls -la '{{ item }}'
+          && echo '--- docker-compose/compose files in {{ item }} ---'
+          && for f in '{{ item }}'/*.yaml '{{ item }}'/*.yml; do [ -f "$f" ] && echo "=== $f ===" && sed -n '1,150p' "$f"; done
+      loop: "{{ _dirs }}"
+      loop_control:
+        label: "{{ item }}"
+      register: _dir_state
+      changed_when: false
+      failed_when: false
+
+    - name: Show compose directories
+      ansible.builtin.debug:
+        msg: "{{ _dir_state.results | map(attribute='stdout', default='') | list }}"
