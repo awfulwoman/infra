@@ -1,10 +1,12 @@
 # Silo
 
-[Silo](https://siloserver.org) is the self-hosted media server that replaced
-Jellyfin and Audiobookshelf on storage. It serves films, series and audiobooks
-from the shared media path, and exposes Jellyfin- and
-Audiobookshelf-compatible endpoints so existing client apps keep their
-addresses.
+[Silo](https://siloserver.org) is the self-hosted media server on storage. It
+serves films and series from the shared media path, and exposes
+Jellyfin-compatible endpoints so existing client apps keep their addresses. An
+optional Audiobookshelf-compatible endpoint is controlled by
+`composition_silo_audiobookshelf_enabled`; with the flag false — the state the
+storage host runs since the December 2026 rollback — audiobooks are served by
+the standalone composition-audiobookshelf again.
 
 The role runs Silo's omnibus image: the server, PostgreSQL with pgvector and
 Redis in one container. Meilisearch is off.
@@ -15,31 +17,62 @@ Redis in one container. Meilisearch is off.
 | --------- | -------------- | ------ |
 | `8090` | `8080` | Silo web app, native API and native apps |
 | `8096` | `8096` | Jellyfin-compatible apps and the Jellyfin web player |
-| `13378` | `13378` | Audiobookshelf-compatible listening apps |
+| `13378` | `13378` | Audiobookshelf-compatible listening apps (only while `composition_silo_audiobookshelf_enabled` is true) |
 | `8094/udp` | `8094/udp` | Direct connections advertised by the engine |
 
-`8096` and `13378` are the ports the retired Jellyfin and Audiobookshelf
+`8096` and `13378` are the ports the retired Jellyfin and old Audiobookshelf
 compositions published, so clients configured against `<host>:<port>` keep
 working. Override the port variables only if something else owns those ports.
 
 ## DNS and Traefik
 
-The role declares three DNS subdomains: `silo`, `jellyfin` and
-`audiobookshelf`. The last two are the names the retired compositions used, so
-the DNS records do not change during the migration. Traefik routes:
+The role declares `silo` and `jellyfin` DNS labels, plus `audiobookshelf` while
+`composition_silo_audiobookshelf_enabled` is true. `jellyfin` and
+`audiobookshelf` are the names the retired/old compositions used, so the DNS
+records do not change when the roles swap behind them. Traefik routes:
 
 - `silo.<domain>` to the web app on 8080
 - `jellyfin.<domain>` to the Jellyfin-compatible endpoint on 8096
 - `audiobookshelf.<domain>` to the Audiobookshelf-compatible endpoint on 13378
+  (only with the flag true)
 
 `audiobookshelf.<domain>` is an API for listening apps, not a web UI. Browse
-audiobooks in the Silo web app.
+audiobooks in the Silo web app — or in the standalone Audiobookshelf web app
+again when the flag is false.
 
-The role stops the compositions named in `composition_silo_predecessors`
-(`jellyfin` and `audiobookshelf` by default) before starting Silo: they own
-ports 8096 and 13378 and the same Traefik Hosts. `docker compose down` keeps
-their bind-mounted config and the media, so a rollback only needs the old
-composition added back to the host's list. Set
+## Audiobookshelf compatibility
+
+`composition_silo_audiobookshelf_enabled` defaults to `true` to preserve
+previous behaviour. Set it to `false` to retire the ABS-compatible endpoint and
+return audiobooks to the standalone `composition-audiobookshelf`: the host
+stops publishing port `13378`, Traefik loses the `silo-audiobookshelf` router
+and `audiobookshelf.<domain>` re-enters the zone through the standalone
+composition's DNS claim.
+
+The flag drives three rendered lists (see `plugins/filters/abs_compat.py`):
+
+- `composition_silo_dns_subdomains` — the DNS labels the composition claims
+  (from `composition_dns_subdomains`, minus `audiobookshelf` with the flag
+  false). The `composition_dns_subdomains` lookup reads the declared list as
+  plain YAML, so a host that disables the endpoint pins this rendered list on
+  its `silo` entry in `compositions:` instead; `silo_abs_subdomains` keeps the
+  drop rule identical for both consumers.
+- `composition_silo_libraries` — provisioning skips the `Audiobooks` library
+  with the flag false (an existing Silo Audiobooks library is left in place).
+- `composition_silo_predecessors_to_retire` — the teardown never stops a
+  resurrected `audiobookshelf` project when the flag is false; see below.
+
+Silo's own admin, API key and user provisioning in `tasks/provision.yaml` is
+not part of the ABS-compatible surface and stays on in both flag states: those
+accounts serve films and series, and the standalone Audiobookshelf keeps its
+own preserved `.admin-password` and `.admin-api-key`.
+
+The role stops the compositions named in
+`composition_silo_predecessors_to_retire` (`jellyfin` and `audiobookshelf` by
+default, with `audiobookshelf` dropped while the flag is false) before starting
+Silo: they own ports 8096 and 13378 and the same Traefik Hosts.
+`docker compose down` keeps their bind-mounted config and the media, so a
+rollback only needs the old composition added back to the host's list. Set
 `composition_silo_retire_predecessors: false` only if they are deliberately run
 beside Silo on other ports.
 
@@ -142,9 +175,10 @@ alone, including its password; add entries for other people, each with a
 literal `password` or a `onepassword_connect` lookup.
 
 `composition_silo_libraries` defaults to `movies`, `shows`, `youtube`,
-`audiobooks` and `books` under `shared_media_path`. A missing folder is skipped,
-and the job log lists the folders that are actually present, so adjust the list
-if the layout differs.
+`audiobooks` and `books` under `shared_media_path`, with the `audiobooks`
+entry dropped while `composition_silo_audiobookshelf_enabled` is false. A
+missing folder is skipped, and the job log lists the folders that are actually
+present, so adjust the list if the layout differs.
 
 Watch-history import still needs the old Jellyfin API key or credentials. The
 API endpoints exist; the role does not hold those secrets.
@@ -175,4 +209,8 @@ release notes; database migrations run automatically on start.
 
 See [docs/silo-migration.md](../../docs/silo-migration.md) for the cutover from
 Jellyfin and Audiobookshelf, what data does and does not move, and how to roll
-back using the retained composition data.
+back using the retained composition data. The Jellyfin side stays retired; the
+Audiobookshelf side was rolled back in December 2026 through the
+`composition_silo_audiobookshelf_enabled: false` state documented above, with
+the standalone composition re-claiming its DNS name and starting again from its
+preserved compose data.

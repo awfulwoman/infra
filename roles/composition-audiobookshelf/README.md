@@ -1,9 +1,10 @@
 # Audiobookshelf
 
-> Retired on `server-64gb-storage` in favour of `composition-silo`. The role
-> and its data are kept so a rollback can start the old project; see
-> [docs/silo-migration.md](../../docs/silo-migration.md). Silo serves the
-> Audiobookshelf-compatible API but does not import Audiobookshelf progress.
+> Active on `server-64gb-storage` again (December 2026): Silo's
+> Audiobookshelf-compatible endpoint was not API-compatible enough for the
+> real Audiobookshelf clients, so the composition and its preserved data are
+> back. The move off Silo is documented in
+> [docs/silo-migration.md](../../docs/silo-migration.md).
 
 [Audiobookshelf](https://www.audiobookshelf.org/) is a self-hosted audiobook and podcast server. It streams audiobooks from local storage, tracks playback progress per user, and supports mobile clients. This role deploys one Audiobookshelf container, backed by a shared media path for audiobook files.
 

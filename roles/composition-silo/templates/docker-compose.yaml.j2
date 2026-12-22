@@ -23,7 +23,9 @@ services:
     env_file: .environment_vars
     environment:
       # Container-side ports are fixed; the published ports in `ports:` are
-      # what the host exposes.
+      # what the host exposes. ABS_PORT stays put in both flag states: with
+      # SILO_AUDIOBOOKSHELF_ENABLED off the endpoint is not served, and no
+      # host port is published for it.
       PORT: "8080"
       JF_PORT: "8096"
       ABS_PORT: "13378"
@@ -32,7 +34,9 @@ services:
     ports:
       - "{{ composition_silo_web_port }}:8080"
       - "{{ composition_silo_jellyfin_port }}:8096"
+{% if composition_silo_audiobookshelf_enabled | bool %}
       - "{{ composition_silo_audiobookshelf_port }}:13378"
+{% endif %}
       # The engine advertises the UDP port it binds, so host and container
       # ports must be equal.
       - "{{ composition_silo_direct_udp_port }}:{{ composition_silo_direct_udp_port }}/udp"
@@ -53,16 +57,20 @@ services:
       - "traefik.http.routers.silo-jellyfin.tls=true"
       - "traefik.http.services.silo-jellyfin.loadbalancer.server.port=8096"
 
+{% if composition_silo_audiobookshelf_enabled | bool %}
       # The Audiobookshelf-compatible endpoint. It serves listening apps, not
       # the Audiobookshelf web UI; use the Silo web app for browsing.
       - "traefik.http.routers.silo-audiobookshelf.rule=Host(`{{ composition_silo_audiobookshelf_host }}`)"
       - "traefik.http.routers.silo-audiobookshelf.service=silo-audiobookshelf"
       - "traefik.http.routers.silo-audiobookshelf.tls=true"
       - "traefik.http.services.silo-audiobookshelf.loadbalancer.server.port=13378"
+{% endif %}
 {% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
       - "traefik.http.routers.silo.tls.certresolver=letsencrypt"
       - "traefik.http.routers.silo-jellyfin.tls.certresolver=letsencrypt"
+{% if composition_silo_audiobookshelf_enabled | bool %}
       - "traefik.http.routers.silo-audiobookshelf.tls.certresolver=letsencrypt"
+{% endif %}
 {% endif %}
     volumes:
       # Database, PostgreSQL, Redis, plugins and artwork.

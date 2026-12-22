@@ -172,3 +172,70 @@ def test_all_of_a_compositions_default_labels_are_derived():
         "jellyfin": "server-64gb-storage.xberg.ber.example.test",
         "jellyfin-vue": "server-64gb-storage.xberg.ber.example.test",
     }
+
+
+def test_silo_abs_retirement_flag_false_pins_labels_and_standalone_reclaims():
+    """The composition_dns_subdomains lookup reads role defaults as plain
+    YAML, so the ABS-compat flag cannot live inside silo's declared list. A
+    host that disables the endpoint pins the rendered label list on its
+    silo entry; the restored composition-audiobookshelf re-claims the label
+    in the same change, and derivation must yield exactly one
+    audiobookshelf CNAME — the shape the infra-named duplicate-CNAME
+    assertion accepts.
+    """
+    hosts = {
+        "server-64gb-storage": {
+            "fqdn": "server-64gb-storage.xberg.ber.example.test",
+            "tailscale_ipv4": "100.80.1.116",
+            "compositions": [
+                {"composition": "silo", "labels": ["silo", "jellyfin"]},
+                "audiobookshelf",
+            ],
+        },
+    }
+    compositions = {
+        "silo": ["silo", "jellyfin", "audiobookshelf"],
+        "audiobookshelf": ["audiobookshelf"],
+    }
+
+    result = derive_dns_records(hosts, compositions)
+
+    assert result["cnames"] == {
+        "silo": "server-64gb-storage.xberg.ber.example.test",
+        "jellyfin": "server-64gb-storage.xberg.ber.example.test",
+        "audiobookshelf": "server-64gb-storage.xberg.ber.example.test",
+    }
+
+
+def test_silo_label_claimed_on_two_hosts_raises_duplicate():
+    """The misconfiguration the flag's drop rule exists to prevent: a silo
+    host that forgot the pin keeps claiming audiobookshelf while the
+    standalone composition serves the label from another host in the DNS
+    group. Derivation must fail loudly - DuplicateLabelError is the failure
+    the infra-named duplicate-CNAME assertion also surfaces as. Within one
+    host the same label collapses silently by design (one CNAME, same
+    target), so the across-host case is the loud tripwire.
+    """
+    hosts = {
+        "minipc-8gb-homebrain": {
+            "fqdn": "minipc-8gb-homebrain.xberg.ber.example.test",
+            "tailscale_ipv4": "100.80.1.130",
+            "compositions": ["audiobookshelf"],
+        },
+        "server-64gb-storage": {
+            "fqdn": "server-64gb-storage.xberg.ber.example.test",
+            "tailscale_ipv4": "100.80.1.116",
+            "compositions": [
+                {"composition": "silo", "labels": ["silo", "jellyfin", "audiobookshelf"]},
+            ],
+        },
+    }
+    compositions = {
+        "silo": ["silo", "jellyfin", "audiobookshelf"],
+        "audiobookshelf": ["audiobookshelf"],
+    }
+
+    with pytest.raises(DuplicateLabelError) as exc_info:
+        derive_dns_records(hosts, compositions)
+
+    assert "audiobookshelf" in str(exc_info.value)
