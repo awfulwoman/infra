@@ -31,6 +31,20 @@
         cnames_additional_all: "{{ (cnames_additional_all | default([])) + (hostvars[item].cnames_additional | default([])) }}"
       loop: "{{ groups['infra'] | default([]) }}"
 
+    - name: DIAGNOSTIC - hand-written cnames visibility per infra host
+      ansible.builtin.debug:
+        msg: >-
+          host={{ item }},
+          defined={{ hostvars[item].cnames_additional is defined }},
+          value={{ (hostvars[item].cnames_additional | default('UNSPEC')) | to_json }}
+      loop: "{{ groups['infra'] | default([]) }}"
+      loop_control:
+        label: "cnad {{ item }}"
+
+    - name: DIAGNOSTIC - controller context
+      ansible.builtin.debug:
+        msg: "group infra={{ groups['infra'] | default([]) }}, ansible={{ ansible_version.full if ansible_version is defined else 'none' }}"
+
     - name: Write filter input
       ansible.builtin.copy:
         content: >-
