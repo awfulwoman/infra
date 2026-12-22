@@ -451,10 +451,16 @@ composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
 
-# Profiles besides the default one live in this home; older images
-# boot-stamped gateway.multiplex_profiles, so the template carries the key to
-# keep the deployed file byte-identical to the live one.
-composition_hermes_multiplex_profiles: true
+# Profiles besides the default one live in this home. The key was pinned
+# true only for config.yaml byte-stability: older images boot-stamped it.
+# In v1.0.8 an explicit true skips Hermes' multiplex preflight guard and
+# arms the fail-closed profile secret scope, under which ${ENVVAR} in
+# mcp_servers never resolves from the container environment
+# (.environment_vars) - observed live as every tokened MCP server failing
+# closed. False lets the boot guard keep the per-profile gateway processes
+# standalone, which restores ambient-env token resolution; the path to real
+# multiplexing is `hermes gateway migrate --multiplex`.
+composition_hermes_multiplex_profiles: false
 # Bidirectional syncthing folder, bind-mounted into the container at
 # /opt/share. The hermes-share folder is declared inventory-wide; on
 # storage the syncthing data dir is slowpool/charlie/syncthing, so the

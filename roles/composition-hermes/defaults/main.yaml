@@ -23,12 +23,16 @@ composition_dns_subdomains:
 # routes keep working. See README, "Isolation: a network of its own".
 composition_hermes_network: "{{ default_docker_network }}"
 
-# Render gateway.multiplex_profiles: true into the container's config.yaml. Older
-# container images stamped this key at boot, so the live file always held it; boot
-# no longer writes it (the key is retired as a startup switch), which is exactly
-# what made every render differ from live and churn the file. Opt in on hosts that
-# serve profiles beside the default one so the rendered bytes stay identical to
-# what the runtime already holds. See the tail comment in config.yaml.j2.
+# Render gateway.multiplex_profiles: true into the container's config.yaml.
+# Default stays false. The key once mattered for bytes only: older images
+# boot-stamped it, and hosts pinned it true so the render matched. In v1.0.8
+# the key still drives the runtime mode: an explicit true skips Hermes'
+# multiplex preflight guard and arms the fail-closed profile secret scope, so
+# ${ENVVAR} in mcp_servers resolves only from the profile's own env files and
+# never from the container environment (.environment_vars) - an explicit true
+# changes secret-scope semantics, not just bytes. Keep it false unless the
+# fleet is deliberately migrated (`hermes gateway migrate --multiplex`). See
+# the tail comment in config.yaml.j2.
 composition_hermes_multiplex_profiles: false
 
 
