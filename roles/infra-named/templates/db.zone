@@ -64,10 +64,13 @@ $ORIGIN    {{ bind_domain }}.
 {% endif %}
 
 ; cnames - hand-written cnames_additional (names with no owning composition)
+; Emit owners as <cname>.<zone-abs> like the derived block below: a bare
+; "<cname>." is a ROOT-absolute name, out of this zone, and named silently
+; drops it at load (zone loads fine, record just vanishes).
 {% for host in groups[bind_ansible_group] %}
   {% if hostvars[host].cnames_additional is defined %}
     {% for cname in hostvars[host].cnames_additional %}
-      {{- '%-40s' | format(cname + '.') }} IN      CNAME     {{ hostvars[host].host_pfqdn }}
+      {{- '%-40s' | format(cname + '.' + bind_domain + '.') }} IN      CNAME     {{ hostvars[host].host_pfqdn }}
     {% endfor %}
   {% endif %}
 {% endfor %}
