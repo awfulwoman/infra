@@ -468,6 +468,80 @@ composition_hermes_gh: true
 composition_hermes_playrunner: true
 composition_hermes_knuspr_proxy: false
 
+# MCP servers this agent connects to. Mirrors the agent-on-agatha set over
+# the same public Traefik endpoints (the mcp-* services run on this host).
+# Excluded: knuspr (loopback proxy inside agatha's container;
+# knuspr_proxy: false here) and homeassistant (its URL embeds a vaulted
+# secret path - a per-agent grant decision, not made for this agent).
+# SearXNG is served by this host's mcp-searxng; its token field
+# (`App - MCP SearXNG` > `auth token`) already exists - the service's own
+# bearer - so no new vault field is minted (merge-gate rule).
+composition_hermes_mcp_servers:
+  devops:
+    url: "https://mcp-devops.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_DEVOPS_TOKEN}"
+  email:
+    url: "https://mcp-email.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_EMAIL_TOKEN}"
+  knowledge:
+    url: "https://mcp-knowledge.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_KNOWLEDGE_TOKEN}"
+  pim:
+    url: "https://mcp-pim.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_PIM_TOKEN}"
+  indieweb:
+    url: "https://mcp-indieweb.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_INDIEWEB_TOKEN}"
+  location:
+    url: "https://mcp-location.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_LOCATION_TOKEN}"
+  ebay:
+    url: "https://mcp-ebay.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_EBAY_TOKEN}"
+  weather:
+    # Tailscale-scoped, no auth (per its README; same as agatha's entry).
+    url: "https://weathermcp.{{ domainname_infra }}/mcp"
+    enabled: true
+  searxng:
+    # This host's mcp-searxng; the bearer token is the service's own
+    # MCP_HTTP_AUTH_TOKEN (App - MCP SearXNG > auth token).
+    url: "https://searchmcp.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_SEARXNG_TOKEN}"
+  n8n:
+    # This host's n8n instance-level MCP; only workflows toggled
+    # "available in MCP" can run.
+    url: "https://n8n.{{ domainname_infra }}/mcp-server/http"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${N8N_MCP_TOKEN}"
+
+composition_hermes_mcp_env:
+  MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
+  MCP_EMAIL_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token hermes') }}"
+  MCP_KNOWLEDGE_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token hermes') }}"
+  MCP_PIM_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token hermes') }}"
+  MCP_INDIEWEB_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token hermes') }}"
+  MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
+  MCP_EBAY_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
+  MCP_SEARXNG_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP SearXNG', 'auth token') }}"
+  N8N_MCP_TOKEN: "{{ lookup('onepassword_connect', 'App - n8n', 'mcp key') }}"
+
 # -------------------------------------------------------------------
 # COMPOSITIONS
 # Internal DNS for this host is derived from this list by the dns_records
