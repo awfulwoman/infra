@@ -599,3 +599,84 @@
       _hermes_mobile_revision | default('') != composition_hermes_mobile_app_connector_version
       or not (_hermes_mobile_pinned | default(false) | bool)
   notify: Restart Hermes
+
+# Catalog plugins beyond the mobile-app connector: the same chain, looped
+# over composition_hermes_plugins_catalog (each entry: name, repo, version).
+# Ground truth is unchanged - _install_plugin_core keys the record by the
+# manifest's name (the subdir of the install identifier), so the stat path
+# is the plugin's data/plugins directory and the slurp reads the same
+# key on .install-metadata.json. Re-pin keeps the --force reinstall: it
+# fires only when the pinned record disagrees with the var, i.e. on a
+# deliberate version bump, not on every run. Names render into
+# plugins.enabled in config.yaml, so --enable's in-container write and
+# the template agree instead of fighting.
+- name: Check for the catalog plugins
+  ansible.builtin.stat:
+    path: "{{ composition_config }}/data/plugins/{{ catalog_plugin.name }}"
+  register: _hermes_catalog_installed
+  loop_control:
+    loop_var: catalog_plugin
+  loop: "{{ composition_hermes_plugins_catalog }}"
+  when: state | default('present') == 'present'
+
+- name: Read the catalog plugin install metadata
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/plugins/.install-metadata.json"
+  register: _hermes_catalog_install_metadata
+  failed_when: false
+  when: state | default('present') == 'present' and composition_hermes_plugins_catalog | length > 0
+
+- name: Set the installed catalog plugin pin state
+  ansible.builtin.set_fact:
+    _hermes_catalog_pins: >-
+      {%- set _record = {} -%}
+      {%- if _hermes_catalog_install_metadata.content is defined -%}
+      {%- set _record = _hermes_catalog_install_metadata.content | b64decode | from_json -%}
+      {%- endif -%}
+      {%- set _pins = {} -%}
+      {%- for catalog_plugin in composition_hermes_plugins_catalog -%}
+      {%- set _ = _pins.update({catalog_plugin.name: {
+            'revision': _record.get(catalog_plugin.name, {}).get('revision', ''),
+            'pinned': _record.get(catalog_plugin.name, {}).get('pinned', false)}}) -%}
+      {%- endfor -%}
+      {{ _pins }}
+  when: state | default('present') == 'present' and composition_hermes_plugins_catalog | length > 0
+
+- name: Install the catalog plugins at their pinned commits
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes plugins install {{ catalog_plugin.repo }}
+      --ref {{ catalog_plugin.version }} --yes-deps --enable
+  register: _hermes_catalog_install
+  changed_when: true
+  vars:
+    _catalog_dir: "{{ _hermes_catalog_installed.results | selectattr('catalog_plugin.name', 'equalto', catalog_plugin.name) | map(attribute='stat.exists') | first }}"
+  loop_control:
+    loop_var: catalog_plugin
+  loop: "{{ composition_hermes_plugins_catalog }}"
+  when:
+    - state | default('present') == 'present'
+    - not _catalog_dir
+  notify: Restart Hermes
+
+- name: Re-pin the catalog plugins at their pinned commits
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes plugins install {{ catalog_plugin.repo }}
+      --ref {{ catalog_plugin.version }} --force --yes-deps --enable
+  register: _hermes_catalog_repin
+  changed_when: true
+  vars:
+    _catalog_dir: "{{ _hermes_catalog_installed.results | selectattr('catalog_plugin.name', 'equalto', catalog_plugin.name) | map(attribute='stat.exists') | first }}"
+  loop_control:
+    loop_var: catalog_plugin
+  loop: "{{ composition_hermes_plugins_catalog }}"
+  when:
+    - state | default('present') == 'present'
+    - _catalog_dir
+    - >-
+      _hermes_catalog_pins[catalog_plugin.name].revision | default('') != catalog_plugin.version
+      or not (_hermes_catalog_pins[catalog_plugin.name].pinned | default(false) | bool)
+  notify: Restart Hermes

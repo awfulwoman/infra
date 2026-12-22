@@ -301,6 +301,23 @@ composition_hermes_mobile_app_connector_repo: "https://github.com/NousResearch/h
 composition_hermes_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
 
 # -------------------------------------------------------------------
+# CATALOG PLUGINS (beyond the mobile-app connector above)
+# Each entry installs an official-plugin catalogue entry into
+# /opt/data/plugins on the data volume at a pinned commit and is
+# rendered into plugins.enabled, so the load survives the re-render
+# (see config.yaml.j2's enabled list and the install chain at the end
+# of tasks/main.yaml - a loop over this list, shape-identical to the
+# mobile connector above). Entries are {name, repo, version} mappings:
+# name = the plugin manifest's name (the data/plugins directory, and
+# the key the install record lands on), repo = the catalogue's
+# install_identifier (Git URL + #subdir, byte-identical so the install
+# stays on the --ref path), version = the full 40-char commit SHA (the
+# catalogue's reviewed pin; bumps are manual, read the changelog
+# first). The default stays empty - hosts gain plugins on opt-in.
+# -------------------------------------------------------------------
+composition_hermes_plugins_catalog: []
+
+# -------------------------------------------------------------------
 # SHARED WORK
 # Optional bidirectional syncthing folder, mounted into the container at
 # /opt/share. The folder itself is declared inventory-wide
