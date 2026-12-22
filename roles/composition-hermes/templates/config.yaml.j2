@@ -136,8 +136,11 @@ agent:
 {% if composition_hermes_mcp_servers | length > 0 %}
 
 # MCP servers for this bot. Bearer tokens are not written here - the
-# ${ENVVAR} placeholders resolve from .environment_vars (see
-# composition_hermes_mcp_env).
+# ${ENVVAR} placeholders resolve from the profile secret scope: with two or
+# more registered profiles v1.0.8 multiplexes and reads /opt/data/.env (the
+# launch profile) and /opt/data/profiles/<name>/.env (each routed profile),
+# never the container environment. The role's tasks deliver the values into
+# those files (see composition_hermes_mcp_env).
 {{ {'mcp_servers': composition_hermes_mcp_servers} | to_nice_yaml(indent=2) }}
 {%- endif %}
 {% set _enabled_plugins = [] %}
