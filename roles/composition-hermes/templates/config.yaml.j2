@@ -147,7 +147,7 @@ agent:
 {% for _catalog_plugin in composition_hermes_plugins_catalog %}
 {% set _ = _enabled_plugins.items.append(_catalog_plugin.name) %}
 {% endfor %}
-{% if _enabled_plugins.items | length > 0 or composition_hermes_oidc %}
+{% if _enabled_plugins.items | unique | length > 0 or composition_hermes_oidc %}
 
 # Plugins. enabled keeps the role-installed plugin loaded across config.yaml
 # rewrites (tasks/main.yaml installs it); disabled removes the bundled
@@ -155,9 +155,9 @@ agent:
 # password` inside the container cannot switch sign-in back to a shared
 # username and password.
 plugins:
-{% if _enabled_plugins.items | length > 0 %}
+{% if _enabled_plugins.items | unique | length > 0 %}
   enabled:
-{% for _plugin in _enabled_plugins.items %}
+{% for _plugin in _enabled_plugins.items | unique %}
     - {{ _plugin }}
 {% endfor %}
 {% endif %}
