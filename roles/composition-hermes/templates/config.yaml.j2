@@ -140,11 +140,14 @@ agent:
 # composition_hermes_mcp_env).
 {{ {'mcp_servers': composition_hermes_mcp_servers} | to_nice_yaml(indent=2) }}
 {%- endif %}
-{% set _enabled_plugins = [] %}
+{% set _enabled_plugins = namespace(items=[]) %}
 {% if composition_hermes_mobile_app_connector %}
-{% set _enabled_plugins = _enabled_plugins + ['hermes-mobile-app-connector'] %}
+{% set _ = _enabled_plugins.items.append('hermes-mobile-app-connector') %}
 {% endif %}
-{% if _enabled_plugins | length > 0 or composition_hermes_oidc %}
+{% for _catalog_plugin in composition_hermes_plugins_catalog %}
+{% set _ = _enabled_plugins.items.append(_catalog_plugin.name) %}
+{% endfor %}
+{% if _enabled_plugins.items | length > 0 or composition_hermes_oidc %}
 
 # Plugins. enabled keeps the role-installed plugin loaded across config.yaml
 # rewrites (tasks/main.yaml installs it); disabled removes the bundled
@@ -152,9 +155,9 @@ agent:
 # password` inside the container cannot switch sign-in back to a shared
 # username and password.
 plugins:
-{% if _enabled_plugins | length > 0 %}
+{% if _enabled_plugins.items | length > 0 %}
   enabled:
-{% for _plugin in _enabled_plugins %}
+{% for _plugin in _enabled_plugins.items %}
     - {{ _plugin }}
 {% endfor %}
 {% endif %}
