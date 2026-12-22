@@ -99,6 +99,8 @@ def test_agatha_migrated_to_single_catalog_knob():
     for entry in entries:
         assert re.fullmatch(r"[0-9a-f]{40}", entry["version"]), entry
         assert "#" in entry["repo"], entry
+        if "#" in entry["repo"]:
+            assert entry["name"] == entry["repo"].split("#", 1)[1], entry
     storage = yaml.safe_load(HERMES_HOSTS[1].read_text())
     assert "composition_hermes_mobile_app_connector" in storage
     assert not storage.get("composition_hermes_plugins_catalog"), storage
