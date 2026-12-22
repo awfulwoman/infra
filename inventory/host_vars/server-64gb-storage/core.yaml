@@ -583,6 +583,7 @@ compositions:
   # fresh install's API server is off - one red Gatus monitor for nothing;
   # add the label when the API comes on.
   - composition: hermes
+    state: absent
     labels:
       - hermes
   - composition: reverseproxy
