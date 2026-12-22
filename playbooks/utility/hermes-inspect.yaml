@@ -161,7 +161,7 @@
       ansible.builtin.shell:
         cmd: >-
           docker exec "{{ item }}" sh -c
-          '{% raw %}ls -1 /opt/data/profiles 2>/dev/null{% endraw %}'
+          '{% raw %}ls -1 /opt/data/profiles 2>/dev/null || echo "no profiles directory"{% endraw %}'
       loop: "{{ _hermes_containers }}"
       loop_control:
         label: "{{ item }}"
