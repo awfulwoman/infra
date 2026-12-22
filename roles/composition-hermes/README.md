@@ -168,8 +168,15 @@ which gives the agent the host - do not set it here.
 `composition_hermes_mcp_servers` is written verbatim under
 `mcp_servers:` in `config.yaml`. Keep bearer tokens out of `config.yaml`: put
 a `${ENVVAR}` placeholder in the header and supply the value through
-`composition_hermes_mcp_env`, rendered into `.environment_vars` (`0600`,
-`no_log`).
+`composition_hermes_mcp_env`. The values travel two paths (both `no_log`):
+`.environment_vars`, and the role's env-file tasks write `KEY=value` lines
+into the launch profile's `/opt/data/.env` and each routed profile's
+`data/profiles/<name>/.env` (0600, deploy-user-owned). The multiplex
+resolver reads only those files, so only placeholders the servers actually
+reference are delivered - keys that serve other consumers (shims, spawned
+shells) stay out of the env files. A change notifies `Restart Hermes`: a
+running gateway memoizes its secret scopes, and only the per-profile
+startup discovery re-reads them.
 
 ### Playrunner
 
@@ -181,8 +188,9 @@ way: spawned agent shells get a **curated, secrets-free environment** (by
 design - `GH_TOKEN`/`N8N_MCP_TOKEN` are not visible to them either), and
 compose `env_file:` content reaches a container **only at creation**. So
 `mcp_env` values land in `.environment_vars` for `${ENVVAR}` consumers and
-for Hermes' own env-override layer, but never in a shell the terminal tool
-spawns.
+for Hermes' own env-override layer (plus the profile env files the
+multiplex resolver reads - see Tools), but never in a shell the terminal
+tool spawns.
 
 The role therefore renders `data/.playrunner.env` (`0600`, `no_log`:
 `PLAYRUNNER_API` + `PLAYRUNNER_TOKEN`, read from the same vault field the
@@ -407,7 +415,7 @@ choices:
 | `composition_hermes_terminal_backend` | `local` | Shell tool backend |
 | `composition_hermes_mcp_servers` | `{}` | MCP servers for this bot |
 | `composition_hermes_disabled_toolsets` | `[]` | Toolset names to drop (`agent.disabled_toolsets`) |
-| `composition_hermes_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` (for `${ENVVAR}` in `mcp_servers`) |
+| `composition_hermes_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` plus the launch and profile env files for the `${ENVVAR}` in `mcp_servers` - see Tools |
 | `composition_hermes_git_github_login` | `""` | GitHub login to commit as; writes `/opt/data/.gitconfig` - see GitHub section above |
 | `composition_hermes_git_user_name` | `""` | Optional `user.name` override for the gitconfig; set together with `_git_user_email`, or neither |
 | `composition_hermes_git_user_email` | `""` | Email half of the commit-identity override |
@@ -426,7 +434,7 @@ choices:
 | `composition_hermes_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
 | `composition_hermes_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-api.{{ domainname_infra }}` |
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
-| `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts. In v1.0.8 an explicit true skips the multiplex boot guard and arms the fail-closed profile secret scope, so `${ENVVAR}` in `mcp_servers` never resolves from `.environment_vars`; keep false unless the fleet is deliberately migrated to one multiplexed gateway (see config.yaml ownership) |
+| `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts: the byte-stability pin for the boot's own persist write. In v1.0.8 the mode is multiplex-only once 2+ profiles are registered (the boot settles it and persists the key; an explicit false is rewritten), so this is not a switch that turns multiplexing off - `${ENVVAR}` in `mcp_servers` resolves only from the profile env files, which the role populates. See config.yaml ownership |
 | `composition_hermes_share_dir` | `""` | Host path of the shared-work syncthing folder, mounted at `/opt/share` - see Shared work section |
 
 ## Secrets
@@ -466,15 +474,24 @@ renders the multiplex key on opt-in hosts
 (`composition_hermes_multiplex_profiles`), so the deployed file matches its
 render byte for byte from the first post-merge run on.
 
-The flag was later found to change runtime secret-scope semantics, not just
-bytes: in v1.0.8 an explicit true skips the multiplex boot guard and arms
-the fail-closed profile secret scope, so `${ENVVAR}` placeholders in
-`mcp_servers` never resolve from `.environment_vars` (the container
-environment). Both hermes hosts therefore opt out: the boot guard keeps the
-per-profile gateway processes standalone while they own their gateway
-services, which keeps the deployed file byte-stable on the standalone side
-too. Real multiplexing is a deliberate later step
-(`hermes gateway migrate --multiplex`).
+The flag was later found to change runtime behaviour, not just bytes, and
+the multiplex opt-out deploy proved what the boot itself does in v1.0.8
+(`gateway_multiplex_mode.py`): once two or more profiles are registered the
+mode is multiplex-only - `resolve_multiplex_mode` treats an explicit false
+as retired (resolved like an unset key), the boot settles multiplex itself
+and `persist_resolved_default` writes `gateway.multiplex_profiles: true`
+into the file (never on a guard refusal). So the render with the key
+omitted changed on every apply and `Restart Hermes` fired against the
+boot's own write-back - the churn a5769e5e stopped. The key therefore
+renders as `true` on hosts that serve profiles beside the default one,
+matching what the boot holds, and the deployed file is byte-identical from
+the first post-merge run on. Under multiplex `${ENVVAR}` placeholders in
+`mcp_servers` resolve only from the profile env files - the flag is a
+byte-stability pin for where the runtime has to end up, not a topology
+switch - so the role's env-file tasks deliver the referenced values into
+`/opt/data/.env` and each `data/profiles/<name>/.env` (see Tools and the
+.env section below); `.environment_vars` keeps carrying the same values for
+the rest of the container.
 
 ## /opt/data/.env beats the container environment
 
@@ -498,6 +515,17 @@ also strip the inherited value.
 
 If another variable ever starts behaving as though the role never set it,
 check `grep -v '^\s*#' /opt/data/.env` first.
+
+The file is also a role input now, not only a shadow risk: the MCP
+placeholder keys the `mcp_servers` reference (intersected with non-empty
+`mcp_env` values) are delivered here - and into each routed profile's
+`profiles/<name>/.env` - by the env-file tasks in `tasks/main.yaml`,
+`no_log`, owned by the deploy user at 0600. `lineinfile` maintains the
+`KEY=value` lines on every apply, so a hand-edited value survives only
+until the next run, and changes notify `Restart Hermes`: a running gateway
+memoizes its secret scopes, and only the per-profile startup discovery
+re-reads the files. The profile copies are written for the same key set,
+so a profile created after a deploy picks its values up on the next apply.
 
 ## Isolation: a network of its own
 

@@ -24,15 +24,18 @@ composition_dns_subdomains:
 composition_hermes_network: "{{ default_docker_network }}"
 
 # Render gateway.multiplex_profiles: true into the container's config.yaml.
-# Default stays false. The key once mattered for bytes only: older images
-# boot-stamped it, and hosts pinned it true so the render matched. In v1.0.8
-# the key still drives the runtime mode: an explicit true skips Hermes'
-# multiplex preflight guard and arms the fail-closed profile secret scope, so
-# ${ENVVAR} in mcp_servers resolves only from the profile's own env files and
-# never from the container environment (.environment_vars) - an explicit true
-# changes secret-scope semantics, not just bytes. Keep it false unless the
-# fleet is deliberately migrated (`hermes gateway migrate --multiplex`). See
-# the tail comment in config.yaml.j2.
+# Default stays false. In v1.0.8 the mode is multiplex-only once 2+ profiles
+# are registered: the boot settles the mode itself and persists the key as
+# true (persist_resolved_default; an explicit false is retired and rewritten
+# in place), so rendering it keeps the deployed file byte-identical with
+# what the boot holds and stops a container restart on every apply. Under
+# multiplex the resolver reads ${ENVVAR} in mcp_servers only from the
+# profile env files - /opt/data/.env for the launch profile, each profile's
+# own .env for routed ones - never from the container environment, so this
+# is a byte-stability pin for where the runtime must end up, not a switch
+# that turns multiplexing off. The role's env-file tasks deliver every
+# referenced placeholder (see tasks/main.yaml). See the tail comment in
+# config.yaml.j2.
 composition_hermes_multiplex_profiles: false
 
 
@@ -99,9 +102,11 @@ composition_hermes_disabled_toolsets: []
 
 # -------------------------------------------------------------------
 # MCP CREDENTIALS
-# ENVVAR: value pairs rendered into .environment_vars. Reference them from
-# composition_hermes_mcp_servers headers as ${ENVVAR}. config.yaml stays
-# secret-free; empty values are skipped.
+# ENVVAR: value pairs. Reference them from composition_hermes_mcp_servers
+# headers as ${ENVVAR}; config.yaml stays secret-free; empty values are
+# skipped. The role renders them into .environment_vars AND - the layer the
+# multiplex resolver actually reads - writes every key a server references
+# into /opt/data/.env plus each profile's .env (see tasks/main.yaml).
 # -------------------------------------------------------------------
 composition_hermes_mcp_env: {}
 

@@ -165,12 +165,14 @@ plugins:
 {% endif %}
 {% if composition_hermes_multiplex_profiles %}
 
-# WARNING: rendering this key true tells the gateway to multiplex WITHOUT
-# the boot preflight guard, and arms the fail-closed profile secret scopes,
-# so ${ENVVAR} placeholders in mcp_servers stop resolving from the container
-# environment. Only set it when the fleet is deliberately migrated
-# (`hermes gateway migrate --multiplex`) and MCP tokens are delivered
-# through the profile env files instead.
+# v1.0.8 is multiplex-only once 2+ profiles are registered: the boot settles
+# the mode itself and persists gateway.multiplex_profiles: true into this
+# file (persist_resolved_default), rewriting an explicit false in place.
+# Rendering the key keeps the deployed bytes identical with the boot's own
+# write and stops a container restart on every apply. Under multiplex,
+# ${ENVVAR} placeholders in mcp_servers resolve only from the profile env
+# files (the launch profile's .env and each profile's own .env), which the
+# role's env-file tasks populate - see tasks/main.yaml.
 gateway:
   multiplex_profiles: true
 {% endif %}

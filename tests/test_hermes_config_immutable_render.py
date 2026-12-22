@@ -7,12 +7,15 @@ different file - the Deploy task changed and Restart Hermes fired on every
 full-core run on every hermes host.
 
 The template now stops the boot write (`security.allow_lazy_installs: false`
-makes the default-plugin pass refuse before it records anything), so the
-rendered bytes are the final bytes and the render is the only writer. The
-multiplex key stays hostvar-gated, and both hermes hosts opt out: an
-explicit true in v1.0.8 skips the multiplex boot guard and arms the
-fail-closed profile secret scopes, so ${ENVVAR} in mcp_servers stops
-resolving from the container environment.
+makes the default-plugin pass refuse before it records anything). The
+multiplex key stays hostvar-gated and both hermes hosts opt in: in v1.0.8
+the mode is multiplex-only once 2+ profiles are registered - the boot
+settles the mode itself and persists gateway.multiplex_profiles: true
+(persist_resolved_default, an explicit false is rewritten in place), so
+rendering the key is the byte-stability pin that keeps the deployed bytes
+identical with what the boot holds and stops the restart churn. The
+${ENVVAR} values under multiplex are delivered into the profile env files
+by the role's tasks; see tests/test_hermes_mcp_env_delivery.py.
 """
 
 import re
@@ -55,6 +58,6 @@ def test_role_default_stays_opt_in():
     assert re.search(r"^composition_hermes_multiplex_profiles: false$", src, re.M)
 
 
-def test_both_hermes_hosts_opt_out():
+def test_both_hermes_hosts_opt_in():
     for host in HERMES_HOSTS:
-        assert re.search(r"^composition_hermes_multiplex_profiles: false$", host.read_text(), re.M), host
+        assert re.search(r"^composition_hermes_multiplex_profiles: true$", host.read_text(), re.M), host
