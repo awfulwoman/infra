@@ -163,3 +163,22 @@ plugins:
     - basic
 {% endif %}
 {% endif %}
+{% if composition_hermes_multiplex_profiles %}
+
+# One gateway process serves the profiles beside the default one. Older
+# releases stamped gateway.multiplex_profiles into this file on boot; boot
+# writes nothing now (the key is retired as a startup switch), so the
+# template carries the key and the deployed file stays byte-identical with
+# what the runtime already holds.
+gateway:
+  multiplex_profiles: true
+{% endif %}
+
+# The plugin catalog's default plugins install themselves at boot and stamp a
+# `_default_plugins_installed` marker here - every Ansible re-render then saw
+# a changed file and Restart Hermes fired just to erase it. With lazy installs
+# disabled the boot pass refuses before it records anything, so these bytes
+# are final. Explicit installs (`hermes plugins install ...`) still work;
+# only the implicit adoption on boot and image bumps stops.
+security:
+  allow_lazy_installs: false

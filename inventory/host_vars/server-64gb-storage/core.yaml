@@ -450,6 +450,11 @@ composition_hermes_network: hermes-net
 composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
+
+# Profiles besides the default one live in this home; older images
+# boot-stamped gateway.multiplex_profiles, so the template carries the key to
+# keep the deployed file byte-identical to the live one.
+composition_hermes_multiplex_profiles: true
 # Bidirectional syncthing folder, bind-mounted into the container at
 # /opt/share. The hermes-share folder is declared inventory-wide; on
 # storage the syncthing data dir is slowpool/charlie/syncthing, so the
