@@ -384,6 +384,16 @@ system_opencode_playrunner_api: "https://playrunner.{{ domainname_infra }}"
 system_opencode_playrunner_token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 system_opencode_playrunner_env_file: "{{ system_opencode_secrets_dir }}/playrunner.env"
 
+# --- camofox ---------------------------------------------------------------
+# The stealth browser API on storage (composition-camofox; see its README for
+# what it is and the auth model). The wrapper exports URL + access key from a
+# 0600 file, the same route the playrunner token takes. The key is the access
+# key field of the 1Password item "App - Camofox".
+system_opencode_camofox: false
+system_opencode_camofox_url: "https://camofox.{{ domainname_infra }}"
+system_opencode_camofox_token: "{{ lookup('onepassword_connect', 'App - Camofox', 'access key') }}"
+system_opencode_camofox_env_file: "{{ system_opencode_secrets_dir }}/camofox.env"
+
 # --- searxng --------------------------------------------------------------
 # Web search through composition-mcp-searxng (https://searchmcp.<domain>/mcp).
 # The service has one shared bearer token, not per-client ones.

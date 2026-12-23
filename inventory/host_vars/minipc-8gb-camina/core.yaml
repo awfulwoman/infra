@@ -255,6 +255,14 @@ system_opencode_sandbox_read:
   - "{{ ansible_facts.user_dir }}/.local/share/mise"
 
 # -------------------------------------------------------------------
+# OPENCODE EXTRA SERVICES
+# -------------------------------------------------------------------
+# Beyond the role's defaults: the camofox stealth browser API on storage.
+# The wrapper exports CAMOFOX_URL + CAMOFOX_ACCESS_KEY into every session
+# from a 0600 file in the opencode secrets dir.
+system_opencode_camofox: true
+
+# -------------------------------------------------------------------
 # MISE
 # -------------------------------------------------------------------
 # Per-user tools, installed by system-mise. Pin exact versions so a host run is
