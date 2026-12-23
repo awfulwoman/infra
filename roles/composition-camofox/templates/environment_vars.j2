@@ -1,0 +1,8 @@
+# Bearer tokens, one field in 1Password: every route except /health requires
+# it (CAMOFOX_ACCESS_KEY), and the cookie-import endpoint is unlocked by it
+# too (CAMOFOX_API_KEY; the upstream key names differ).
+CAMOFOX_API_KEY={{ composition_camofox_access_key }}
+CAMOFOX_ACCESS_KEY={{ composition_camofox_access_key }}
+# Anonymized crash telemetry to the upstream project's Cloudflare worker; a
+# private deployment gets no benefit from it. Set to true to send reports.
+CAMOFOX_CRASH_REPORT_ENABLED=false

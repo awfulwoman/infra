@@ -1,0 +1,35 @@
+# code: language=ansible-jinja
+name: "{{ composition_name }}"
+services:
+  camofox:
+    container_name: camofox
+    image: ghcr.io/jo-inc/camofox-browser:1.19.0
+    restart: unless-stopped
+    env_file: .environment_vars
+    # Firefox needs more shared memory than Docker's 64 MB default; upstream's
+    # own Makefile runs the image with --shm-size=2g.
+    shm_size: "2g"
+    volumes:
+      - "{{ composition_config }}/data:/root/.camofox"
+    healthcheck:
+      # /health is the app's own endpoint, exempt from the access key, and
+      # curl is installed by the image's Dockerfile.
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9377/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.camofox.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.camofox.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.camofox.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.camofox.loadbalancer.server.port=9377"
+    networks:
+      - "{{ default_docker_network }}"
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

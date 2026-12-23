@@ -1,0 +1,8 @@
+provision_items:
+  - title: "App - Camofox"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: access key
+        type: concealed
+        generate: on_create
