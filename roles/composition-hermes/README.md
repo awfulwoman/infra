@@ -335,6 +335,23 @@ creates the mountpoint owned by the deploy user - the container's
 `HERMES_UID` - on every play, so compose deploys never race the dataset
 into existence as root:root. Empty (the default) mounts nothing.
 
+## Write sandbox
+
+The image bakes `HERMES_WRITE_SAFE_ROOT=/opt/data`: the file tools deny
+writes outside the roots in that list, and on hosts with the optional
+mounts that single baked root made every write under `/opt/share` and
+`/opt/work` fail with "Write denied: ... is outside HERMES_WRITE_SAFE_ROOT"
+while cron jobs kept reporting `ok` regardless (upstream issue #49535,
+fixed upstream 2026-06-26; v1.0.8 carries the fix and splits the value on
+`:` PATH-style). `.environment_vars` therefore derives the list from the
+same conditionals the compose template mounts with: `/opt/data` always,
+each optional root exactly when its volume is. A new mount needs its
+container path added to both templates together
+(`tests/test_hermes_write_safe_root.py` pins that pairing). The guard is
+defense-in-depth, not a security boundary: the terminal tool runs as the
+same OS user and can still write anywhere, and credential denials apply
+independent of the roots.
+
 ## GitHub
 
 Jarvis works on GitHub as a dedicated helperbot account, not as awfulwoman.
