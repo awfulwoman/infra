@@ -542,6 +542,24 @@ composition_hermes_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_SEARXNG_TOKEN}"
+  # The camofox stealth browser on this host (composition-camofox), through
+  # upstream's standalone stdio adapter. It depends only on the MCP SDK - no
+  # browser download - and proxies every tool call to the REST API. Pinned to
+  # the same release as the REST image (the adapter's tool contracts ship with
+  # the server; upstream's mcp/README warns they must evolve together).
+  # CAMOFOX_ACCESS_KEY is forwarded as the Bearer on every tool call;
+  # CAMOFOX_API_KEY (same vault field) unlocks the cookie-import tool.
+  # CAMOFOX_USER_ID is pinned so the REST server persists the MCP session's
+  # cookies under one name instead of a fresh mcp-<uuid> per spawn.
+  camofox-browser:
+    command: npx
+    args: ["-y", "@askjo/camofox-browser-mcp@1.19.0"]
+    enabled: true
+    env:
+      CAMOFOX_BASE_URL: "${CAMOFOX_URL}"
+      CAMOFOX_USER_ID: "hermes-storage"
+      CAMOFOX_ACCESS_KEY: "${CAMOFOX_ACCESS_KEY}"
+      CAMOFOX_API_KEY: "${CAMOFOX_ACCESS_KEY}"
 
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
@@ -552,6 +570,12 @@ composition_hermes_mcp_env:
   MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
   MCP_EBAY_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
   MCP_SEARXNG_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP SearXNG', 'auth token') }}"
+  # Sent to the mcp servers' ${VAR} placeholders - here the camofox
+  # stdio adapter's env (see composition_hermes_mcp_servers above). The URL
+  # is not a secret; it rides the same delivery so the adapter gets both
+  # from the profile env files, matching what .camofox.env hands to shells.
+  CAMOFOX_URL: "https://camofox.{{ domainname_infra }}"
+  CAMOFOX_ACCESS_KEY: "{{ lookup('onepassword_connect', 'App - Camofox', 'access key') }}"
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
