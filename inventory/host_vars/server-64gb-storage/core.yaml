@@ -560,6 +560,21 @@ composition_hermes_mcp_servers:
       CAMOFOX_USER_ID: "hermes-storage"
       CAMOFOX_ACCESS_KEY: "${CAMOFOX_ACCESS_KEY}"
       CAMOFOX_API_KEY: "${CAMOFOX_ACCESS_KEY}"
+  # Shared agent memory (composition-agentmemory on malcolm), through the
+  # same @agentmemory/mcp stdio shim Claude Code and opencode use - the
+  # upstream MCP surface is stdio-only, so there is no HTTP /mcp endpoint
+  # to mirror this file's url-based entries. Sharing one store with the
+  # coding agents means sharing one bearer too: AGENTMEMORY_SECRET is the
+  # single App - AgentMemory secret, and agentmemory has no per-agent ACL
+  # - full read/write of every project's memory in both directions, by
+  # design. Pinned to the deployed composition-agentmemory image tag.
+  agentmemory:
+    command: npx
+    args: ["-y", "@agentmemory/mcp@0.9.40"]
+    enabled: true
+    env:
+      AGENTMEMORY_URL: "${AGENTMEMORY_URL}"
+      AGENTMEMORY_SECRET: "${AGENTMEMORY_SECRET}"
 
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
@@ -576,6 +591,12 @@ composition_hermes_mcp_env:
   # from the profile env files, matching what .camofox.env hands to shells.
   CAMOFOX_URL: "https://camofox.{{ domainname_infra }}"
   CAMOFOX_ACCESS_KEY: "{{ lookup('onepassword_connect', 'App - Camofox', 'access key') }}"
+  # The agentmemory shim (see agentmemory above): the URL is not a secret
+  # and rides the same delivery so the stdio adapter's env resolves from
+  # the profile env files; the secret is the one shared bearer Claude Code
+  # and opencode already hold (App - AgentMemory).
+  AGENTMEMORY_URL: "https://agentmemory.{{ domainname_infra }}"
+  AGENTMEMORY_SECRET: "{{ lookup('onepassword_connect', 'App - AgentMemory', 'secret') }}"
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
