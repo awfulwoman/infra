@@ -28,3 +28,12 @@ API_SERVER_KEY={{ composition_hermes_api_server_key }}
 {{ _k }}={{ _v }}
 {% endfor %}
 {% endif %}
+
+# File-tool write sandbox: agent/file_safety.py denies writes outside these
+# roots and splits the value on ':' PATH-style (upstream #49535). Only
+# mounted trees belong here, so this derivation must mirror the volume
+# conditionals in docker-compose.yaml.j2 - /opt/data is always mounted,
+# each optional mount joins exactly when its volume does (the image default
+# /opt/data alone denies /opt/share and /opt/work writes with cron jobs
+# reporting ok regardless). Defense-in-depth, not a security boundary.
+HERMES_WRITE_SAFE_ROOT=/opt/data{% if composition_hermes_share_dir | length > 0 %}:/opt/share{% endif %}{% if composition_hermes_work_dir | length > 0 %}:/opt/work{% endif %}
