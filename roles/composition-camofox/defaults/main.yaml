@@ -1,0 +1,7 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: camofox
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - camofox

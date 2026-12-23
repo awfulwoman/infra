@@ -167,6 +167,11 @@ zfs:
           # regenerates missing packs on start.
           voicepacks:
             policy: low
+          # Cookie files, uploads and persisted session state of the stealth
+          # browser agents use. Small, and re-derivable by re-importing cookie
+          # files from the real browser, so one local copy stays.
+          camofox:
+            policy: low
 
           # Rebuilt by Ansible, or re-downloaded. Nothing here is state.
           zfs-api:
@@ -644,3 +649,4 @@ compositions:
   - kiwix
   - guinea-pig-weights
   - voicepacks
+  - camofox
