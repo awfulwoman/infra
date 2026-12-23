@@ -100,6 +100,15 @@ if [ -r {{ system_opencode_playrunner_env_file | quote }} ]; then
 fi
 
 {% endif %}
+{% if system_opencode_camofox %}
+# Camofox stealth browser API URL and access key (0600 file).
+if [ -r {{ system_opencode_camofox_env_file | quote }} ]; then
+  set -a
+  . {{ system_opencode_camofox_env_file | quote }}
+  set +a
+fi
+
+{% endif %}
 {% if system_opencode_searxng %}
 # SearXNG MCP token (0600 file written by Ansible).
 if [ -r {{ system_opencode_searxng_env_file | quote }} ]; then

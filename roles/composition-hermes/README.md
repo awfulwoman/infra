@@ -243,6 +243,17 @@ activation step for rendered secret files.
 individual tool names are silently ignored, so to drop `browser_exec` /
 `browser_vault_*` you disable the whole `browser` toolset.
 
+### Camofox
+
+`composition_hermes_camofox: true` gives the agent the stealth browser API on
+this host (see `composition-camofox`): it renders `data/.camofox.env` (0600,
+`no_log`: `CAMOFOX_URL` + `CAMOFOX_ACCESS_KEY`; the key from the 1Password
+item `App - Camofox`, field `access key`). Same delivery logic as the
+playrunner token: the agent's shells are secrets-free, so skill scripts source
+the file fresh on every call (`. /opt/data/.camofox.env` in the container),
+and no restart is involved. Toggling the flag back to false leaves the file
+in place - only a teardown removes it; delete the file by hand to force.
+
 ## Conduit (retired)
 
 The third-party [hermes-conduit-notifier](https://github.com/kaishi00/hermes-conduit-notifier)

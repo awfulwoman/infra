@@ -49,6 +49,13 @@
     state: absent
   when: state | default('present') == 'absent'
 
+# Same reasoning as the playrunner env file above.
+- name: Remove the camofox env file
+  ansible.builtin.file:
+    path: "{{ composition_hermes_camofox_env_file }}"
+    state: absent
+  when: state | default('present') == 'absent'
+
 - name: Remove GitHub token timer and units
   become: true
   block:
@@ -370,6 +377,21 @@
     group: "{{ ansible_user }}"
     mode: "0755"
   when: state | default('present') == 'present' and composition_hermes_playrunner
+
+# The camofox pair travels the same route as the playrunner token: the
+# agent's terminal shells are secrets-free and env_file content lands only at
+# container creation, so the URL + access key are rendered into a 0600 file
+# on the data volume. Skill scripts source it fresh on every call, so no
+# restart needed - the next shell already sees the file.
+- name: Deploy the camofox env file
+  ansible.builtin.template:
+    src: camofox-env.j2
+    dest: "{{ composition_hermes_camofox_env_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_camofox
 
 # The Knuspr MCP auth proxy ships with the role (files/knuspr_mcp_proxy.py)
 # so an instanced teardown cannot lose it; the supervisor inside the

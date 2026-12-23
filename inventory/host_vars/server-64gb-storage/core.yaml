@@ -479,6 +479,10 @@ composition_hermes_work_dir: /slowpool/charlie/hermes
 composition_hermes_github_app: true
 composition_hermes_gh: true
 composition_hermes_playrunner: true
+# The stealth browser API runs on this host (composition-camofox); the
+# access key + URL go into the agent's data-volume env file, sourced by its
+# camofox skill scripts. (See the role README#camofox.)
+composition_hermes_camofox: true
 composition_hermes_knuspr_proxy: false
 
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over

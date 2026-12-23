@@ -175,6 +175,16 @@ composition_hermes_playrunner_api: "https://playrunner.{{ domainname_infra }}"
 composition_hermes_playrunner_env_file: "{{ composition_config }}/data/.playrunner.env"
 composition_hermes_playrunner_shim: "{{ composition_root }}/playrunner-shim.sh"
 
+# The camofox stealth browser API (composition-camofox on storage). Same
+# delivery as the playrunner token: the agent's shells are secrets-free, so
+# the URL + access key are rendered into a 0600 file on the data volume that
+# the camofox skill scripts source fresh on every call (data/.camofox.env in
+# the container). No restart is needed: nothing caches the file. Needs the
+# access key field of the 1Password item "App - Camofox".
+composition_hermes_camofox: false
+composition_hermes_camofox_url: "https://camofox.{{ domainname_infra }}"
+composition_hermes_camofox_env_file: "{{ composition_config }}/data/.camofox.env"
+
 # `hermes setup` writes these into config.yaml; declare them here so the
 # role's template does not drop them on the next play. Empty = omit the key
 # (Hermes uses its own default).
