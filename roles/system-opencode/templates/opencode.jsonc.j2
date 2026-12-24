@@ -22,7 +22,7 @@
     {{ rule | to_json }},
 {% endfor %}
   ],
-{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
   "mcp": {
     "servers": {
 {% endif %}
@@ -127,6 +127,20 @@
         "codemode": false,
       },
 {% endif %}
+{% if system_opencode_mcp_playrunner %}
+      // The playbook runner. Playrunner natively serves MCP at /mcp (v0.3.0+),
+      // so deploys go through MCP tools instead of the curl skill. Same
+      // delivered env as the REST side: the opencode actor's bearer, so runs
+      // stay attributed to that actor regardless of surface.
+      "playrunner": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_playrunner_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:PLAYRUNNER_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
 {% if system_opencode_searxng %}
       // Web search (SearXNG). One shared bearer token for the service; read
       // from the environment, which the wrapper fills from a 0600 file.
@@ -161,7 +175,7 @@
         "codemode": false,
       },
 {% endif %}
-{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
     },
   },
 {% endif %}

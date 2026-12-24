@@ -563,6 +563,16 @@ composition_hermes_mcp_servers:
       CAMOFOX_USER_ID: "hermes-storage"
       CAMOFOX_ACCESS_KEY: "${CAMOFOX_ACCESS_KEY}"
       CAMOFOX_API_KEY: "${CAMOFOX_ACCESS_KEY}"
+  # Playrunner natively serves MCP at /mcp (v0.3.0+), so this agent gets the
+  # deploy tools through it instead of only the REST shim (which stays — the
+  # MCP env and the shim's env file are two deliveries of the same pair). The
+  # bearer is the same `token jarvis` field the shim reads, so runs keep the
+  # jarvis actor whether this table or the shim started them.
+  playrunner:
+    url: "https://playrunner.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${PLAYRUNNER_TOKEN}"
   # Shared agent memory (composition-agentmemory on malcolm), through the
   # same @agentmemory/mcp stdio shim Claude Code and opencode use - the
   # upstream MCP surface is stdio-only, so there is no HTTP /mcp endpoint
@@ -600,6 +610,10 @@ composition_hermes_mcp_env:
   # and opencode already hold (App - AgentMemory).
   AGENTMEMORY_URL: "https://agentmemory.{{ domainname_infra }}"
   AGENTMEMORY_SECRET: "{{ lookup('onepassword_connect', 'App - AgentMemory', 'secret') }}"
+  # The playrunner MCP server's bearer (see playrunner above): the same
+  # `token jarvis` field the REST shim's env file carries (Global - Ansible),
+  # so both deliveries carry one credential.
+  PLAYRUNNER_TOKEN: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token jarvis') }}"
 
 # -------------------------------------------------------------------
 # COMPOSITIONS
