@@ -13,3 +13,15 @@ composition_beszel_hub_url: "https://{{ composition_dns_subdomains[0] }}.{{ doma
 
 # The hub image runs as root, so this is only for the operator's convenience.
 composition_beszel_hub_data_mode: "0774"
+
+# Users can read every system (see environment_vars_hub.j2). Needed for the
+# read-only agent account to see hosts that registered with the universal token.
+composition_beszel_share_all_systems: true
+
+# Sign in through Authentik. The app is declared once, in
+# `authentik_oidc_apps` (group_vars/infra/authentik.yaml), and this role reads
+# the same entry: client id is the slug, secret is the entry's client_secret.
+# Deploy composition-authentik first so the provider exists.
+composition_beszel_oidc: true
+composition_beszel_oidc_app: beszel
+composition_beszel_oidc_display_name: Authentik

@@ -37,3 +37,16 @@ authentik_oidc_apps:
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'hermes client secret') }}"
     # Same reasoning as hermes-jarvis above: owner-only sign-in.
     allowed_group: "authentik Admins"
+  beszel:
+    name: Beszel
+    # PocketBase's fixed callback: <APP_URL>/api/oauth2-redirect.
+    redirect_uris:
+      - "https://beszel.{{ domainname_infra }}/api/oauth2-redirect"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'beszel client secret') }}"
+    # Beszel refuses a sign-in unless the email claim says email_verified is
+    # true, and Authentik 2025.10 and later report false by default. This swaps
+    # the app's email mapping for one that asserts it (see the blueprint).
+    email_verified: true
+    # Every account that signs in becomes a Beszel user that can see every host
+    # (the hub runs with SHARE_ALL_SYSTEMS), so the admins group only.
+    allowed_group: "authentik Admins"

@@ -1,0 +1,257 @@
+# code: language=ansible
+
+# Hub settings that live in its database, not its environment. They need the
+# hub up and `_beszel_api` set, and are kept in their own file so they can be
+# exercised against a scratch hub without deploying the composition.
+
+# ----------------------------
+# The read-only account for agent sessions
+# ----------------------------
+
+# Creating a user needs the superuser: the users collection's create rule is
+# closed to everyone else (it opens only for an OIDC sign-in). The superuser is
+# made at the first start with the admin's email and password.
+- name: Log in to the hub as superuser
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/_superusers/auth-with-password"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ beszel_admin_email }}"
+      password: "{{ beszel_admin_password }}"
+    status_code: 200
+  register: _beszel_su
+  no_log: true
+
+- name: Read the agents' password from 1Password
+  ansible.builtin.set_fact:
+    _beszel_agent_pw: "{{ beszel_agent_password }}"
+  no_log: true
+
+- name: Look for the agents' account
+  ansible.builtin.uri:
+    url: >-
+      {{ _beszel_api }}/api/collections/users/records?filter={{
+        ('email = "' ~ beszel_agent_email ~ '"') | urlencode }}
+    headers:
+      Authorization: "Bearer {{ _beszel_su.json.token }}"
+    status_code: 200
+  register: _beszel_agent_lookup
+  no_log: true
+
+- name: Create the agents' read-only account
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/records"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _beszel_su.json.token }}"
+    body_format: json
+    body:
+      email: "{{ beszel_agent_email }}"
+      password: "{{ _beszel_agent_pw }}"
+      passwordConfirm: "{{ _beszel_agent_pw }}"
+      name: agents
+      role: readonly
+      verified: true
+    status_code: 200
+  register: _beszel_agent_created
+  when: (_beszel_agent_lookup.json.totalItems | default(0)) | int == 0
+  no_log: true
+
+- name: Remember the agents' account
+  ansible.builtin.set_fact:
+    _beszel_agent_record: >-
+      {{ _beszel_agent_created.json
+         if _beszel_agent_created is not skipped
+         else _beszel_agent_lookup.json['items'][0] }}
+  no_log: true
+
+# Someone promoting the account in the hub's UI would quietly give every agent
+# session write access, so the role puts it back.
+- name: Keep the agents' account read-only
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/records/{{ _beszel_agent_record.id }}"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ _beszel_su.json.token }}"
+    body_format: json
+    body:
+      role: readonly
+    status_code: 200
+  when: _beszel_agent_record.role != 'readonly'
+  no_log: true
+
+- name: Check the agents' account signs in with the 1Password password
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/auth-with-password"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ beszel_agent_email }}"
+      password: "{{ _beszel_agent_pw }}"
+    status_code: [200, 400]
+  register: _beszel_agent_login
+  no_log: true
+
+# Rotating the 1Password field is the way to change this password, and the hub
+# has no other way to learn of it, so the role pushes it.
+- name: Reset the agents' password to the 1Password value
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/records/{{ _beszel_agent_record.id }}"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ _beszel_su.json.token }}"
+    body_format: json
+    body:
+      password: "{{ _beszel_agent_pw }}"
+      passwordConfirm: "{{ _beszel_agent_pw }}"
+    status_code: 200
+  when: _beszel_agent_login.status != 200
+  no_log: true
+
+- name: Sign in as the agents' account
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/auth-with-password"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ beszel_agent_email }}"
+      password: "{{ _beszel_agent_pw }}"
+    status_code: 200
+  register: _beszel_agent_auth
+  no_log: true
+
+- name: Prove the agents' account can read
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/systems/records?perPage=1"
+    headers:
+      Authorization: "Bearer {{ _beszel_agent_auth.json.token }}"
+    status_code: 200
+
+# A probe that is harmless whichever way it goes: the hub refuses a read-only
+# role before it looks up the system, and a role that is not read-only gets a
+# 404 for the system that does not exist.
+- name: Prove the agents' account cannot write
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/beszel/smart/refresh?system=does-not-exist"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _beszel_agent_auth.json.token }}"
+    status_code: 403
+  no_log: true
+
+# ----------------------------
+# Sign in through Authentik
+# ----------------------------
+
+# The users collection's OAuth2 settings live in the hub's database, not in its
+# environment, so they are set through the superuser API. This role owns the
+# whole provider list: the hub never returns a provider's client secret, so a
+# provider added by hand in the PocketBase UI could not be kept across a write.
+- name: Set up the Authentik OIDC provider
+  when: composition_beszel_oidc
+  block:
+    - name: Check the Authentik app is declared
+      ansible.builtin.assert:
+        that: composition_beszel_oidc_app in authentik_oidc_apps
+        fail_msg: >-
+          {{ composition_beszel_oidc_app }} is not in authentik_oidc_apps
+          (group_vars/infra/authentik.yaml).
+        quiet: true
+
+    - name: Work out the provider the hub should hold
+      ansible.builtin.set_fact:
+        _beszel_oidc_provider:
+          name: oidc
+          clientId: "{{ composition_beszel_oidc_app }}"
+          clientSecret: "{{ authentik_oidc_apps[composition_beszel_oidc_app].client_secret }}"
+          displayName: "{{ composition_beszel_oidc_display_name }}"
+          authURL: "{{ authentik_url }}/application/o/authorize/"
+          tokenURL: "{{ authentik_url }}/application/o/token/"
+          userInfoURL: "{{ authentik_url }}/application/o/userinfo/"
+          pkce: null
+      no_log: true
+
+    - name: Read the users collection
+      ansible.builtin.uri:
+        url: "{{ _beszel_api }}/api/collections/users"
+        headers:
+          Authorization: "Bearer {{ _beszel_su.json.token }}"
+        status_code: 200
+      register: _beszel_users_collection
+      no_log: true
+
+    - name: Read what was last applied
+      ansible.builtin.slurp:
+        src: "{{ composition_config }}/oidc.sha256"
+      register: _beszel_oidc_applied
+      failed_when: false
+
+    # The secret is write-only, so a hash of everything applied stands in for
+    # it: a rotated secret changes the hash, a hand edit in the UI changes the
+    # visible fields, and either one triggers a write.
+    - name: Decide whether the hub needs the provider written
+      ansible.builtin.set_fact:
+        _beszel_oidc_hash: "{{ _beszel_oidc_provider | to_json(sort_keys=True) | hash('sha256') }}"
+        _beszel_oidc_visible: >-
+          {{ (_beszel_users_collection.json.oauth2.providers | default([])) | length == 1
+             and (_beszel_users_collection.json.oauth2.providers | first).name | default('') == _beszel_oidc_provider.name
+             and (_beszel_users_collection.json.oauth2.providers | first).clientId | default('') == _beszel_oidc_provider.clientId
+             and (_beszel_users_collection.json.oauth2.providers | first).displayName | default('') == _beszel_oidc_provider.displayName
+             and (_beszel_users_collection.json.oauth2.providers | first).authURL | default('') == _beszel_oidc_provider.authURL
+             and (_beszel_users_collection.json.oauth2.providers | first).tokenURL | default('') == _beszel_oidc_provider.tokenURL
+             and (_beszel_users_collection.json.oauth2.providers | first).userInfoURL | default('') == _beszel_oidc_provider.userInfoURL }}
+      no_log: true
+
+    - name: Write the OIDC provider to the hub
+      ansible.builtin.uri:
+        url: "{{ _beszel_api }}/api/collections/users"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ _beszel_su.json.token }}"
+        body_format: json
+        body:
+          oauth2:
+            enabled: true
+            providers:
+              - "{{ _beszel_oidc_provider }}"
+            mappedFields: "{{ _beszel_users_collection.json.oauth2.mappedFields }}"
+        status_code: 200
+      when: >-
+        not (_beszel_users_collection.json.oauth2.enabled | default(false))
+        or not (_beszel_oidc_visible | bool)
+        or (_beszel_oidc_applied.content | default('') | b64decode | trim) != _beszel_oidc_hash
+      register: _beszel_oidc_written
+      no_log: true
+
+    - name: Remember what was applied
+      ansible.builtin.copy:
+        content: "{{ _beszel_oidc_hash }}\n"
+        dest: "{{ composition_config }}/oidc.sha256"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+      when: _beszel_oidc_written is not skipped
+
+    - name: Ask the hub which sign-in methods it offers
+      ansible.builtin.uri:
+        url: "{{ _beszel_api }}/api/collections/users/auth-methods"
+        status_code: 200
+      register: _beszel_auth_methods
+
+    - name: Check the hub offers the Authentik sign-in
+      ansible.builtin.assert:
+        that:
+          - _beszel_auth_methods.json.oauth2.enabled | default(false)
+          - >-
+            _beszel_auth_methods.json.oauth2.providers
+            | selectattr('name', 'equalto', 'oidc') | list | length == 1
+          - >-
+            (_beszel_auth_methods.json.oauth2.providers
+             | selectattr('name', 'equalto', 'oidc') | first).authURL
+            is match(authentik_url ~ '/application/o/authorize/')
+          - _beszel_auth_methods.json.password.enabled | default(false)
+        fail_msg: >-
+          The hub does not offer the Authentik sign-in at {{ authentik_url }},
+          or password sign-in is off, which the agents' account needs.
+        quiet: true

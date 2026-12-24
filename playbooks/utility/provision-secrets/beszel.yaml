@@ -1,6 +1,14 @@
-# The Beszel hub creates its first account from USER_EMAIL / USER_PASSWORD at
-# the first start, so this password must exist before the composition deploys.
-# Re-running the role does not change the password on an initialised hub.
+# Two generated fields on the Beszel item, both made inside 1Password so no value
+# is ever seen or logged:
+#
+#   admin password   the hub's first account, read once at the first start
+#                    (USER_EMAIL / USER_PASSWORD). An initialised hub ignores
+#                    a change to it.
+#   agent password   the read-only account that agent sessions read the hub
+#                    with. The hub role creates the user on its next deploy and
+#                    resets its password if this field changes.
+#
+# Apply is additive: an existing field is left alone, so re-running is safe.
 #
 #   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=beszel
 provision_items:
@@ -9,6 +17,11 @@ provision_items:
     tags: [app, ansible]
     fields:
       - label: admin password
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 40
+      - label: agent password
         type: concealed
         generate: on_create
         recipe:
