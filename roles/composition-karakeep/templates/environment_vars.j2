@@ -18,6 +18,11 @@ OAUTH_CLIENT_ID=karakeep
 OAUTH_CLIENT_SECRET={{ authentik_oidc_apps['karakeep'].client_secret }}
 OAUTH_PROVIDER_NAME=Authentik
 OAUTH_SCOPE=openid email profile
+# Let a first Authentik sign-in link itself to the existing account with the
+# same email, rather than ending in account_not_linked. Dangerous by design:
+# whoever controls the matching email at the provider controls that account.
+# Only accounts the owner created exist in our Authentik.
+OAUTH_ALLOW_DANGEROUS_EMAIL_ACCOUNT_LINKING=true
 # Password-reset mail: the personal mailbox, the same login the gatus and
 # nullmailer senders use. 587 upgrades to TLS after connect (SMTP_SECURE=false);
 # 465 would need SMTP_SECURE=true.
