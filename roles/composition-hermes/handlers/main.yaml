@@ -12,9 +12,22 @@
 # is still worth having for `docker compose down` and a bare `docker stop`,
 # which do honour it. Comparison for this option is "ignore", so setting it
 # here does not make the module recreate the container.
+#
+# The env comparison is ignored deliberately: the module compares the
+# container's env against the image's when `env` is not passed
+# (_get_expected_env_value), and the compose env_file overrides an
+# image-shipped key (HERMES_WRITE_SAFE_ROOT). One such override made the
+# module declare drift and RECREATE the container bare on the 2026-12-24
+# deploy: no compose labels, no binds, no command, bridge network,
+# restart=no - so hermes exited within a minute and Compose was blocked by
+# the leftover container name (reproduced in isolation; the module's diff
+# output, only visible with --diff, shows exactly one env block). Ignoring
+# env keeps the restart a restart.
 - name: Restart Hermes
   community.docker.docker_container:
     name: "{{ composition_name }}"
     state: started
     restart: true
     stop_timeout: 60
+    comparisons:
+      env: ignore
