@@ -1,0 +1,119 @@
+# Changes one Karakeep account's email directly in the SQLite database. The app
+# has no email-change feature (karakeep#136); upstream's documented answer is
+# this SQL, with the server stopped first.
+#
+#   path:  utility/karakeep-set-email
+#   limit: ["server-64gb-storage"]
+#
+# The target account is hard-coded by user id, never by email, so a re-run
+# cannot change the wrong row. The database is copied aside before the update,
+# and the container comes back even when a step fails. No email is printed: the
+# before and after values are masked to their first character and domain.
+- name: Set a Karakeep account email
+  hosts: infra
+  gather_facts: false
+  vars:
+    _db: /fastpool/compositions/karakeep/config/karakeep
+    _user_id: n1wkd6swa07nkfi5e09ig0wi
+    _email: "charlie@{{ domainname_personal }}"
+    _container: karakeep
+
+  tasks:
+    - name: Read the row and stop if it is already the target
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import sqlite3
+        con = sqlite3.connect("{{ _db }}/db.db")
+        email = con.execute(
+            "select email from user where id = ?", ("{{ _user_id }}",)
+        ).fetchone()
+        print("current:", (email[0][0] + "***@" + email[0].split("@", 1)[-1]) if email else "gone")
+        PY
+      register: _before
+      changed_when: false
+
+    - name: Show the current row
+      ansible.builtin.debug:
+        msg: "{{ _before.stdout_lines }}"
+
+    - name: Change the email and bring the server back
+      when: "'***@{{ domainname_personal }}' not in _before.stdout"
+      block:
+        - name: Stop Karakeep so nothing holds the database open
+          ansible.builtin.shell:
+            cmd: |
+              docker stop {{ _container }}
+          register: _stop
+          changed_when: true
+
+        - name: Back up the database next to itself
+          become: true
+          ansible.builtin.command:
+            cmd: cp {{ _db }}/db.db {{ _db }}/db.db.bak-email
+          args:
+            creates: "{{ _db }}/db.db.bak-email"
+          register: _backup
+          changed_when: _backup.changed
+
+        - name: Update the email
+          ansible.builtin.shell: |
+            python3 - <<'PY'
+            import sqlite3
+            con = sqlite3.connect("{{ _db }}/db.db")
+            old = con.execute(
+                "select email from user where id = ?", ("{{ _user_id }}",)
+            ).fetchone()
+            if old is None:
+                raise SystemExit(f"no user with id {{ _user_id }}")
+            con.execute(
+                "update user set email = ? where id = ?", ("{{ _email }}", "{{ _user_id }}")
+            )
+            con.commit()
+            new = con.execute(
+                "select email from user where id = ?", ("{{ _user_id }}",)
+            ).fetchone()
+            def mask(e):
+                return e[0] + "***@" + e.split("@", 1)[-1]
+            print("changed:", mask(old[0]) if old and old[0] else None, "->", mask(new[0]))
+            if new[0] != "{{ _email }}":
+                raise SystemExit("the update did not land")
+            PY
+          register: _update
+          changed_when: true
+
+        - name: Show the change
+          ansible.builtin.debug:
+            msg: "{{ _update.stdout_lines }}"
+
+      always:
+        - name: Start Karakeep again
+          ansible.builtin.shell:
+            cmd: |
+              docker start {{ _container }}
+
+        - name: Wait for the API to answer
+          ansible.builtin.shell: |
+            for i in $(seq 1 30); do
+              if curl -fsS -m 3 http://127.0.0.1:8714/api/health >/dev/null; then
+                echo "healthy after ${i} tries"; exit 0
+              fi
+              sleep 2
+            done
+            echo "the API never answered"; exit 1
+
+    - name: Read the row back
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import sqlite3
+        con = sqlite3.connect("{{ _db }}/db.db")
+        for id_, name, email, verified, role in con.execute(
+            "select id, name, email, emailVerified, role from user"
+        ):
+            print("|".join([id_, name or "", email[0] + "***@" + email.split("@", 1)[-1], str(verified), role]))
+        PY
+      register: _after
+      changed_when: false
+
+    - name: Show the row after
+      ansible.builtin.debug:
+        msg: "{{ _after.stdout_lines }}"
