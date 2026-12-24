@@ -1,0 +1,56 @@
+# Read-only diagnostic for the Karakeep SQLite database (composition-karakeep).
+# Shows the accounts the server holds, so a later direct database edit can
+# address one by user id instead of by guessing an email:
+#
+#   path:  utility/karakeep-users
+#   limit: ["server-64gb-storage"]
+#
+# The email is masked to its first character and domain.
+- name: Karakeep users
+  hosts: infra
+  gather_facts: false
+  vars:
+    _db: "/fastpool/compositions/karakeep/config/karakeep/db.db"
+    _container: karakeep
+
+  tasks:
+    - name: Read the user table from the database
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import sqlite3, sys
+        con = sqlite3.connect(f"file:{'{{ _db }}'}?mode=ro", uri=True)
+        cols = [r[1] for r in con.execute("pragma table_info(user)")]
+        wanted = [c for c in ("id", "name", "email", "emailVerified", "role") if c in cols]
+        for id_, name, email, verified, role in con.execute(
+            "select " + ",".join(wanted) + " from user order by role, name"
+        ):
+            masked = email[0] + "***@" + email.split("@", 1)[-1] if email else ""
+            print("|".join([id_, name or "", masked, str(verified), role]))
+        PY
+      register: _users
+      changed_when: false
+      failed_when: _users.rc != 0
+
+    - name: Show users
+      ansible.builtin.debug:
+        msg: "{{ _users.stdout_lines }}"
+
+    - name: Show the database file and who owns it
+      ansible.builtin.shell: >
+        id -un; stat -c '%U:%G %a' {{ _db }}
+      register: _stat
+      changed_when: false
+
+    - name: Show ownership
+      ansible.builtin.debug:
+        msg: "{{ _stat.stdout_lines }}"
+
+    - name: Confirm the container holds the database open
+      ansible.builtin.shell: >
+        test -f /data/db.db && docker exec {{ _container }} test -f /data/db.db && echo open
+      register: _inside
+      changed_when: false
+
+    - name: Show container view
+      ansible.builtin.debug:
+        msg: "{{ _inside.stdout_lines }}"
