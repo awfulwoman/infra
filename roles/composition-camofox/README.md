@@ -27,7 +27,13 @@ from the single field in 1Password (`App - Camofox`, `access key`).
 | `composition_dns_subdomains` | `camofox` | The single Traefik subdomain |
 
 The access key is read at deploy time from the 1Password item `App - Camofox`,
-field `access key` (`onepassword_connect` lookup in `tasks/main.yaml`).
+field `access key` (`onepassword_connect` lookup in `tasks/main.yaml`). The
+access key rotates the procedure's usual way (`onepassword.py apply` with
+`generate: always`), then the deploy of this composition re-renders the env
+file and the `Restart Camofox` handler puts the new key live with the
+container restart a compose up does not do on an env-file change (infra#627).
+Consumers (the Hermes env delivery, the opencode `system_opencode_camofox`
+env file) pick the new key up with their own deploys.
 
 ## Data
 
