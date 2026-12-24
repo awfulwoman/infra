@@ -41,6 +41,12 @@ services:
     # SSH key, and the WebSocket connection is the path actually used.
     network_mode: host
     env_file: .environment_vars_agent
+    # systemd monitoring needs this: the docker-default AppArmor profile denies
+    # the D-Bus Hello, and the agent then logs "An AppArmor policy prevents this
+    # sender" at debug level and collects no services. Upstream documents the
+    # same switch. The container already holds the Docker socket read-only.
+    security_opt:
+      - apparmor:unconfined
     volumes:
       - "{{ composition_config }}/agent:/var/lib/beszel-agent"
       # Container statistics.

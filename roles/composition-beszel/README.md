@@ -67,6 +67,12 @@ from this role, and only the history is worth a snapshot.
   not. `/dev/zfs` is declared under `devices:`, not `volumes:`: mounted as a
   volume the node appears but the device cgroup still denies the open, and
   libzfs reports only "Failed to initialize the libzfs library".
+- **systemd monitoring needs `apparmor:unconfined`.** The docker-default
+  profile denies the agent's D-Bus `Hello`, so it collects no services and
+  says so only at `LOG_LEVEL=debug`. Upstream documents the same switch.
+- **One container reports no stats.** Wiki.js returns "bad memory stats" to the
+  agent every minute (upstream issue #144). The rest of the containers are
+  unaffected, and the error is in the agent log only.
 - **S.M.A.R.T. is not enabled.** `smartmontools` on camina already publishes
   disk health to MQTT, and enabling it needs `SYS_RAWIO` plus mapped block
   devices. Add the capability and devices if Beszel's own view is wanted.
