@@ -141,6 +141,62 @@
   no_log: true
 
 # ----------------------------
+# The owner's account
+# ----------------------------
+
+# A sign-in through Authentik creates the user in the default `user` role, so
+# the hub is never admin for everyone who can reach the app. The owner signs in
+# once and this play raises the account to admin on the next deploy. The
+# account is optional: until the first sign-in it does not exist, and the play
+# moves on.
+
+- name: Raise the owner's account to admin
+  when: (beszel_hub_owner_email | default('')) | length > 0
+  block:
+    - name: Look for the owner's account
+      ansible.builtin.uri:
+        url: >-
+          {{ _beszel_api }}/api/collections/users/records?filter={{
+            ('email = "' ~ beszel_hub_owner_email ~ '"') | urlencode }}
+        headers:
+          Authorization: "Bearer {{ _beszel_su.json.token }}"
+        status_code: 200
+      register: _beszel_owner_lookup
+
+    - name: Raise the owner's account to admin
+      ansible.builtin.uri:
+        url: "{{ _beszel_api }}/api/collections/users/records/{{ _beszel_owner_lookup.json['items'][0].id }}"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ _beszel_su.json.token }}"
+        body_format: json
+        body:
+          role: admin
+        status_code: 200
+      register: _beszel_owner_promoted
+      when:
+        - (_beszel_owner_lookup.json.totalItems | default(0)) | int > 0
+        - (_beszel_owner_lookup.json['items'][0].role | default('user')) != 'admin'
+
+    - name: Prove the owner's account is admin
+      ansible.builtin.uri:
+        url: "{{ _beszel_api }}/api/collections/users/records/{{ _beszel_owner_lookup.json['items'][0].id }}"
+        headers:
+          Authorization: "Bearer {{ _beszel_su.json.token }}"
+        status_code: 200
+      register: _beszel_owner_now
+      when: (_beszel_owner_lookup.json.totalItems | default(0)) | int > 0
+
+    - name: Assert the owner's role
+      ansible.builtin.assert:
+        that: _beszel_owner_now.json.role == 'admin'
+        fail_msg: >-
+          The hub still reports {{ _beszel_owner_now.json.role | default('nothing') }}
+          for {{ beszel_hub_owner_email }}.
+        quiet: true
+      when: _beszel_owner_now is not skipped
+
+# ----------------------------
 # Sign in through Authentik
 # ----------------------------
 
