@@ -192,6 +192,14 @@ for Hermes' own env-override layer (plus the profile env files the
 multiplex resolver reads - see Tools), but never in a shell the terminal
 tool spawns.
 
+Since Playrunner v0.3.0 the runner also serves MCP at `/mcp` natively, and
+the storage instance connects to it through the `mcp_servers.playrunner`
+entry: the deploy tools run over MCP, authenticated as the same `jarvis`
+actor (`PLAYRUNNER_TOKEN` in `mcp_env` is the same vault field the shim's
+env file carries). The shim stays: shells cannot see the MCP surface's
+credentials, and the REST route remains the fallback for scripts and
+one-off probes.
+
 The role therefore renders `data/.playrunner.env` (`0600`, `no_log`:
 `PLAYRUNNER_API` + `PLAYRUNNER_TOKEN`, read from the same vault field the
 controller's `jarvis` actor uses - `Global - Ansible`, `token jarvis`,

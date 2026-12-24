@@ -286,13 +286,19 @@ Registers the personal MCP servers split out of the retired gateway (meta#72) as
 
 ## playrunner
 
-Exports `PLAYRUNNER_API` and `PLAYRUNNER_TOKEN` into every session: the
-playbook runner's address and the `opencode` actor's bearer token (1Password
-`Global - Ansible` › `token opencode`), written to
-`~/.config/opencode-secrets/playrunner.env` (0600) and sourced by the wrapper.
-Agents call the REST API directly with curl — the `awfulwoman-playrunner`
-skill in the agents repo is the how-to, and every run a session starts is
-attributed to the `opencode` actor.
+Registers the playbook runner's native MCP server (`https://playrunner.<domain>/mcp`,
+v0.3.0+) as a `remote` server: the Playrunner tools (discover, run, watch,
+cancel) go through it, and the REST env delivery below stays for curl from
+the wrapper and the plain CLI. One bearer covers both: the `opencode` actor's
+token (1Password `Global - Ansible` › `token opencode`) — the address and
+token are written to `~/.config/opencode-secrets/playrunner.env` (0600) and
+sourced by the wrapper, and the MCP entry reads the token from the same
+environment (`Bearer {env:PLAYRUNNER_TOKEN}`), so every run a session starts
+is attributed to the `opencode` actor whatever surface it used. Variables:
+`system_opencode_mcp_playrunner` (on/off), `_url` on the MCP side;
+`system_opencode_playrunner` (on/off), `_api`, `_token`, `_env_file` on the
+REST side. As with agentmemory, running the unsandboxed binary directly skips
+the wrapper, so the token is not set and the server fails to authenticate.
 
 The user's own interactive shell gets the same two variables: a managed block
 in `~/.bashrc` sources the same 0600 file, so `curl -H "Authorization: Bearer
@@ -300,8 +306,6 @@ $PLAYRUNNER_TOKEN" "$PLAYRUNNER_API/…"` works from the plain CLI on the host.
 The dotfile holds the pointer, never the value — the block is inert without
 the file, and `env` in an interactive shell will show the token: that is the
 feature, and the host is single-user.
-- Variables: `system_opencode_playrunner` (on/off), `_api`, `_token`, `_env_file`.
-- As with agentmemory, running the unsandboxed binary directly skips the wrapper, so the token is not set and the server fails to authenticate.
 
 ## searxng
 

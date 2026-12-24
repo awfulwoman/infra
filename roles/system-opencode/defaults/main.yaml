@@ -373,16 +373,20 @@ system_opencode_mcp_ebay_token: "{{ lookup('onepassword_connect', 'App - MCP Eba
 system_opencode_mcp_ebay_env_file: "{{ system_opencode_secrets_dir }}/mcp-ebay.env"
 
 # --- playrunner ------------------------------------------------------------
-# The playbook runner (https://playrunner.<domain>): agents call its REST API
-# directly with curl — the awfulwoman-playrunner skill in the agents repo is
-# the how-to. The token is the `token opencode` field of `Global - Ansible`,
-# so every run a session starts is attributed to the opencode actor (§6.3 of
-# the playrunner spec). The wrapper exports address and token from a 0600
-# file, like the gateway's.
+# The playbook runner (https://playrunner.<domain>), wired into opencode twice.
+# The MCP server (v0.3.0+) serves the deploy tools at /mcp natively, so agents
+# use the `playrunner` server's tools instead of a curl skill. The REST side
+# keeps its env delivery for curl from the wrapper and the plain CLI: the
+# address and the opencode actor's bearer token (`Playrunner API and token`,
+# §6.3 of the playrunner spec), so every run stays attributed to the opencode
+# actor, whatever surface called it.
 system_opencode_playrunner: true
 system_opencode_playrunner_api: "https://playrunner.{{ domainname_infra }}"
 system_opencode_playrunner_token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token opencode') }}"
 system_opencode_playrunner_env_file: "{{ system_opencode_secrets_dir }}/playrunner.env"
+# The MCP server entry: same token, same attribution, one URL.
+system_opencode_mcp_playrunner: true
+system_opencode_mcp_playrunner_url: "https://playrunner.{{ domainname_infra }}/mcp"
 
 # --- camofox ---------------------------------------------------------------
 # The stealth browser API on storage (composition-camofox; see its README for
