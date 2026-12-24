@@ -207,7 +207,7 @@
       port: "{{ composition_beszel_agent_port | string }}"
     status_code: 200
   loop: >-
-    {{ (_beszel_systems.json.items | default([]))
+    {{ ((_beszel_systems['json'] | default({})).get('items', []))
        | selectattr('name', 'equalto', composition_beszel_agent_hostname)
        | list }}
   loop_control:
