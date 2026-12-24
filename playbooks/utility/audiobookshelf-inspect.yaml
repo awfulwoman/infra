@@ -1,0 +1,70 @@
+# Read-only look inside Audiobookshelf's settings database (composition-
+# audiobookshelf). Shows where the OpenID Connect block and the public URL
+# actually stand, so a redirect-URI mismatch with Authentik can be read off
+# the stored settings instead of guessed:
+#
+#   path:  utility/audiobookshelf-inspect
+#   limit: ["server-64gb-storage"]
+#
+# Only URLs and boolean/auth keys are printed. Keys whose name suggests a
+# secret are skipped, whatever they hold.
+- name: Audiobookshelf settings inspection
+  hosts: infra
+  gather_facts: false
+  vars:
+    _base: /fastpool/compositions/audiobookshelf/config
+
+  tasks:
+    - name: List the SQLite files under /config
+      ansible.builtin.shell: >
+        find {{ _base }} -maxdepth 1 -name '*.sqlite*' -o -maxdepth 1 -name '*.db' | sort
+      register: _dbs
+      changed_when: false
+
+    - name: Show the database files
+      ansible.builtin.debug:
+        msg: "{{ _dbs.stdout_lines }}"
+
+    - name: Read the settings rows
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import glob, json, sqlite3
+        for path in sorted(glob.glob("{{ _base }}/*.sqlite*") + glob.glob("{{ _base }}/*.db")):
+            try:
+                con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+                tables = [r[0] for r in con.execute(
+                    "select name from sqlite_master where type='table'")]
+            except (sqlite3.Error, OSError) as ex:
+                print(f"{path}: unreadable ({ex})")
+                continue
+            if "settings" not in tables:
+                print(f"{path}: tables " + ", ".join(sorted(tables)[:12]))
+                continue
+            print(f"{path}: settings table")
+            for row_id, value in con.execute("select id, value from settings"):
+                try:
+                    blob = json.loads(value) if isinstance(value, str) else value
+                except ValueError:
+                    blob = value
+                if not isinstance(blob, dict):
+                    print(f"  {row_id}: (not a mapping)")
+                    continue
+                interesting = {}
+                for key, val in blob.items():
+                    low = key.lower()
+                    if any(s in low for s in ("secret", "password", "token", "apikey", "key")):
+                        continue
+                    if any(s in low for s in ("auth", "open", "redirect", "issuer", "client",
+                                              "callback", "url", "host", "port")):
+                        interesting[key] = val
+                print(f"  {row_id}:")
+                for key, val in sorted(interesting.items()):
+                    print(f"    {key} = {json.dumps(val, ensure_ascii=False)[:240]}")
+            con.close()
+        PY
+      register: _rows
+      changed_when: false
+
+    - name: Show the settings
+      ansible.builtin.debug:
+        msg: "{{ _rows.stdout_lines }}"
