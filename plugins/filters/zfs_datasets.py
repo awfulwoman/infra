@@ -217,6 +217,22 @@ def composition_name(entry):
     return entry
 
 
+def composition_dataset(entry, dataset_names):
+    """The dataset a compositions: entry writes to.
+
+    The role's `composition_name` decides it, and a host that pins one
+    instance of a role under another name states that pin as
+    `composition_name:` in its own vars, invisible to this filter. The entry
+    can restate it as `dataset:`; that wins, because it is the declaration the
+    host made in the one place every consumer reads.
+    """
+    name = composition_name(entry)
+    if isinstance(entry, dict) and entry.get('dataset'):
+        return entry['dataset']
+    return (dataset_names or {}).get(name, name)
+
+
+
 def compositions_missing_policy(
     compositions, zfs_dict, compositions_dataset, dataset_names=None
 ):
@@ -228,7 +244,9 @@ def compositions_missing_policy(
 
     A composition role can override `composition_name`, which renames its
     dataset. Pass those overrides as `dataset_names` ({entry: dataset}), or a
-    policy stated under the entry's own name silently protects nothing.
+    policy stated under the entry's own name silently protects nothing. A host
+    can pin its own instance under another name too, and states that on the
+    entry as `dataset:`.
     """
     dataset_names = dataset_names or {}
     stated = {
@@ -242,7 +260,7 @@ def compositions_missing_policy(
         name = composition_name(entry)
         if name is None:
             continue
-        dataset = dataset_names.get(name, name)
+        dataset = composition_dataset(entry, dataset_names)
         if '%s/%s' % (compositions_dataset, dataset) not in stated:
             missing.append(name)
     return missing

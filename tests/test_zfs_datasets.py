@@ -231,6 +231,42 @@ def test_composition_declared_as_mapping_is_understood():
     assert compositions_missing_policy(compositions, zfs, 'fastpool/compositions') == []
 
 
+def test_entry_may_state_the_dataset_a_host_pinned():
+    """A host that pins composition_name states the result on the entry."""
+    compositions = [
+        {'composition': 'hermes', 'dataset': 'hermes-jarvis', 'labels': ['hermes-jarvis']},
+    ]
+    zfs = {
+        'fastpool': {
+            'datasets': {
+                'compositions': {
+                    'policy': 'low',
+                    'datasets': {'hermes-jarvis': {'policy': 'critical'}},
+                },
+            },
+        },
+    }
+
+    assert compositions_missing_policy(compositions, zfs, 'fastpool/compositions') == []
+
+
+def test_entry_dataset_does_not_mask_an_unstated_policy():
+    """Restating the name still needs the policy to be stated."""
+    compositions = [{'composition': 'hermes', 'dataset': 'hermes-jarvis'}]
+    zfs = {
+        'fastpool': {
+            'datasets': {
+                'compositions': {
+                    'policy': 'low',
+                    'datasets': {'hermes-jarvis': {}},
+                },
+            },
+        },
+    }
+
+    assert compositions_missing_policy(compositions, zfs, 'fastpool/compositions') == ['hermes']
+
+
 def test_inherited_policy_does_not_count_as_stated():
     """Inheriting a policy is not the same as deciding one."""
     compositions = ['immich']

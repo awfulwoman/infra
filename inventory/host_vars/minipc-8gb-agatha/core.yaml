@@ -123,6 +123,10 @@ compositions:
   # here - a bare entry would claim the hermes record for this host too and
   # collide with storage's.
   - composition: hermes
+    # The host pins composition_name: hermes-jarvis (below), so the policy is
+    # stated under that name. Restated here because the pre-commit validator
+    # reads inventory without rendering host vars.
+    dataset: hermes-jarvis
     labels:
       - hermes-jarvis
       - hermes-jarvis-api
