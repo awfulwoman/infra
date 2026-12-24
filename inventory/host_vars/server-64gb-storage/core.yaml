@@ -89,6 +89,9 @@ zfs:
           # policy as agatha's hermes-jarvis dataset.
           hermes:
             policy: critical
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
 
           # Worth a second copy, but GitHub, the fediverse or a re-sync
           # already holds a version of it.
@@ -699,3 +702,6 @@ compositions:
   - guinea-pig-weights
   - voicepacks
   - camofox
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent

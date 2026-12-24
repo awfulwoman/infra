@@ -88,6 +88,9 @@ zfs:
           # Copies of the Obsidian vaults; storage holds the backed-up hub.
           syncthing:
             policy: low
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
 
 
 # -------------------------------------------------------------------
@@ -136,6 +139,9 @@ compositions:
   - composition: reverseproxy
     labels:
       - "traefik-{host}"
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent
 
 # knuspr = the MCP auth proxy's /healthz, routed by the path-scoped
 # Traefik router on this host. The cname ALSO makes Gatus derive a

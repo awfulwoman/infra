@@ -1,0 +1,18 @@
+# code: language=ansible
+composition_name: beszel-agent
+
+# No web UI, so no CNAME. Declared as an empty list rather than omitted:
+# discover_composition_subdomains only records roles that have the key, and
+# dns_records looks it up unconditionally, so omitting it raises KeyError the
+# moment this composition appears in a host's compositions: list.
+composition_dns_subdomains: []
+
+composition_beszel_agent_port: 45876
+composition_beszel_agent_hostname: "{{ host_name_short | default(inventory_hostname_short) }}"
+
+# S.M.A.R.T. reads the fixed disks the host reports, and skips removable ones:
+# a USB disk that is unplugged would keep the container from starting at all,
+# because Docker refuses a device path that does not exist. A host can name
+# its own list instead, e.g. one that needs a USB enclosure mapped anyway.
+composition_beszel_agent_smart: true
+composition_beszel_agent_smart_devices: []

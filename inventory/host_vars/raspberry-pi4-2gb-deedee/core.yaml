@@ -63,6 +63,9 @@ zfs:
             policy: none
           zfs-api:
             policy: none
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
       terraform:
         policy: critical
       repos:
@@ -119,3 +122,6 @@ compositions:
     labels: []
   - container-management
   - zfs-api
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent

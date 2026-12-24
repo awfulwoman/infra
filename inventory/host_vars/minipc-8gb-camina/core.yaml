@@ -92,11 +92,14 @@ zfs:
           # A daily scrape of ollama.com's public catalogue; rebuilt on start.
           ollama-pricing:
             policy: none
-          # Users, systems, alerts and up to 30 days of metrics in one SQLite
-          # file. The account and the agent come back from this role in
-          # minutes; only the history is lost, so snapshots only.
+          # Users, systems, alert rules and up to 30 days of metrics in one
+          # SQLite file. The account comes back from this role in minutes;
+          # only the history is lost, so snapshots only.
           beszel:
             policy: low
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
           # The only copy of the agent session database and provider auth.
           # Not recreatable, so it earns snapshots, a backup copy and the
           # off-site push.
@@ -181,10 +184,13 @@ compositions:
   # Ollama Cloud prices in opencode's model shape; system-opencode's
   # ollama-cost plugin reads it.
   - ollama-pricing
-  # Host, container, ZFS, systemd and network-monitor history at
-  # beszel.{{ domainname_infra }}, plus the agent for this host. Other hosts
-  # get their own agent when they need one.
+  # Users, systems, alerts and up to 30 days of metrics in one SQLite file.
+  # The account comes back from this role in minutes; only the history is
+  # lost, so snapshots only.
   - beszel
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent
   # Web SDR on the RTL-SDR dongle. Needs rtl_sdr_mode: openwebrx
   # (core.yaml, hardware-rtl-sdr).
   - openwebrx

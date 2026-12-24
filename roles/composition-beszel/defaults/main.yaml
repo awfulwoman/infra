@@ -4,23 +4,12 @@ composition_name: beszel
 composition_dns_subdomains:
   - beszel
 
-# Port the hub listens on inside its container, and on the host's loopback.
-# Loopback only: Traefik serves the UI, and the agent on this host reaches the
-# API through it. The hub still sees the connection as coming from the Docker
-# gateway, so the system record's host is corrected once the agent registers.
+# Port the hub listens on inside its container, on the host's loopback, and on
+# the host's tailnet address. Loopback serves the hub's own health checks;
+# every agent uses the tailnet address (beszel_hub_api_url in
+# group_vars/infra/core.yaml), which needs no DNS answer and no certificate.
 composition_beszel_hub_port: 8090
 composition_beszel_hub_url: "https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
 
-# The hub creates this account on first start (USER_EMAIL / USER_PASSWORD).
-# The password lives in 1Password: provision it with subject=beszel first.
-composition_beszel_admin_email: "admin@{{ domainname_personal }}"
-composition_beszel_admin_password: "{{ lookup('onepassword_connect', 'App - Beszel', 'admin password') }}"
-
-# The agent on this host. Universal-token registration means no system has to
-# be created by hand: the hub makes one on the agent's first connection.
-composition_beszel_agent_enabled: true
-composition_beszel_agent_port: 45876
-composition_beszel_agent_hostname: "{{ host_name_short | default(inventory_hostname_short) }}"
-
-# The hub image runs as root, so these are only for the operator's convenience.
+# The hub image runs as root, so this is only for the operator's convenience.
 composition_beszel_hub_data_mode: "0774"
