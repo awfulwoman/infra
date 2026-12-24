@@ -1,0 +1,15 @@
+# The env file is compose's `env_file` for the running service, but a compose
+# up does not recreate the container on an env_file content change, so a
+# rotated access key reaches the running server only through this restart
+# (infra#627). A plain docker restart, like Restart Traefik: the module-based
+# shape (docker_container) compares the container's env against the image's
+# when `env` is not passed and has recreated compose containers bare over an
+# env_file override (infra#626).
+- name: Restart Camofox
+  ansible.builtin.command:
+    cmd: "docker restart {{ composition_name }}"
+  register: _restart_camofox
+  failed_when:
+    - _restart_camofox.rc != 0
+    - "'No such container' not in _restart_camofox.stderr"
+  changed_when: _restart_camofox.rc == 0

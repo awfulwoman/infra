@@ -29,6 +29,10 @@
     group: "{{ ansible_user }}"
     mode: "0600"
   no_log: true
+  # Compose does not recreate the container on an env_file content change, so
+  # a rotated access key (infra#627) reaches the running server through this
+  # restart, which fires whenever the file differs.
+  notify: Restart Camofox
 
 # ----------------------------
 # Specific tasks
