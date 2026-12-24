@@ -1,0 +1,68 @@
+# Read-only diagnostic for the TubeHaus server (composition-tubehaus on any
+# host). It answers "is this the server or the browser?": how many accounts
+# exist, which of them are single-sign-on accounts, and what each account's
+# library actually holds.
+#
+# Every account keeps its own library in /data/users/<account>/ytlib.json, so
+# two accounts that report the same counts really do share one file. The
+# shared library /data/ytlib.json (used before accounts were turned on, and by
+# guests) is reported too.
+#
+# Nothing here prints a password hash, a salt or a full subject claim: the
+# account record shows whether a password exists, the issuer, and the first six
+# characters of the provider's subject.
+#
+#   path:  utility/tubehaus-inspect
+#   limit: ["server-64gb-storage"]
+#   extra vars: {"playrunner_service": "tubehaus"}
+- name: TubeHaus accounts and libraries
+  hosts: infra
+  gather_facts: false
+  vars:
+    _container: "{{ playrunner_service | default('tubehaus') }}"
+
+  tasks:
+    - name: Read accounts and libraries from the container
+      ansible.builtin.shell:
+        cmd: |
+          docker exec -i {{ _container }} python3 - <<'PY'
+          import glob, json, os
+          def load(p):
+              try:
+                  with open(p) as f:
+                      return json.load(f)
+              except (OSError, ValueError):
+                  return None
+          def shape(d):
+              if not isinstance(d, dict):
+                  return d
+              return {k: (len(v) if isinstance(v, (list, dict, str)) else v) for k, v in d.items()}
+          users = load('/data/users.json') or {}
+          out = {'account_count': len(users), 'accounts': [], 'shared_library': None}
+          for name in sorted(users):
+              rec = users[name] if isinstance(users[name], dict) else {}
+              oidc = str(rec.get('oidc') or '')
+              issuer, _, sub = oidc.partition('|')
+              d = f'/data/users/{name}'
+              files = {}
+              for p in sorted(glob.glob(d + '/*')):
+                  files[os.path.basename(p)] = os.path.getsize(p) if os.path.isfile(p) else 'dir'
+              lib = load(d + '/ytlib.json')
+              out['accounts'].append({
+                  'account': name,
+                  'has_password': bool(rec.get('hash')),
+                  'oidc_issuer': issuer,
+                  'oidc_sub6': sub[:6],
+                  'files': files,
+                  'library': shape(lib),
+              })
+          shared = load('/data/ytlib.json')
+          out['shared_library'] = {'exists': shared is not None, 'library': shape(shared)}
+          print(json.dumps(out, indent=1, sort_keys=True))
+          PY
+      register: _state
+      changed_when: false
+
+    - name: Show accounts and libraries
+      ansible.builtin.debug:
+        msg: "{{ _state.stdout_lines }}"
