@@ -21,8 +21,10 @@ Its component identity is `controller`. The runners use `runner-a` and
 
 None published. Traefik routes `playrunner.{{ domainname_infra }}` to the
 container on the shared network, reachable from the tailnet and the LAN, never
-the public internet. `/healthz` is unauthenticated; everything under
-`/api/v1` needs a bearer token from the tokens file.
+the public internet. `/healthz` is unauthenticated; everything under `/api/v1`
+and the MCP endpoint `/mcp` need a bearer token from the tokens file. Agents
+that speak MCP connect to `playrunner.{{ domainname_infra }}/mcp` with the
+same actor tokens instead of using the REST API with curl.
 
 ## Volumes
 
