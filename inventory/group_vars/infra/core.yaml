@@ -57,6 +57,14 @@ beszel_hub_api_url: "http://{{ hostvars['minipc-8gb-camina'].host_tailscale_ipv4
 beszel_admin_email: "admin@{{ domainname_personal }}"
 beszel_admin_password: "{{ lookup('onepassword_connect', 'App - Beszel', 'admin password') }}"
 
+# The read-only account that agent sessions read the hub with (the
+# awfulwoman-beszel skill). The hub runs with SHARE_ALL_SYSTEMS, so a `readonly`
+# user sees every host without being added to each one, and the hub refuses its
+# writes to systems, tokens and other users. Its password is a generated field
+# of the same 1Password item.
+beszel_agent_email: "agents@{{ domainname_personal }}"
+beszel_agent_password: "{{ lookup('onepassword_connect', 'App - Beszel', 'agent password') }}"
+
 # Locale
 config_system_locale: 'en_GB.UTF-8'
 config_system_language: 'en_GB.UTF-8'

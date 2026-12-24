@@ -37,6 +37,45 @@ OP_CONNECT_TOKEN_WRITE=… ansible-playbook playbooks/utility/provision-secrets.
 
 Changing the 1Password value later does not change an initialised account.
 
+The Authentik client secret for the OIDC provider is a separate field on the
+`App - Authentik` item, provisioned with `playbooks/utility/provision-secrets/authentik-beszel.yaml`:
+
+```bash
+OP_CONNECT_TOKEN_WRITE=… ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=authentik-beszel
+```
+
+## The read-only account
+
+Agent sessions read the hub through the account in `beszel_agent_email` /
+`beszel_agent_password` (1Password item `App - Beszel`, field `agent password`).
+The role creates it with the `readonly` role on its first deploy, checks it can
+sign in, and pushes the password when the 1Password field changes — rotating it
+there is the way to rotate it.
+
+The hub runs with `SHARE_ALL_SYSTEMS`, so a `readonly` user sees every system
+without being added to each one. The role is still refused every write to
+systems, tokens and other users and cannot promote itself; it may create alert
+rules of its own, which only it can see. If someone promotes the account in the
+hub's UI, the next deploy puts `readonly` back. Password sign-in must stay
+enabled for this account: it cannot sign in through OIDC.
+
+## OIDC sign-in
+
+Set `composition_beszel_oidc: true` (the default) and the role writes the
+provider into the hub's database through the superuser API: app, secret and
+callback address all come from the app's entry in `authentik_oidc_apps`
+(`group_vars/infra/authentik.yaml`), and Authentik must be deployed first. The
+role owns the whole provider list, and detects a rotated secret by a hash of
+the applied configuration in `{{ composition_config }}/oidc.sha256` — the
+secret is write-only, so the hub never returns it.
+
+Beszel refuses a sign-in unless the email claim reports `email_verified: true`,
+which Authentik 2025.10 and later default to false; the app's entry sets
+`email_verified: true` and the `composition-authentik` blueprint swaps in an
+email scope mapping that asserts it. Only Authentik admins reach the app.
+Signing in creates a Beszel user in the default `user` role; the owner promotes
+selected accounts to admin by hand. Password login stays on beside it.
+
 ## The token the agents use
 
 The role logs in after the hub starts and turns on a **permanent universal
@@ -64,11 +103,11 @@ rebuild from these roles, and only the history is worth a snapshot.
 
 ## API for an agent
 
-Create a user with the `readonly` role and share the systems it may read. An
-agent then logs in, keeps the session token, and reads `systems`,
-`system_stats`, `containers`, `container_stats`, `smart_devices`, `zfs_pools`,
+An agent logs in with the read-only account and reads `systems`, `system_stats`,
+`containers`, `container_stats`, `smart_devices`, `zfs_pools`,
 `systemd_services`, `network_monitors` and `alerts_history`. Collection rules
-block every write for that role.
+block every write for that role. The role owns the read-only account and the
+hub's OIDC provider list; it fixes a hand edit to either on the next deploy.
 
 ## Deploy
 

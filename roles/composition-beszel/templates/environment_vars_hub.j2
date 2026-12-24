@@ -4,3 +4,17 @@ APP_URL="{{ composition_beszel_hub_url }}"
 # admin user alike). Changing it here later does not change the password.
 USER_EMAIL="{{ beszel_admin_email }}"
 USER_PASSWORD="{{ beszel_admin_password }}"
+{% if composition_beszel_share_all_systems %}
+# Every user can read every system. Systems registered by an agent's universal
+# token belong only to the admin, so without this a read-only account would see
+# nothing until an admin added it to each host, and a new host would stay
+# invisible to it with no error. The `readonly` role is still refused every
+# write to systems, tokens and other users, and cannot promote itself. It can
+# create alert rules of its own, which only it can see.
+SHARE_ALL_SYSTEMS="true"
+{% endif %}
+{% if composition_beszel_oidc %}
+# An OIDC sign-in creates the user on first use. The hub gives that user the
+# `user` role, never `admin`; Authentik limits who can reach the app at all.
+USER_CREATION="true"
+{% endif %}

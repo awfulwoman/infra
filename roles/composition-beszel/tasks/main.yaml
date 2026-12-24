@@ -107,8 +107,13 @@
   when: not (_beszel_token_state.json.permanent | default(false))
   no_log: true
 
+- name: Configure the hub's accounts and sign-in
+  ansible.builtin.include_tasks: configure.yaml
+
 - name: "Report the hub"
   ansible.builtin.debug:
     msg: >-
       Beszel hub at {{ composition_beszel_hub_url }}; agents use
       {{ beszel_hub_api_url }} with a permanent universal token.
+      Read-only account {{ beszel_agent_email }} ready.
+      {{ 'Authentik sign-in on.' if composition_beszel_oidc else 'Authentik sign-in off.' }}
