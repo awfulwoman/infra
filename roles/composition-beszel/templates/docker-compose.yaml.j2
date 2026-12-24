@@ -47,10 +47,13 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       # systemd service and timer monitoring over the host's D-Bus.
       - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
-      # ZFS pool, dataset and scrub reporting. The alpine image carries the
-      # zpool and zfs tools; the device is what they talk to the kernel with.
-      - /dev/zfs:/dev/zfs
       - /etc/localtime:/etc/localtime:ro
+    # ZFS pool, dataset and scrub reporting, and the reason this is `devices`
+    # and not another volume: a char device mounted as a volume appears in the
+    # container but the device cgroup still denies access, so libzfs fails with
+    # "Failed to initialize the libzfs library" (open /dev/zfs: EPERM).
+    devices:
+      - /dev/zfs:/dev/zfs
     healthcheck:
       test: ["CMD", "/agent", "health"]
       interval: 60s

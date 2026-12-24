@@ -64,7 +64,9 @@ from this role, and only the history is worth a snapshot.
 - **No shell in the hub image.** Its health check uses the binary's own
   `beszel health` subcommand. The agent's uses `agent health`.
 - **The alpine agent image** carries `zpool` and `zfs`; the plain image does
-  not. `/dev/zfs` is mapped for pool, dataset and scrub reporting.
+  not. `/dev/zfs` is declared under `devices:`, not `volumes:`: mounted as a
+  volume the node appears but the device cgroup still denies the open, and
+  libzfs reports only "Failed to initialize the libzfs library".
 - **S.M.A.R.T. is not enabled.** `smartmontools` on camina already publishes
   disk health to MQTT, and enabling it needs `SYS_RAWIO` plus mapped block
   devices. Add the capability and devices if Beszel's own view is wanted.
