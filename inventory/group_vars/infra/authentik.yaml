@@ -31,10 +31,15 @@ authentik_oidc_apps:
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'karakeep client secret') }}"
   audiobookshelf:
     name: Audiobookshelf
-    # Fixed by the server: the web callback and the mobile-app redirect.
+    # Fixed by the server: the web callback and the mobile-app redirect. This
+    # server also keeps an authOpenIDSubfolderForRedirectURLs of
+    # /audiobookshelf, so the app serves and sends its redirect under both
+    # prefixes; register all four (see utility/audiobookshelf-inspect).
     redirect_uris:
       - "https://audiobookshelf.{{ domainname_infra }}/auth/openid/callback"
       - "https://audiobookshelf.{{ domainname_infra }}/auth/openid/mobile-redirect"
+      - "https://audiobookshelf.{{ domainname_infra }}/audiobookshelf/auth/openid/callback"
+      - "https://audiobookshelf.{{ domainname_infra }}/audiobookshelf/auth/openid/mobile-redirect"
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'audiobookshelf client secret') }}"
     # Audiobookshelf refuses the sign-in unless the email claim says verified,
     # and Authentik 2025.10 and later report false by default.
