@@ -6,10 +6,12 @@ services:
     image: henrygd/beszel:0.21.2
     restart: unless-stopped
     env_file: .environment_vars_hub
-    # Loopback only. Traefik serves the UI, and the agent beside it needs the
-    # API on a stable address that does not depend on DNS or a certificate.
     ports:
+      # Loopback for this host's health checks; the tailnet address for the
+      # agents on other hosts, which cannot route to the LAN or resolve a name
+      # bertha serves privately (public01 is on the Hetzner network).
       - "127.0.0.1:{{ composition_beszel_hub_port }}:8090"
+      - "{{ host_tailscale_ipv4 }}:{{ composition_beszel_hub_port }}:8090"
     volumes:
       - "{{ composition_config }}/data:/beszel_data"
       - /etc/localtime:/etc/localtime:ro
@@ -30,43 +32,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 20s
-{% if composition_beszel_agent_enabled %}
-
-  agent:
-    container_name: beszel-agent
-    image: henrygd/beszel-agent:0.21.2-alpine
-    restart: unless-stopped
-    # Host networking is required for the host's interface statistics. It also
-    # opens the agent's listener on the LAN. The agent accepts only the hub's
-    # SSH key, and the WebSocket connection is the path actually used.
-    network_mode: host
-    env_file: .environment_vars_agent
-    # systemd monitoring needs this: the docker-default AppArmor profile denies
-    # the D-Bus Hello, and the agent then logs "An AppArmor policy prevents this
-    # sender" at debug level and collects no services. Upstream documents the
-    # same switch. The container already holds the Docker socket read-only.
-    security_opt:
-      - apparmor:unconfined
-    volumes:
-      - "{{ composition_config }}/agent:/var/lib/beszel-agent"
-      # Container statistics.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      # systemd service and timer monitoring over the host's D-Bus.
-      - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
-      - /etc/localtime:/etc/localtime:ro
-    # ZFS pool, dataset and scrub reporting, and the reason this is `devices`
-    # and not another volume: a char device mounted as a volume appears in the
-    # container but the device cgroup still denies access, so libzfs fails with
-    # "Failed to initialize the libzfs library" (open /dev/zfs: EPERM).
-    devices:
-      - /dev/zfs:/dev/zfs
-    healthcheck:
-      test: ["CMD", "/agent", "health"]
-      interval: 60s
-      timeout: 10s
-      retries: 3
-      start_period: 20s
-{% endif %}
 
 networks:
   "{{ default_docker_network }}":

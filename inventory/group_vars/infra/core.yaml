@@ -43,6 +43,20 @@ llm_default_ollama_backend_url: "http://{{ llm_default_host }}:11434"
 llm_default_ollama_base_url: "https://ollama.{{ domainname_infra }}"
 llm_default_openai_uri: "{{ llm_default_ollama_base_url }}/v1"
 
+# Beszel: one hub on camina, one agent per host.
+#
+# Agents reach the hub over the tailnet, not through Traefik: no DNS answer and
+# no certificate sit in the path, and public01 (on the Hetzner network) can
+# reach it too. The hub publishes this address in composition-beszel, and its
+# port must stay in step with `composition_beszel_hub_port` there.
+beszel_hub_api_url: "http://{{ hostvars['minipc-8gb-camina'].host_tailscale_ipv4 }}:8090"
+
+# The hub creates its first account from these at the first start; an agent
+# logs in with them to read the universal token and the hub's public key.
+# Re-running a play does not change an initialised hub's password.
+beszel_admin_email: "admin@{{ domainname_personal }}"
+beszel_admin_password: "{{ lookup('onepassword_connect', 'App - Beszel', 'admin password') }}"
+
 # Locale
 config_system_locale: 'en_GB.UTF-8'
 config_system_language: 'en_GB.UTF-8'

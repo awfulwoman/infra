@@ -71,6 +71,9 @@ zfs:
           # every device by hand.
           matter:
             policy: critical
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
           owntracks:
             policy: critical
           # Zigbee network key and device pairings. Tiny, and painful to
@@ -139,6 +142,9 @@ compositions:
   - logtide-agent
   - wyoming-openai
   - ha-mcp
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent
 
 # -------------------------------------------------------------------
 # ZFS POLICY

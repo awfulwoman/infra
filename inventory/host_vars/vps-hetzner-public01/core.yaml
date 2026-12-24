@@ -76,6 +76,9 @@ zfs:
           # right below. This dataset is just the container's config.
           awfulwoman:
             policy: low
+          # Agent fingerprint and cache; rebuilt on the next start.
+          beszel-agent:
+            policy: none
           # SQLite holds IndieAuth tokens and the share queue; the posts
           # themselves live in git, so a lost DB only costs a re-login.
           micropub-server:
@@ -186,3 +189,6 @@ compositions:
   - gotosocial
   - zfs-api
   - logtide-agent
+  # Host metrics for the hub on camina; registers itself with the hub's
+  # universal token.
+  - beszel-agent

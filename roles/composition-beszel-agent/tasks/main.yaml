@@ -1,0 +1,214 @@
+# code: language=ansible
+
+# This host runs one Beszel agent. The hub is a separate composition on camina
+# and must be deployed first: it owns the permanent universal token that lets
+# an agent register itself, and the public key the agent authenticates the hub
+# with. Both are read here through the hub's API.
+
+# ----------------------------
+# What this host can report
+# ----------------------------
+
+- name: Check for the ZFS control device
+  ansible.builtin.stat:
+    path: /dev/zfs
+  register: _beszel_zfs_device
+
+- name: Start with no S.M.A.R.T. disks
+  ansible.builtin.set_fact:
+    _beszel_agent_zfs: "{{ _beszel_zfs_device.stat.exists }}"
+    _beszel_agent_disks: []
+
+# Fixed disks only. A removable one is skipped because Docker refuses a device
+# path that does not exist, so an unplugged USB disk would keep the container
+# from starting at all. smartctl rarely reads S.M.A.R.T. through a USB bridge
+# anyway. NVMe namespaces are matched so they can be mapped to the controller.
+- name: Select the fixed disks for S.M.A.R.T.
+  ansible.builtin.set_fact:
+    _beszel_agent_disks: >-
+      {{ ansible_facts['devices'] | default({}) | dict2items
+         | selectattr('key', 'match', '^(sd[a-z]+|nvme[0-9]+n[0-9]+|vd[a-z]+|xvd[a-z]+)$')
+         | selectattr('value.removable', 'defined')
+         | selectattr('value.removable', 'equalto', '0')
+         | map(attribute='key') | list }}
+  when: composition_beszel_agent_smart
+
+- name: Use the declared disks when the host names them
+  ansible.builtin.set_fact:
+    _beszel_agent_disks: "{{ composition_beszel_agent_smart_devices }}"
+  when:
+    - composition_beszel_agent_smart
+    - composition_beszel_agent_smart_devices | length > 0
+
+# The compose template iterates this. A string would render one character per
+# device, which is a broken container rather than a loud failure.
+- name: Assert the disk list is a list
+  ansible.builtin.assert:
+    that: (_beszel_agent_disks | type_debug) == 'list'
+    fail_msg: >-
+      S.M.A.R.T. disk detection produced
+      {{ _beszel_agent_disks | type_debug }}, not a list.
+    quiet: true
+
+# ----------------------------
+# Core tasks
+# ----------------------------
+
+- name: "Create compose file"
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: "Create agent state directory"
+  ansible.builtin.file:
+    path: "{{ composition_config }}/state"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0774"
+
+# Compose resolves every env_file before it starts anything.
+- name: "Seed the environment file"
+  ansible.builtin.copy:
+    content: "# Filled in once the hub API has answered.\n"
+    dest: "{{ composition_root }}/.environment_vars"
+    force: false
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+# ----------------------------
+# Credentials from the hub
+# ----------------------------
+
+- name: Log in to the hub API
+  ansible.builtin.uri:
+    url: "{{ beszel_hub_api_url }}/api/collections/users/auth-with-password"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ beszel_admin_email }}"
+      password: "{{ beszel_admin_password }}"
+    status_code: 200
+    timeout: 30
+  register: _beszel_auth
+  no_log: true
+
+- name: Read the permanent universal token
+  ansible.builtin.uri:
+    url: "{{ beszel_hub_api_url }}/api/beszel/universal-token"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+    timeout: 30
+  register: _beszel_token
+  no_log: true
+
+- name: Fail when the hub holds no permanent universal token
+  ansible.builtin.fail:
+    msg: >-
+      {{ beszel_hub_api_url }} has no permanent universal token. Deploy
+      composition-beszel on camina first; it creates one.
+  when: not (_beszel_token.json.permanent | default(false))
+
+- name: Read the hub public key
+  ansible.builtin.uri:
+    url: "{{ beszel_hub_api_url }}/api/beszel/info"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+    timeout: 30
+  register: _beszel_info
+  no_log: true
+
+- name: Remember the hub public key
+  ansible.builtin.set_fact:
+    _beszel_hub_key: "{{ _beszel_info.json.key }}"
+    _beszel_universal_token: "{{ _beszel_token.json.token }}"
+  no_log: true
+
+- name: "Create environment file"
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  notify: Restart Beszel agent
+
+# ----------------------------
+# Start composition
+# ----------------------------
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    build: never
+    pull: missing
+    remove_orphans: true
+
+# Universal-token registration fills the host from the connection's source
+# address, which is not the address the hub would dial for SSH, so the record
+# is corrected to this host's own address.
+- name: Wait for this host's system record
+  ansible.builtin.uri:
+    url: "{{ beszel_hub_api_url }}/api/collections/systems/records"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+    timeout: 30
+  register: _beszel_systems
+  # Other hosts' records are already here, so wait for this one by name.
+  until: >-
+    ((_beszel_systems['json'] | default({})).get('items', []))
+    | selectattr('name', 'equalto', composition_beszel_agent_hostname)
+    | list | length > 0
+  retries: 24
+  delay: 5
+  failed_when: false
+
+- name: Remember this host's system record
+  ansible.builtin.set_fact:
+    _beszel_my_systems: >-
+      {{ ((_beszel_systems['json'] | default({})).get('items', []))
+         | selectattr('name', 'equalto', composition_beszel_agent_hostname)
+         | list }}
+
+- name: Fail when the agent never registers
+  ansible.builtin.fail:
+    msg: >-
+      The Beszel agent did not register a system within two minutes. Check
+      `docker logs beszel-agent` on the host.
+  when: _beszel_my_systems | length == 0
+
+- name: Point the system record at this host's address
+  ansible.builtin.uri:
+    url: "{{ beszel_hub_api_url }}/api/collections/systems/records/{{ beszel_system.id }}"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    body_format: json
+    body:
+      host: "{{ host_ipv4 }}"
+      port: "{{ composition_beszel_agent_port | string }}"
+    status_code: 200
+    timeout: 30
+  loop: "{{ _beszel_my_systems }}"
+  loop_control:
+    loop_var: beszel_system
+    label: "{{ beszel_system.name }}"
+  when:
+    - beszel_system.host != host_ipv4
+      or beszel_system.port | default('') | string != composition_beszel_agent_port | string
+
+- name: "Report what this agent reports"
+  ansible.builtin.debug:
+    msg: >-
+      Beszel agent for {{ composition_beszel_agent_hostname }}:
+      {{ _beszel_agent_disks | length }} disk(s) for S.M.A.R.T.,
+      ZFS {{ 'on' if _beszel_agent_zfs else 'off' }},
+      hub {{ beszel_hub_api_url }}
