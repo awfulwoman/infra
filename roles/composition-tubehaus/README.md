@@ -92,6 +92,11 @@ not irreplaceable paperwork either.
   defaults to unlimited, so the defaults are correct.
 - `.environment_vars` carries the OIDC client secret, so the task that writes it
   runs with `no_log` and the file is mode `0600`.
+- **The shared library is retired on every run.** A server that had no accounts
+  keeps `/data/ytlib.json` and `/data/shorts.json`, and TubeHaus serves them to
+  any request with no session. The first account copies them, but the originals
+  stay, so a guest then sees the first account's old history. The role moves them
+  to `*.pre-accounts` once; that is why two people stop seeing the same content.
 
 ## Deploy
 
