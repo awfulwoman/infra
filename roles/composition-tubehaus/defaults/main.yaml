@@ -12,3 +12,8 @@ composition_dns_subdomains:
 # share one set of sign-in and rate limits. 172.16.0.0/12 is the block Docker
 # allocates guineanet from.
 composition_tubehaus_trusted_proxies: "172.16.0.0/12"
+
+# The Authentik application slug, keyed the same way in
+# inventory/group_vars/infra/authentik.yaml. It is both the OIDC client id and
+# the issuer path, so the two files cannot drift.
+composition_tubehaus_oidc_slug: tubehaus

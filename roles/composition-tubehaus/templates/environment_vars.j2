@@ -1,9 +1,10 @@
 TZ="Europe/Berlin"
-# auto: the settings page decides. A new server asks on first visit how it will
-# be used (just me / family / anyone / no sign-in) and makes the account, after
-# a 6-digit setup code from: docker compose logs tubehaus
-TUBEHAUS_AUTH=auto
-# Where browsers open it, so links and redirects use the public address.
+# accounts: a sign-in page, one account per person, each with its own library.
+# Fixed here rather than on the settings page, so a redeploy cannot quietly put
+# the house back on one shared library.
+TUBEHAUS_AUTH=accounts
+# Where browsers open it, so links, redirects and the OIDC callback use the
+# public address.
 HT_PUBLIC_URL=https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}
 # No WARP: the entrypoint then sends YouTube traffic out directly, with no
 # NET_ADMIN capability and no warp-data volume. Set to 1 (and add the
@@ -13,3 +14,13 @@ HT_WARP=0
 TUBEHAUS_TRUSTED_PROXIES={{ composition_tubehaus_trusted_proxies }}
 # Nothing public sits in front of Traefik.
 HT_PUBLIC_PROXIES=0
+# Single sign-on. The slug is the Authentik application, its client id and the
+# issuer path, all three from one variable.
+HT_OIDC_ISSUER={{ authentik_url }}/application/o/{{ composition_tubehaus_oidc_slug }}/
+HT_OIDC_CLIENT_ID={{ composition_tubehaus_oidc_slug }}
+HT_OIDC_CLIENT_SECRET={{ authentik_oidc_apps[composition_tubehaus_oidc_slug].client_secret }}
+HT_OIDC_NAME=Authentik
+# 0 keeps the password login next to "Continue with Authentik", so a broken or
+# unreachable IdP cannot lock the household out. Set to 1 to turn passwords off
+# once the SSO login has been proven.
+HT_OIDC_ONLY=0

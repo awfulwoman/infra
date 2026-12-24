@@ -38,6 +38,33 @@ Everything after that is in Settings → Server settings. A value written in
 `.environment_vars` wins over the page, and the page shows it as fixed — so the
 file stays minimal on purpose.
 
+## Accounts and single sign-on
+
+`TUBEHAUS_AUTH=accounts` is fixed in `.environment_vars`, so every person gets a
+sign-in and their own library. Sign-in accepts either "Continue with Authentik"
+or the password for the account.
+
+The OIDC client is declared once, in `authentik_oidc_apps` in
+`inventory/group_vars/infra/authentik.yaml`. `composition-authentik` turns that
+entry into the provider and application, and this role reads the same entry for
+the client id, secret and issuer. Its `client_secret` comes from the
+`App - Authentik` › `tubehaus client secret` field, which
+`playbooks/utility/provision-secrets/authentik-tubehaus.yaml` creates:
+
+```bash
+OP_CONNECT_TOKEN_WRITE=… ansible-playbook playbooks/utility/provision-secrets.yaml \
+  -e subject=authentik-tubehaus
+```
+
+The field must exist before this role runs, because the lookup fails without it.
+
+`HT_OIDC_ONLY=0` keeps password sign-in beside the Authentik button. A broken or
+unreachable IdP then cannot lock the household out. Set it to 1 only after the
+single sign-on has worked.
+
+No `allowed_group` is set: every account in Authentik was made by the owner, and
+TubeHaus still has its own accounts and one library per person underneath.
+
 ## Data
 
 `{{ composition_config }}/data` is `/data` in the server: the library,
@@ -63,9 +90,8 @@ not irreplaceable paperwork either.
 - **Traefik needs no special timeouts here.** Video and live streams are long
   responses; Traefik does not buffer response bodies and its `writeTimeout`
   defaults to unlimited, so the defaults are correct.
-- The upstream project has no OIDC entry in `authentik_oidc_apps`. It supports
-  single sign-on (`TUBEHAUS_OIDC_ISSUER` and friends), but this role leaves
-  sign-in to its own accounts system.
+- `.environment_vars` carries the OIDC client secret, so the task that writes it
+  runs with `no_log` and the file is mode `0600`.
 
 ## Deploy
 
