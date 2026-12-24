@@ -37,6 +37,15 @@
               if not isinstance(d, dict):
                   return d
               return {k: (len(v) if isinstance(v, (list, dict, str)) else v) for k, v in d.items()}
+          def ids(d):
+              """the video and channel ids a library holds: public ids, not secrets"""
+              if not isinstance(d, dict):
+                  return {}
+              hist = d.get('hist') or []
+              vids = sorted({str(x.get('id') or x.get('videoId') or x) for x in hist if x})
+              subs = d.get('subs') or {}
+              chans = sorted(subs) if isinstance(subs, dict) else sorted({str(x) for x in subs})
+              return {'history_ids': vids[:50], 'sub_ids': chans[:50]}
           users = load('/data/users.json') or {}
           out = {'account_count': len(users), 'accounts': [], 'shared_library': None}
           for name in sorted(users):
@@ -55,9 +64,11 @@
                   'oidc_sub6': sub[:6],
                   'files': files,
                   'library': shape(lib),
+                  'ids': ids(lib),
               })
           shared = load('/data/ytlib.json')
-          out['shared_library'] = {'exists': shared is not None, 'library': shape(shared)}
+          out['shared_library'] = {'exists': shared is not None, 'library': shape(shared),
+                                   'ids': ids(shared)}
           print(json.dumps(out, indent=1, sort_keys=True))
           PY
       register: _state
