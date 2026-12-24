@@ -39,38 +39,45 @@
         for path in paths:
             try:
                 con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-                tables = [r[0] for r in con.execute(
-                    "select name from sqlite_master where type='table'")]
+                cols = [r[1] for r in con.execute("pragma table_info(settings)")]
             except (sqlite3.Error, OSError) as ex:
                 print(f"{path}: unreadable ({ex})")
                 continue
-            if "settings" not in tables:
-                print(f"{path}: tables " + ", ".join(sorted(tables)[:12]))
+            if not cols:
+                print(f"{path}: no settings table")
                 continue
-            print(f"{path}: settings table")
-            for row_id, value in con.execute("select id, value from settings"):
-                try:
-                    blob = json.loads(value) if isinstance(value, str) else value
-                except ValueError:
-                    blob = value
-                if not isinstance(blob, dict):
-                    print(f"  {row_id}: (not a mapping)")
-                    continue
-                interesting = {}
-                for key, val in blob.items():
-                    low = key.lower()
-                    if any(s in low for s in ("secret", "password", "token", "apikey", "key")):
-                        continue
-                    if any(s in low for s in ("auth", "open", "redirect", "issuer", "client",
-                                              "callback", "url", "host", "port")):
-                        interesting[key] = val
-                print(f"  {row_id}:")
-                for key, val in sorted(interesting.items()):
-                    print(f"    {key} = {json.dumps(val, ensure_ascii=False)[:240]}")
+            print(f"{path}: columns {cols}")
+            skip = ("secret", "password", "token", "apikey", "key")
+            want = ("auth", "open", "redirect", "issuer", "client", "callback",
+                    "url", "host", "port")
+            for row in con.execute("select * from settings"):
+                keys = [str(row[i]) for i, c in enumerate(cols) if "key" in c.lower()
+                        or c.lower() in ("id", "rowid")][:1]
+                blob = None
+                for i, c in enumerate(cols):
+                    if c.lower() in ("value", "json", "data"):
+                        s = row[i] if isinstance(row[i], str) else json.dumps(row[i])
+                        try:
+                            blob = json.loads(s)
+                        except ValueError:
+                            print(f"  {keys} {c}: (not json, {len(s)} chars)")
+                            continue
+                        if isinstance(blob, dict):
+                            print(f"  {keys or row[0]}: blob keys {sorted(blob)[:30]}")
+                            for k, v in sorted(blob.items()):
+                                low = k.lower()
+                                if any(s2 in low for s2 in skip):
+                                    continue
+                                if any(s2 in low for s2 in want):
+                                    print(f"    {k} = {json.dumps(v, ensure_ascii=False)[:240]}")
+                        else:
+                            print(f"  {keys or row[0]}: (scalar) {str(blob)[:80]}")
             con.close()
         PY
       register: _rows
       changed_when: false
+      failed_when: false
+      no_log: false
 
     - name: Show the settings
       ansible.builtin.debug:
