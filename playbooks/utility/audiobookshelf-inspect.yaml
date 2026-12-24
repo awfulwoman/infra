@@ -15,11 +15,15 @@
     _base: /fastpool/compositions/audiobookshelf/config
 
   tasks:
-    - name: List the SQLite files under /config
+    - name: List what is under /config
       ansible.builtin.shell: >
-        find {{ _base }} -maxdepth 1 -name '*.sqlite*' -o -maxdepth 1 -name '*.db' | sort
+        find {{ _base }} -maxdepth 2 | sort | head -40
       register: _dbs
       changed_when: false
+
+    - name: Show the files
+      ansible.builtin.debug:
+        msg: "{{ _dbs.stdout_lines }}"
 
     - name: Show the database files
       ansible.builtin.debug:
@@ -28,8 +32,15 @@
     - name: Read the settings rows
       ansible.builtin.shell: |
         python3 - <<'PY'
-        import glob, json, sqlite3
-        for path in sorted(glob.glob("{{ _base }}/*.sqlite*") + glob.glob("{{ _base }}/*.db")):
+        import json, os, sqlite3
+        paths = []
+        for root, _dirs, files in os.walk("{{ _base }}"):
+            for f in files:
+                if f.endswith((".sqlite", ".sqlite3", ".db")):
+                    paths.append(os.path.join(root, f))
+        paths = sorted(paths)[:12]
+        print("databases found:", len(paths))
+        for path in paths:
             try:
                 con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
                 tables = [r[0] for r in con.execute(
