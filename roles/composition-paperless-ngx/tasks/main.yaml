@@ -18,7 +18,8 @@
     dest: "{{ composition_root }}/.environment_vars"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0774"
+    mode: "0600"
+  no_log: true
 
 # ----------------------------
 # Specific tasks

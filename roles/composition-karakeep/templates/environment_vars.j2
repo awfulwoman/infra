@@ -10,3 +10,11 @@ SEARCH_JOB_TIMEOUT_SEC={{ composition_karakeep_search_job_timeout_sec }}
 MEILI_ADDR="http://meilisearch:7700"
 BROWSER_WEB_URL="http://chrome:9222"
 DATA_DIR="/data"
+# Single sign-on through Authentik. Karakeep takes one OIDC provider, and the
+# callback it uses is https://karakeep.<domain>/api/auth/callback/custom - the
+# same URI registered in authentik_oidc_apps.
+OAUTH_WELLKNOWN_URL={{ authentik_url }}/application/o/karakeep/.well-known/openid-configuration
+OAUTH_CLIENT_ID=karakeep
+OAUTH_CLIENT_SECRET={{ authentik_oidc_apps['karakeep'].client_secret }}
+OAUTH_PROVIDER_NAME=Authentik
+OAUTH_SCOPE=openid email profile

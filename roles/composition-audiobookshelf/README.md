@@ -27,3 +27,24 @@
 - **Traefik**: Exposed at `audiobookshelf.{{ domainname_infra }}` with Let's Encrypt TLS.
 - **network-register-subdomain**: Registers the `audiobookshelf` subdomain automatically.
 - **composition-downloads**: The `librofm-downloader` container in that role populates the same `audiobooks` directory this role reads from.
+
+## Single sign-on
+
+Audiobookshelf has no environment variable for OIDC. The settings live in its
+database and are changed in **Settings → Authentication**, so this role cannot
+write them.
+
+The `audiobookshelf` entry in `authentik_oidc_apps` registers the client and both
+callback URIs the server uses. To finish, open **Settings → Authentication**,
+turn on **OpenID Connect Authentication**, and enter:
+
+| Field | Value |
+| --- | --- |
+| Issuer URL | `{{ authentik_url }}/application/o/audiobookshelf/` |
+| Client ID | `audiobookshelf` |
+| Client Secret | the `App - Authentik` › `audiobookshelf client secret` field |
+
+Leave local authentication on until the provider sign-in works. The escape
+hatch is `https://audiobookshelf.{{ domainname_infra }}/login/?autoLaunch=0`. If
+the sign-in answers "Unauthorized", the cause is the email claim: the entry sets
+`email_verified: true` so Authentik reports the address as verified.
