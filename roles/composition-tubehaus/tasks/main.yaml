@@ -46,3 +46,24 @@
     pull: missing
     remove_orphans: true
   notify: Restart Traefik
+
+# A server that had no accounts keeps one shared library in /data/ytlib.json
+# (and /data/shorts.json), and TubeHaus serves it to any request that carries no
+# session. The first account copies those files when it is made, but the
+# originals stay behind, so a guest - or a browser whose session expired - is
+# shown the first account's old history under whatever login it has. That is how
+# two people come to see the same content. Moving the originals aside once leaves
+# each account's own library as the only one served. Nothing is deleted, and the
+# first account's copy is a superset.
+- name: Retire the shared library left by the server before accounts
+  ansible.builtin.shell:
+    cmd: |
+      docker exec {{ composition_name }} sh -c '
+        for f in ytlib shorts; do
+          if [ -f "/data/$f.json" ]; then
+            mv "/data/$f.json" "/data/$f.json.pre-accounts"
+            echo "moved /data/$f.json"
+          fi
+        done'
+  register: composition_tubehaus_retire
+  changed_when: "'moved' in composition_tubehaus_retire.stdout"
