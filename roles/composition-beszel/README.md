@@ -73,8 +73,9 @@ Beszel refuses a sign-in unless the email claim reports `email_verified: true`,
 which Authentik 2025.10 and later default to false; the app's entry sets
 `email_verified: true` and the `composition-authentik` blueprint swaps in an
 email scope mapping that asserts it. Only Authentik admins reach the app.
-Signing in creates a Beszel user in the default `user` role; the owner promotes
-selected accounts to admin by hand. Password login stays on beside it.
+Signing in creates a Beszel user in the default `user` role; the owner is
+promoted to admin with `playbooks/utility/beszel-promote-owner.yaml`. Password
+login stays on beside it.
 
 ## The token the agents use
 
