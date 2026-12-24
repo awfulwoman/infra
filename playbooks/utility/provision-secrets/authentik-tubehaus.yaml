@@ -1,0 +1,16 @@
+# Adds the `App - Authentik` › `tubehaus client secret` field: the OIDC client
+# secret TubeHaus signs in with through Authentik, read by its entry in
+# group_vars/infra/authentik.yaml and by composition-tubehaus when it writes
+# HT_OIDC_CLIENT_SECRET. Generated inside 1Password, so no value is ever seen
+# or logged.
+#
+# Standalone spec, like Beszel's and Jarvis's (apps.yaml cannot be applied
+# wholesale, infra#498): the item exists, so apply only adds the missing field
+# and leaves the others alone. Run with
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=authentik-tubehaus
+provision_items:
+  - title: "App - Authentik"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: tubehaus client secret, type: concealed, generate: on_create }
