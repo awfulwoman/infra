@@ -1,0 +1,9 @@
+TZ="Europe/Berlin"
+DATA_DIR="/var/lib/beszel-agent"
+LISTEN="{{ composition_beszel_agent_port }}"
+# A universal token registers this agent as a new system under the account
+# that owns the token, so no system record has to exist beforehand.
+KEY="{{ _beszel_hub_key }}"
+TOKEN="{{ _beszel_universal_token }}"
+HUB_URL="http://127.0.0.1:{{ composition_beszel_hub_port }}"
+SYSTEM_NAME="{{ composition_beszel_agent_hostname }}"

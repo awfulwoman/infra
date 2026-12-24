@@ -1,0 +1,15 @@
+# The Beszel hub creates its first account from USER_EMAIL / USER_PASSWORD at
+# the first start, so this password must exist before the composition deploys.
+# Re-running the role does not change the password on an initialised hub.
+#
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=beszel
+provision_items:
+  - title: "App - Beszel"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: admin password
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 40
