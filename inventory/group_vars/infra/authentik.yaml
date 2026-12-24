@@ -14,6 +14,18 @@ authentik_oidc_apps:
       - "app.immich:///oauth-callback"
       - "https://immich.{{ domainname_infra }}/api/oauth/mobile-redirect"
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'immich client secret') }}"
+  tubehaus:
+    name: TubeHaus
+    # TubeHaus builds the callback from its public URL: <TUBEHAUS_URL>/api/p/auth/oidc/callback.
+    # composition-tubehaus sets HT_PUBLIC_URL from the same subdomain - keep the
+    # two in step.
+    redirect_uris:
+      - "https://tubehaus.{{ domainname_infra }}/api/p/auth/oidc/callback"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'tubehaus client secret') }}"
+    # No allowed_group: this is a household app, and every account in this
+    # Authentik was created by the owner. TubeHaus still keeps its own accounts
+    # underneath, one library per person, so a sign-in only ever reaches the
+    # library of an account the owner made.
   hermes-jarvis:
     name: Hermes Jarvis
     # The gateway Webapp's sign-in callback: Hermes builds it on its
