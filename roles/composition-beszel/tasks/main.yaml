@@ -1,0 +1,226 @@
+# code: language=ansible
+
+# Beszel needs two pieces of state that only exist after the hub runs: its
+# public key, and a token the agent can authenticate with. The hub therefore
+# starts first, the role reads both from its API, and the agent starts second.
+
+- name: Set the hub API address
+  ansible.builtin.set_fact:
+    _beszel_api: "http://127.0.0.1:{{ composition_beszel_hub_port }}"
+
+# ----------------------------
+# Core tasks
+# ----------------------------
+
+- name: "Create compose file"
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: "Create hub data directory"
+  ansible.builtin.file:
+    path: "{{ composition_config }}/data"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "{{ composition_beszel_hub_data_mode }}"
+
+- name: "Create agent state directory"
+  ansible.builtin.file:
+    path: "{{ composition_config }}/agent"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0774"
+  when: composition_beszel_agent_enabled
+
+- name: "Create hub environment file"
+  ansible.builtin.template:
+    src: environment_vars_hub.j2
+    dest: "{{ composition_root }}/.environment_vars_hub"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  notify: Restart Beszel hub
+
+# Compose resolves every env_file before it starts anything, so the agent's
+# file must exist even though its contents are only known after the hub runs.
+- name: "Seed the agent environment file"
+  ansible.builtin.copy:
+    content: "# Filled in once the hub has issued a token.\n"
+    dest: "{{ composition_root }}/.environment_vars_agent"
+    force: false
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: composition_beszel_agent_enabled
+
+# ----------------------------
+# Hub
+# ----------------------------
+
+- name: Start the hub
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    services:
+      - hub
+    state: present
+    build: never
+    pull: missing
+    remove_orphans: true
+  notify: Restart Traefik
+
+- name: Wait for the hub API
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/health"
+    status_code: 200
+  register: _beszel_health
+  until: _beszel_health.status | default(0) == 200
+  retries: 30
+  delay: 5
+  failed_when: false
+
+- name: Fail when the hub never answers
+  ansible.builtin.fail:
+    msg: >-
+      The Beszel hub did not answer on {{ _beszel_api }}. Check
+      `docker logs beszel-hub` on the host.
+  when: _beszel_health.status | default(0) != 200
+
+- name: Log in to the hub API
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/users/auth-with-password"
+    method: POST
+    body_format: json
+    body:
+      identity: "{{ composition_beszel_admin_email }}"
+      password: "{{ composition_beszel_admin_password }}"
+    status_code: 200
+  register: _beszel_auth
+  no_log: true
+
+- name: Read the current universal token
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/beszel/universal-token"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+  register: _beszel_token_state
+  no_log: true
+
+- name: Make the universal token permanent
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/beszel/universal-token"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    body_format: json
+    body:
+      enable: 1
+      permanent: 1
+    status_code: 200
+  register: _beszel_token_created
+  when: not (_beszel_token_state.json.permanent | default(false))
+  no_log: true
+
+- name: Remember the universal token
+  ansible.builtin.set_fact:
+    _beszel_universal_token: >-
+      {{ _beszel_token_created.json.token
+         if _beszel_token_created.json is defined
+         else _beszel_token_state.json.token }}
+  no_log: true
+
+- name: Read the hub public key
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/beszel/info"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+  register: _beszel_info
+  no_log: true
+
+- name: Remember the hub public key
+  ansible.builtin.set_fact:
+    _beszel_hub_key: "{{ _beszel_info.json.key }}"
+
+# ----------------------------
+# Agent
+# ----------------------------
+
+- name: "Create agent environment file"
+  ansible.builtin.template:
+    src: environment_vars_agent.j2
+    dest: "{{ composition_root }}/.environment_vars_agent"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: composition_beszel_agent_enabled
+  notify: Restart Beszel agent
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    build: never
+    pull: missing
+    remove_orphans: true
+  notify: Restart Traefik
+
+# Universal-token registration fills the host from the connection's source
+# address, which is the Docker gateway, so the record is corrected to the
+# address the hub would use if it had to fall back to SSH.
+- name: Wait for the agent's system record
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/systems/records"
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    status_code: 200
+  register: _beszel_systems
+  until: (_beszel_systems.json.totalItems | default(0)) | int > 0
+  retries: 24
+  delay: 5
+  failed_when: false
+  when: composition_beszel_agent_enabled
+
+- name: Fail when the agent never registers
+  ansible.builtin.fail:
+    msg: >-
+      The Beszel agent did not register a system within two minutes. Check
+      `docker logs beszel-agent` on the host.
+  when:
+    - composition_beszel_agent_enabled
+    - (_beszel_systems.json.totalItems | default(0)) | int == 0
+
+- name: Point the system record at this host's LAN address
+  ansible.builtin.uri:
+    url: "{{ _beszel_api }}/api/collections/systems/records/{{ beszel_system.id }}"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ _beszel_auth.json.token }}"
+    body_format: json
+    body:
+      host: "{{ host_ipv4 }}"
+      port: "{{ composition_beszel_agent_port | string }}"
+    status_code: 200
+  loop: >-
+    {{ (_beszel_systems.json.items | default([]))
+       | selectattr('name', 'equalto', composition_beszel_agent_hostname)
+       | list }}
+  loop_control:
+    loop_var: beszel_system
+    label: "{{ beszel_system.name }}"
+  when:
+    - composition_beszel_agent_enabled
+    - beszel_system.host != host_ipv4
+      or beszel_system.port | default('') | string != composition_beszel_agent_port | string
+
+- name: "Report what the hub holds"
+  ansible.builtin.debug:
+    msg: >-
+      Beszel — {{ _beszel_systems.json.totalItems | default(0) }} system(s),
+      API at {{ _beszel_api }}, UI at {{ composition_beszel_hub_url }}
+  when: composition_beszel_agent_enabled

@@ -1,0 +1,64 @@
+# code: language=ansible
+name: "{{ composition_name }}"
+services:
+  hub:
+    container_name: beszel-hub
+    image: henrygd/beszel:0.21.2
+    restart: unless-stopped
+    env_file: .environment_vars_hub
+    # Loopback only. Traefik serves the UI, and the agent beside it needs the
+    # API on a stable address that does not depend on DNS or a certificate.
+    ports:
+      - "127.0.0.1:{{ composition_beszel_hub_port }}:8090"
+    volumes:
+      - "{{ composition_config }}/data:/beszel_data"
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.beszel.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.beszel.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.beszel.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.beszel.loadbalancer.server.port=8090"
+    networks:
+      - "{{ default_docker_network }}"
+    healthcheck:
+      # The image has no shell, so probe with the binary's own health command.
+      test: ["CMD", "/beszel", "health", "--url", "http://127.0.0.1:8090"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+{% if composition_beszel_agent_enabled %}
+
+  agent:
+    container_name: beszel-agent
+    image: henrygd/beszel-agent:0.21.2-alpine
+    restart: unless-stopped
+    # Host networking is required for the host's interface statistics. It also
+    # opens the agent's listener on the LAN. The agent accepts only the hub's
+    # SSH key, and the WebSocket connection is the path actually used.
+    network_mode: host
+    env_file: .environment_vars_agent
+    volumes:
+      - "{{ composition_config }}/agent:/var/lib/beszel-agent"
+      # Container statistics.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # systemd service and timer monitoring over the host's D-Bus.
+      - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
+      # ZFS pool, dataset and scrub reporting. The alpine image carries the
+      # zpool and zfs tools; the device is what they talk to the kernel with.
+      - /dev/zfs:/dev/zfs
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+{% endif %}
+
+networks:
+  "{{ default_docker_network }}":
+    external: true
