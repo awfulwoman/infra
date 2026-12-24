@@ -1,0 +1,17 @@
+# Adds the `App - Authentik` OIDC client secrets for the three apps that were
+# added together: paperless, karakeep and audiobookshelf. Each is read by that
+# app's entry in group_vars/infra/authentik.yaml and by the app's own role.
+# Generated inside 1Password, so no value is ever seen or logged.
+#
+# One file for the three, so they need one run rather than three. Like the
+# per-app specs, this only adds missing fields and leaves the item's other
+# fields alone. Run with
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=authentik-oidc-apps
+provision_items:
+  - title: "App - Authentik"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: paperless client secret, type: concealed, generate: on_create }
+      - { label: karakeep client secret, type: concealed, generate: on_create }
+      - { label: audiobookshelf client secret, type: concealed, generate: on_create }

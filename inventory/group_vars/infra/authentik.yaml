@@ -14,6 +14,31 @@ authentik_oidc_apps:
       - "app.immich:///oauth-callback"
       - "https://immich.{{ domainname_infra }}/api/oauth/mobile-redirect"
     client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'immich client secret') }}"
+  paperless:
+    name: Paperless-ngx
+    # django-allauth's OpenID Connect provider mounts at /accounts/oidc/<provider_id>/.
+    # composition-paperless-ngx sets PAPERLESS_SOCIALACCOUNT_PROVIDERS with the
+    # provider_id "authentik", so this URI is fixed by that setting.
+    redirect_uris:
+      - "https://paperless.{{ domainname_infra }}/accounts/oidc/authentik/login/callback/"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'paperless client secret') }}"
+  karakeep:
+    name: Karakeep
+    # Better Auth's callback path; composition-karakeep sets NEXTAUTH_URL to the
+    # same subdomain.
+    redirect_uris:
+      - "https://karakeep.{{ domainname_infra }}/api/auth/callback/custom"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'karakeep client secret') }}"
+  audiobookshelf:
+    name: Audiobookshelf
+    # Fixed by the server: the web callback and the mobile-app redirect.
+    redirect_uris:
+      - "https://audiobookshelf.{{ domainname_infra }}/auth/openid/callback"
+      - "https://audiobookshelf.{{ domainname_infra }}/auth/openid/mobile-redirect"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'audiobookshelf client secret') }}"
+    # Audiobookshelf refuses the sign-in unless the email claim says verified,
+    # and Authentik 2025.10 and later report false by default.
+    email_verified: true
   tubehaus:
     name: TubeHaus
     # TubeHaus builds the callback from its public URL: <TUBEHAUS_URL>/api/p/auth/oidc/callback.

@@ -24,3 +24,13 @@ PAPERLESS_TIKA_ENDPOINT=http://tika:9998
 PAPERLESS_ADMIN_USER={{ paperless_ngx_admin_user }}
 PAPERLESS_ADMIN_PASSWORD={{ paperless_ngx_admin_password }}
 PAPERLESS_ADMIN_MAIL={{ paperless_ngx_admin_mail }}
+# Single sign-on through Authentik. django-allauth's OpenID Connect provider is
+# switched on by adding its app, and the provider itself is one JSON document.
+# The callback it uses is
+# https://paperless.<domain>/accounts/oidc/authentik/login/callback/ - the same
+# URI registered in authentik_oidc_apps. server_url must be the discovery
+# document: allauth fetches it as given.
+PAPERLESS_APPS=allauth.socialaccount.providers.openid_connect
+PAPERLESS_SOCIALACCOUNT_PROVIDERS={"openid_connect":{"APPS":[{"provider_id":"authentik","name":"Authentik","client_id":"paperless","secret":"{{ authentik_oidc_apps['paperless'].client_secret }}","settings":{"server_url":"{{ authentik_url }}/application/o/paperless/.well-known/openid-configuration"}}]}}
+# A first sign-in makes the account, so nobody has to be created twice.
+PAPERLESS_SOCIAL_AUTO_SIGNUP=true

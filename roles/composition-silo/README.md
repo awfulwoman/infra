@@ -214,3 +214,27 @@ Audiobookshelf side was rolled back in December 2026 through the
 `composition_silo_audiobookshelf_enabled: false` state documented above, with
 the standalone composition re-claiming its DNS name and starting again from its
 preserved compose data.
+
+## Single sign-on (not registered yet)
+
+Silo signs people in through a plugin, not through settings this role can write.
+Its callback contains an installation id that Silo generates, so the Authentik
+application cannot be pre-registered:
+
+```
+https://silo.{{ domainname_infra }}/api/v2/auth/oauth/<installation id>/callback
+```
+
+To add it:
+
+1. Open **Admin → Integrations → Plugins → Catalog** and install **OpenID
+   Connect Sign-in**.
+2. Set **Silo public URL** under **Admin → Server → General**.
+3. Open **Admin → Sign-in & Security → Sign-in** and copy the **Redirect URI**.
+4. Add a `silo` entry to `authentik_oidc_apps` with that URI and a
+   `silo client secret` field in 1Password, then deploy `authentik` and paste
+   the issuer, client ID and secret into the plugin.
+
+The issuer is `{{ authentik_url }}/application/o/silo/`, with the trailing slash.
+Authentik's provider must keep a signing key (ours does), or Silo needs HS256
+enabled.
