@@ -1,9 +1,9 @@
+{% set devices = ['/dev/zfs:/dev/zfs'] if _beszel_agent_zfs else [] %}
+{% for disk in _beszel_agent_disks %}
+{% set path = disk.rsplit('n', 1)[0] if disk is match('^nvme') else disk %}
+{% set _ = devices.append('/dev/' ~ disk ~ ':/dev/' ~ path) %}
+{% endfor %}
 # code: language=ansible
-{%- set devices = ['/dev/zfs:/dev/zfs'] if _beszel_agent_zfs else [] -%}
-{%- for disk in _beszel_agent_disks -%}
-{%- set path = disk.rsplit('n', 1)[0] if disk is match('^nvme') else disk -%}
-{%- set _ = devices.append('/dev/' ~ disk ~ ':/dev/' ~ path) -%}
-{%- endfor -%}
 name: "{{ composition_name }}"
 services:
   agent:
@@ -27,25 +27,25 @@ services:
       # systemd service and timer monitoring over the host's D-Bus.
       - /var/run/dbus/system_bus_socket:/var/run/dbus/system_bus_socket:ro
       - /etc/localtime:/etc/localtime:ro
-{%- if devices %}
+{% if devices %}
     # Character devices belong here, not under volumes: as a volume the node
     # appears in the container but the device cgroup still denies the open
     # (EPERM). libzfs reports that as "Failed to initialize the libzfs
     # library", and smartctl sees no disk.
     devices:
-{%- for device in devices %}
+{% for device in devices %}
       - "{{ device }}"
-{%- endfor %}
-{%- endif %}
-{%- if _beszel_agent_disks %}
+{% endfor %}
+{% endif %}
+{% if _beszel_agent_disks %}
     cap_add:
       # S.M.A.R.T. over SATA.
       - SYS_RAWIO
-{%- if _beszel_agent_disks | select('match', '^nvme') | list %}
+{% if _beszel_agent_disks | select('match', '^nvme') | list %}
       # S.M.A.R.T. over NVMe uses the admin passthrough ioctl.
       - SYS_ADMIN
-{%- endif %}
-{%- endif %}
+{% endif %}
+{% endif %}
     healthcheck:
       test: ["CMD", "/agent", "health"]
       interval: 60s
