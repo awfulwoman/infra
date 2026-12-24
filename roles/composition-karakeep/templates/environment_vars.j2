@@ -18,3 +18,12 @@ OAUTH_CLIENT_ID=karakeep
 OAUTH_CLIENT_SECRET={{ authentik_oidc_apps['karakeep'].client_secret }}
 OAUTH_PROVIDER_NAME=Authentik
 OAUTH_SCOPE=openid email profile
+# Password-reset mail: the personal mailbox, the same login the gatus and
+# nullmailer senders use. 587 upgrades to TLS after connect (SMTP_SECURE=false);
+# 465 would need SMTP_SECURE=true.
+SMTP_HOST="smtp.{{ mail_account_personal.domain }}"
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER="{{ mail_account_personal.username }}"
+SMTP_PASSWORD="{{ mail_account_personal.password }}"
+SMTP_FROM="{{ mail_account_personal.username }}"
