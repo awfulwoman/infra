@@ -262,6 +262,11 @@ The first person to open `silo.{{ domainname_infra }}` sees a **Sign in with
 authentik** button; household members end up with one Silo account each, plus
 profiles underneath for shared devices.
 
+An existing Silo account that predates the provider is not taken over by a
+first sign-in: Silo refuses it (when the email matches) and asks for an admin
+to connect the identity. `playbooks/utility/silo-link-identity.yaml` is that
+admin step; its header explains the inputs and the subject formula.
+
 To retire the sign-in, removal of the document alone releases nothing: render
 a document holding `plugins: {}` once to release the document's ownership,
 then let an administrator disable and remove the plugin in the UI, and set
