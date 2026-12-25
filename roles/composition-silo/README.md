@@ -151,7 +151,8 @@ the role:
 - sets `SILO_SERVER_NAME`, `SILO_PUBLIC_URL`, `SILO_LOCAL_URL`,
   `SILO_JELLYFIN_ENABLED`, `SILO_JELLYFIN_PUBLIC_URL`,
   `SILO_JELLYFIN_SERVER_NAME`, `SILO_AUDIOBOOKSHELF_ENABLED` and
-  `SILO_SIGNUP_ENABLED` in `.environment_vars`;
+  `SILO_SIGNUP_ENABLED` in `.environment_vars`, plus `SILO_CONFIG_FILE` while
+  `composition_silo_oidc` is true;
 - creates the first owner with `POST /api/v2/auth/setup` and marks the setup
   wizard complete;
 - creates an admin API key for later runs;
@@ -215,26 +216,53 @@ Audiobookshelf side was rolled back in December 2026 through the
 the standalone composition re-claiming its DNS name and starting again from its
 preserved compose data.
 
-## Single sign-on (not registered yet)
+## Single sign-on (Authentik)
 
-Silo signs people in through a plugin, not through settings this role can write.
-Its callback contains an installation id that Silo generates, so the Authentik
-application cannot be pre-registered:
+Silo signs people in with the official **OpenID Connect Sign-in** plugin,
+installed and bound by a [deployment document](https://siloserver.org/docs/provision-plugins)
+(`SILO_CONFIG_FILE`) instead of the admin UI. Set `composition_silo_oidc: true`
+to enable. The document matters because a plugin configured in the UI reports
+a numbered installation callback that an Authentik application cannot be
+registered against in advance; the document pins the **stable** callback.
 
-```
-https://silo.{{ domainname_infra }}/api/v2/auth/oauth/<installation id>/callback
-```
+The document (rendered to `{{ composition_root }}/deployment.yaml`) declares:
 
-To add it:
+- the plugin `silo.auth.oidc`, unpinned: the current catalog release, on the
+  installation's update policy (the image itself stays deliberately pinned);
+- issuer `{{ authentik_url }}/application/o/silo/` and client id `silo`,
+  both derived from the app's `authentik_oidc_apps` entry
+  (`composition_silo_oidc_app`);
+- the client secret at `/run/secrets/oidc-client-secret`, referenced with
+  `fromFile` — Ansible writes it to `{{ composition_root }}/.oidc-client-secret`
+  (mode `0600`) at deploy time, and it is never kept in the repository;
+- `auto_provision: true`: an account is created on first sign-in, in the user
+  role, one per Authentik account.
 
-1. Open **Admin → Integrations → Plugins → Catalog** and install **OpenID
-   Connect Sign-in**.
-2. Set **Silo public URL** under **Admin → Server → General**.
-3. Open **Admin → Sign-in & Security → Sign-in** and copy the **Redirect URI**.
-4. Add a `silo` entry to `authentik_oidc_apps` with that URI and a
-   `silo client secret` field in 1Password, then deploy `authentik` and paste
-   the issuer, client ID and secret into the plugin.
+The document names no access groups: every account in this Authentik is
+created by the owner, and Silo's roles are managed inside Silo. The `admin`
+break-glass account keeps password sign-in for when Authentik is down
+(Silo only turns password sign-in off where the setup chooses to).
 
-The issuer is `{{ authentik_url }}/application/o/silo/`, with the trailing slash.
-Authentik's provider must keep a signing key (ours does), or Silo needs HS256
-enabled.
+To bring it up:
+
+1. Add the matching `silo` entry to `authentik_oidc_apps` with the stable
+   redirect URI `https://silo.{{ domainname_infra }}/api/v2/auth/oauth/callback`
+   (both sides read the same entry, so they cannot drift).
+2. Provision the client secret (the user holds the write token):
+
+   ```bash
+   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=authentik-silo
+   ```
+
+3. Deploy: one run of the storage host's compositions covers both `authentik`
+   (renders the application, provider and signing key) and `silo` (install
+   and bind the plugin).
+
+The first person to open `silo.{{ domainname_infra }}` sees a **Sign in with
+authentik** button; household members end up with one Silo account each, plus
+profiles underneath for shared devices.
+
+To retire the sign-in, removal of the document alone releases nothing: render
+a document holding `plugins: {}` once to release the document's ownership,
+then let an administrator disable and remove the plugin in the UI, and set
+`composition_silo_oidc: false` for good.

@@ -1,0 +1,39 @@
+# code: language=ansible
+# Silo deployment document, applied at every API start through SILO_CONFIG_FILE
+# (see https://siloserver.org/docs/provision-plugins). Each field it names is
+# owned by the document and is read-only in the admin UI until ownership is
+# released with a document that names it no more.
+apiVersion: 1
+plugins:
+  # Official OpenID Connect Sign-in plugin. No version pin: the current catalog
+  # release is installed and the installation's update policy applies. This is
+  # the one server component of Silo left unpinned, because the plugin moves
+  # with the provider support it documents rather than the app's database.
+  silo.auth.oidc:
+    catalog: silo
+    config:
+      connection:
+        # authentik's issuer keeps a trailing slash.
+        issuer_url: "{{ authentik_url }}/application/o/{{ composition_silo_oidc_app }}/"
+        client_id: "{{ composition_silo_oidc_app }}"
+        client_secret:
+          fromFile: /run/secrets/oidc-client-secret
+      # No allowed_groups and no admin_groups: every account in this Authentik
+      # is created by the owner (household), and Silo's roles are managed in
+      # Silo, not through groups. No request_groups_scope either: authentik
+      # sends the groups claim with the profile scope, and the doc needs none.
+      access: {}
+    auth_binding:
+      capability_id: oidc
+      # Turning this on here replaces the admin UI's Turn on, and it is the
+      # field the document owns when the sign-in binding is retired.
+      enabled: true
+      # Create accounts on first sign-in. Authentik's role is the gate; the
+      # accounts arrive in Silo's default user role.
+      auto_provision: true
+      # The stable callback <SILO_PUBLIC_URL>/api/v2/auth/oauth/callback,
+      # matching the uri registered in the app's authentik_oidc_apps entry. A
+      # plugin configured in the admin UI reports the numbered installation
+      # callback instead; the document pins the stable one on installs where
+      # no numbered URI exists.
+      callback: stable

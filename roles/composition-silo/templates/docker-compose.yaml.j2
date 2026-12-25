@@ -81,6 +81,13 @@ services:
       - "{{ composition_root }}/transcode:/tmp/silo-transcode"
       - "{{ composition_root }}/download-artifacts:/tmp/silo-download-artifacts"
       - /etc/localtime:/etc/localtime:ro
+{% if composition_silo_oidc | default(false) | bool %}
+      # Single sign-on: the deployment document (whose settings it names are
+      # owned by the document) and the OIDC client secret it references with
+      # fromFile. Read-only: Silo reads both, never writes them.
+      - "{{ composition_root }}/deployment.yaml:/run/silo-config/deployment.yaml:ro"
+      - "{{ composition_root }}/.oidc-client-secret:/run/secrets/oidc-client-secret:ro"
+{% endif %}
     networks:
       - "{{ default_docker_network }}"
 
