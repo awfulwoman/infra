@@ -262,6 +262,7 @@
              _prior.get('items', [])
              | selectattr('installation_id', 'equalto', _silo_installation_id)
              | map(attribute='external_subject') | list) }}
+      loop: "{{ _silo_links }}"
 
     - name: List the identities after the links
       ansible.builtin.uri:
@@ -270,6 +271,7 @@
         status_code: 200
       register: _silo_identities_after
       no_log: true
+      loop: "{{ _silo_links }}"
 
     - name: Report the linked identities
       ansible.builtin.debug:
