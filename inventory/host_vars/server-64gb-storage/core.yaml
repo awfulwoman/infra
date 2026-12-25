@@ -441,6 +441,12 @@ composition_silo_history_import: false
 # silo keeps serving films and series.
 composition_silo_audiobookshelf_enabled: false
 
+# Sign in through Authentik: the deployment document installs and binds the
+# OpenID Connect plugin (see roles/composition-silo/README.md). The silo
+# entry in group_vars/infra/authentik.yaml carries the matching redirect URI
+# and the 1Password client secret.
+composition_silo_oidc: true
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,

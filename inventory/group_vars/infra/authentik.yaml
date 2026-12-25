@@ -92,3 +92,18 @@ authentik_oidc_apps:
     # Every account that signs in becomes a Beszel user that can see every host
     # (the hub runs with SHARE_ALL_SYSTEMS), so the admins group only.
     allowed_group: "authentik Admins"
+  silo:
+    name: Silo
+    # Silo's stable OAuth callback, declared by composition-silo's deployment
+    # document (composition_silo_oidc): <SILO_PUBLIC_URL>/api/v2/auth/oauth/
+    # callback. A plugin installed through the Silo admin UI generates the
+    # numbered installation callback instead
+    # (/api/v2/auth/oauth/<installation id>/callback), so the URI it reports
+    # there would not be this one.
+    redirect_uris:
+      - "https://silo.{{ domainname_infra }}/api/v2/auth/oauth/callback"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'silo client secret') }}"
+    # No allowed_group: household app, every account in this Authentik was
+    # created by the owner. Silo's admin_groups stays empty too: its roles are
+    # managed in Silo, and the 'admin' break-glass account keeps password
+    # sign-in for when Authentik is down.

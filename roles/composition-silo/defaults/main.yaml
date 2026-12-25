@@ -70,6 +70,22 @@ composition_silo_admin_password: ""
 # role creates on first setup at <composition_root>/.admin-api-key.
 composition_silo_admin_api_key: ""
 
+# Sign in through Authentik. The role installs the official OpenID Connect
+# plugin from a deployment document (SILO_CONFIG_FILE, see
+# templates/deployment_doc.yaml.j2) rather than the admin UI, so the
+# Authentik application is registered against the stable callback the
+# document owns. Requires the app's authentik_oidc_apps entry
+# (group_vars/infra/authentik.yaml) with the matching redirect URI and a
+# client secret in 1Password, provisioned with subject
+# authentik-<composition_silo_oidc_app> before this deploy.
+#
+# Turning the flag off does not retire the sign-in, because removing the
+# document releases nothing: the plugin stays installed with its binding on.
+# To retire it, render a document holding `plugins: {}` once (release), then
+# let an administrator disable and remove the plugin in the UI.
+composition_silo_oidc: false
+composition_silo_oidc_app: silo
+
 # Libraries created after first start. host_path is checked on the host; path
 # is the container path Silo stores. Missing host paths are skipped, and the
 # job log lists the folders that are present. The Audiobooks entry is part of

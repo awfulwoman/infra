@@ -84,6 +84,48 @@
   no_log: true
 
 # ----------------------------
+# Single sign-on (Authentik)
+# ----------------------------
+
+# The OpenID Connect plugin is not configured from the admin UI, which would
+# generate a numbered installation callback the Authentik application cannot
+# be registered against in advance. The deployment document pins the stable
+# callback and owns the plugin settings instead.
+- name: Check the OpenID Connect app is declared
+  ansible.builtin.assert:
+    that:
+      - composition_silo_oidc_app in authentik_oidc_apps
+      - authentik_oidc_apps[composition_silo_oidc_app].client_secret | length > 0
+    fail_msg: >-
+      authentik_oidc_apps (group_vars/infra/authentik.yaml) must declare
+      {{ composition_silo_oidc_app }} with a non-empty client_secret (1Password
+      field provisioned with subject authentik-{{ composition_silo_oidc_app }})
+      before the deployment document can be built.
+    quiet: true
+  when: composition_silo_oidc | bool
+
+- name: Write the Silo OIDC client secret file
+  ansible.builtin.copy:
+    content: "{{ authentik_oidc_apps[composition_silo_oidc_app].client_secret }}\n"
+    dest: "{{ composition_root }}/.oidc-client-secret"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  register: _silo_oidc_secret_file
+  no_log: true
+  when: composition_silo_oidc | bool
+
+- name: Create the Silo deployment document
+  ansible.builtin.template:
+    src: deployment_doc.yaml.j2
+    dest: "{{ composition_root }}/deployment.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  register: _silo_deployment_doc
+  when: composition_silo_oidc | bool
+
+# ----------------------------
 # Specific tasks
 # ----------------------------
 
@@ -179,6 +221,8 @@
     and (not _silo_container.container.State.Running
          or _silo_compose_template.changed
          or _silo_env_template.changed
+         or _silo_deployment_doc.changed
+         or _silo_oidc_secret_file.changed
          or (_silo_pre_ready.status | default(0) != 200
              and not (_silo_pre_ready.json.postgres | default(true))))
 
@@ -191,6 +235,8 @@
     or not _silo_container.container.State.Running
     or _silo_compose_template.changed
     or _silo_env_template.changed
+    or _silo_deployment_doc.changed
+    or _silo_oidc_secret_file.changed
     or (_silo_pre_ready.status | default(0) != 200
         and not (_silo_pre_ready.json.postgres | default(true)))
 
