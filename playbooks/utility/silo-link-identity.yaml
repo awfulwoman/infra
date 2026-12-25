@@ -115,33 +115,6 @@
       loop: "{{ silo_identity_links | dict2items }}"
 
     # ----------------------------
-    # Build the link list
-    # ----------------------------
-
-    - name: Build the link list
-      ansible.builtin.set_fact:
-        _silo_links: "{{ _silo_links | default([]) + [ resolved ] }}"
-      vars:
-        _ak_pk: "{{ (_ak_user_rows.results[_idx | int].stdout | trim).split('|')[0] }}"
-        _subject: >-
-          {{ _issuer }}|{{ (_ak_pk ~ '-' ~ _ak_install_id_value) | hash('sha256') }}
-        _silo_account: >-
-          {{ _silo_users.json.items
-             | selectattr('username', 'equalto', entry.key) | list | first }}
-        resolved:
-          username: "{{ entry.key }}"
-          subject: "{{ _subject | trim }}"
-          provider_email: "{{ entry.value.provider_email }}"
-          account_id: "{{ _silo_account.id }}"
-          display_name: "{{ _silo_account.display_name | default(entry.key) }}"
-          silo_email: "{{ _silo_account.email | default('') }}"
-      loop_control:
-        loop_var: entry
-        index_var: _idx
-        label: "{{ entry.key }}"
-      loop: "{{ silo_identity_links | dict2items }}"
-
-    # ----------------------------
     # Silo: the admin API
     # ----------------------------
 
@@ -225,6 +198,33 @@
              | selectattr('username', 'equalto', entry.key) | list | first }}
       loop_control:
         loop_var: entry
+        label: "{{ entry.key }}"
+      loop: "{{ silo_identity_links | dict2items }}"
+
+    # ----------------------------
+    # Build the link list
+    # ----------------------------
+
+    - name: Build the link list
+      ansible.builtin.set_fact:
+        _silo_links: "{{ _silo_links | default([]) + [ resolved ] }}"
+      vars:
+        _ak_pk: "{{ (_ak_user_rows.results[_idx | int].stdout | trim).split('|')[0] }}"
+        _subject: >-
+          {{ _issuer }}|{{ (_ak_pk ~ '-' ~ _ak_install_id_value) | hash('sha256') }}
+        _silo_account: >-
+          {{ _silo_users.json.items
+             | selectattr('username', 'equalto', entry.key) | list | first }}
+        resolved:
+          username: "{{ entry.key }}"
+          subject: "{{ _subject | trim }}"
+          provider_email: "{{ entry.value.provider_email }}"
+          account_id: "{{ _silo_account.id }}"
+          display_name: "{{ _silo_account.display_name | default(entry.key) }}"
+          silo_email: "{{ _silo_account.email | default('') }}"
+      loop_control:
+        loop_var: entry
+        index_var: _idx
         label: "{{ entry.key }}"
       loop: "{{ silo_identity_links | dict2items }}"
 
