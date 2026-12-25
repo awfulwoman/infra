@@ -11,14 +11,20 @@
 #   path:  utility/silo-link-identity
 #   limit: ["server-64gb-storage"]
 #
-# Inputs are the silo_identity_links mapping in vars: one entry per person.
-# authentik (2025.10+) sends hashed_user_id subjects as the account's UID,
-# visible in authentik's Directory > Users > <user> details.
+# Inputs are the silo_identity_links mapping in vars: one entry per person,
+# with the email at the provider. The provider's exact subject is computed
+# here rather than copied from an interface. authentik 2026.11 sends
+# hashed_user_id subjects as its User.uid property, which upstream computes
+# as sha256("<user pk>-<install id>") (core/models.py and
+# root/install_id.py). Both parts are readable on this host: the user's pk
+# by email, and the install id from authentik's postgres database, which the
+# authentik_db container answers passwordless on its own unix socket.
 #
 # The OIDC installation is discovered from Silo's own sign-in provider list,
-# so no plugin installation id is pinned. The admin API key is read from the
-# composition root and never printed: every API task that carries it sets
-# no_log, and the printed summary holds only ids, usernames and subjects.
+# so no plugin installation id is pinned. The Silo admin API key and the
+# authentik install id are never printed: every task that carries either
+# sets no_log, and the printed summary holds only ids, usernames and
+# subjects.
 #
 # A link turns the account's local password sign-in off (Silo keeps password
 # sign-in for break-glass accounts), which is what a household wants here:
@@ -31,33 +37,113 @@
   hosts: infra
   gather_facts: false
   vars:
-    # Silo's composition root and local API port on server-64gb-storage, the
-    # only host running silo today (role defaults are out of scope here).
+    # Silo's composition root, local API port, and the authentik database
+    # container name, all on server-64gb-storage (the only host running silo
+    # today; role defaults are out of scope here).
     _silo_root: /fastpool/compositions/silo
     _silo_api: "http://127.0.0.1:8090"
-    # silo account username -> the provider username and UID. The issuer is
-    # built from authentik_url and the app slug, matching the app's
-    # authentik_oidc_apps entry (client_id equals the slug), so no URL is
-    # pinned here.
+    _ak_db_container: authentik_db
+    # silo account username -> the person's authentik account, keyed by its
+    # email. The app slug the issuer needs is the authentik application's,
+    # matching the app's authentik_oidc_apps entry (client_id equals the
+    # slug).
     silo_identity_links:
       charlie:
-        provider_username: charlie
-        uid: ""
+        provider_email: "charlie@{{ domainname_personal }}"
     _issuer: "{{ authentik_url }}/application/o/silo/"
 
   tasks:
-    - name: Check every entry carries a provider UID
+    - name: Check every entry carries a provider email
       ansible.builtin.assert:
-        that: entry.value.uid | length > 0
+        that: entry.value.provider_email | length > 0
         fail_msg: >-
-          {{ entry.key }} has no uid in silo_identity_links. Read it from
-          authentik's Directory > Users > {{ entry.value.provider_username }}
-          details (UID), and add it to the playbook.
+          {{ entry.key }} has no provider_email in silo_identity_links. The
+          play finds the authentik account by email.
         quiet: true
       loop_control:
         loop_var: entry
         label: "{{ entry.key }}"
       loop: "{{ silo_identity_links | dict2items }}"
+
+    # ----------------------------
+    # The provider subject: sha256(<pk>-<install id>)
+    # ----------------------------
+
+    # The install id is the uid's salt. The psql query inside the container
+    # needs no password; the unix socket stays inside the container. The
+    # output would print the id, so the shell task is no_log.
+    - name: Read authentik's install id from its database
+      ansible.builtin.shell: >-
+        docker exec {{ _ak_db_container }} psql -U authentik -d authentik
+        -t -A -c "SELECT id FROM public.authentik_install_id ORDER BY id LIMIT 1;"
+      register: _ak_install_id
+      no_log: true
+      changed_when: false
+
+    - name: Set the authentik install id
+      ansible.builtin.set_fact:
+        _ak_install_id_value: "{{ _ak_install_id.stdout | trim }}"
+      no_log: true
+
+    - name: Read the authentik user row per entry
+      ansible.builtin.shell: >-
+        docker exec {{ _ak_db_container }} psql -U authentik -d authentik
+        -t -A -F '|' -c "SELECT id, username, email FROM public.authentik_user
+        WHERE email='{{ entry.value.provider_email }}';"
+      register: _ak_user_rows
+      changed_when: false
+      loop_control:
+        loop_var: entry
+        label: "{{ entry.key }}"
+      loop: "{{ silo_identity_links | dict2items }}"
+
+    - name: Check every provider email matched one authentik account
+      ansible.builtin.assert:
+        that: entry_row.stdout_lines | length == 1
+        fail_msg: >-
+          authentik holds {{ entry_row.stdout_lines | length }} accounts with
+          email {{ entry.value.provider_email }} (expected one). authentik
+          does not enforce unique emails; resolve the duplicate by hand and
+          run the play again.
+        quiet: true
+      vars:
+        entry_row: "{{ _ak_user_rows.results[_idx | int] }}"
+      loop_control:
+        loop_var: entry
+        index_var: _idx
+        label: "{{ entry.key }}"
+      loop: "{{ silo_identity_links | dict2items }}"
+
+    # ----------------------------
+    # Build the link list
+    # ----------------------------
+
+    - name: Build the link list
+      ansible.builtin.set_fact:
+        _silo_links: "{{ _silo_links | default([]) + [ resolved ] }}"
+      vars:
+        _ak_pk: "{{ (_ak_user_rows.results[_idx | int].stdout | trim).split('|')[0] }}"
+        _subject: >-
+          {{ _issuer }}|{{ (_ak_pk ~ '-' ~ _ak_install_id_value) | hash('sha256') }}
+        _silo_account: >-
+          {{ _silo_users.json.items
+             | selectattr('username', 'equalto', entry.key) | list | first }}
+        resolved:
+          username: "{{ entry.key }}"
+          subject: "{{ _subject | trim }}"
+          provider_email: "{{ entry.value.provider_email }}"
+          account_id: "{{ _silo_account.id }}"
+          display_name: "{{ _silo_account.display_name | default(entry.key) }}"
+          silo_email: "{{ _silo_account.email | default('') }}"
+      loop_control:
+        loop_var: entry
+        index_var: _idx
+        label: "{{ entry.key }}"
+      loop: "{{ silo_identity_links | dict2items }}"
+
+    # ----------------------------
+    # Silo: the admin API
+    # ----------------------------
 
     - name: Read Silo's admin API key from the composition root
       ansible.builtin.slurp:
@@ -106,13 +192,14 @@
 
     - name: Check every entry matched a Silo account
       ansible.builtin.assert:
-        that: entry_user | length > 0
+        that: entry_silo_accounts | length == 1
         fail_msg: >-
-          No Silo account is named {{ entry.key }}. The role creates accounts
-          from composition_silo_users; deploy it first.
+          Silo holds {{ entry_silo_accounts | length }} accounts named
+          {{ entry.key }}. Deploy composition-silo (composition_silo_users)
+          first, and keep the usernames unique.
         quiet: true
       vars:
-        entry_user: >-
+        entry_silo_accounts: >-
           {{ _silo_users.json.items
              | selectattr('username', 'equalto', entry.key) | list }}
       loop_control:
@@ -120,23 +207,22 @@
         label: "{{ entry.key }}"
       loop: "{{ silo_identity_links | dict2items }}"
 
-    - name: Resolve the entries to Silo account ids
-      ansible.builtin.set_fact:
-        _silo_links: >-
-          {{ _silo_links | default([]) + [ _resolved ] }}
+    # The silo account and the authentik account must be the same person:
+    # silo hands the account to whoever signs in with this identity, and an
+    # email mismatch would hand it to the wrong one.
+    - name: Check the silo account email matches the provider email
+      ansible.builtin.assert:
+        that: entry_silo_account.email | lower == entry.value.provider_email | lower
+        fail_msg: >-
+          The silo account {{ entry.key }} uses
+          {{ entry_silo_account.email }}, not
+          {{ entry.value.provider_email }}. Refusing the link rather than
+          handing the account to the wrong identity.
+        quiet: true
       vars:
-        _account: >-
+        entry_silo_account: >-
           {{ _silo_users.json.items
              | selectattr('username', 'equalto', entry.key) | list | first }}
-        _resolved:
-          username: "{{ entry.key }}"
-          account_id: "{{ _account.id }}"
-          provider_username: "{{ entry.value.provider_username }}"
-          subject: "{{ _issuer }}|{{ entry.value.uid }}"
-          # Provider-side labels, shown until the first sign-in refreshes
-          # them; the account's own values are the best guesses.
-          display_name: "{{ _account.display_name | default(entry.key) }}"
-          email: "{{ _account.email | default('') }}"
       loop_control:
         loop_var: entry
         label: "{{ entry.key }}"
@@ -149,6 +235,7 @@
         status_code: 200
       register: _silo_identities
       no_log: true
+      loop: "{{ _silo_links }}"
 
     - name: Link the missing identities
       ansible.builtin.uri:
@@ -159,9 +246,9 @@
         body:
           installation_id: "{{ _silo_installation_id }}"
           external_subject: "{{ item.subject }}"
-          username: "{{ item.provider_username }}"
+          username: "{{ item.username }}"
           display_name: "{{ item.display_name }}"
-          email: "{{ item.email }}"
+          email: "{{ item.provider_email }}"
         status_code: [201, 409]
       register: _silo_link_results
       no_log: true
@@ -171,7 +258,7 @@
           | selectattr('item.username', 'equalto', item.username)
           | map(attribute='json.items') | first | default([])
           | selectattr('installation_id', 'equalto', _silo_installation_id)
-          | map(attribute='external_subject') | default([], true) | list)
+          | map(attribute='external_subject') | list)
 
     - name: List the identities after the links
       ansible.builtin.uri:
