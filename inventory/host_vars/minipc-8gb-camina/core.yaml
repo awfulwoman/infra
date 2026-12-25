@@ -83,9 +83,6 @@ zfs:
           # hub.
           syncthing:
             policy: low
-          # Wiki pages and users live only in the postgres sidecar.
-          wikijs:
-            policy: high
           # Agent memories and sessions; not recreatable.
           agentmemory:
             policy: high
@@ -177,8 +174,6 @@ compositions:
   - 1password-connect
   - semaphore
   - syncthing
-  # Wiki.js at wikijs.{{ domainname_infra }}.
-  - wikijs
   # Persistent memory for coding agents; REST + viewer behind Traefik.
   - agentmemory
   # Ollama Cloud prices in opencode's model shape; system-opencode's

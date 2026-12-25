@@ -1,8 +1,0 @@
-# code: language=ansible
-# Composition name (used by composition-common dependency)
-composition_name: wikijs
-
-composition_dns_subdomains:
-  - wikijs
-
-composition_wikijs_db_password: "{{ lookup('onepassword_connect', 'App - Wiki.js', 'db password') }}"

@@ -74,6 +74,3 @@ policy is `none`: both are rebuilt on the next start.
 ```bash
 ansible-playbook playbooks/hosts/<host>/core.yaml --tags composition -e target_composition=beszel-agent
 ```
-
-One known noise source: Wiki.js reports "bad memory stats" to the agent
-(upstream issue #144). It costs that container its statistics, not the others.

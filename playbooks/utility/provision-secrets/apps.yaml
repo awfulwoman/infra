@@ -168,11 +168,6 @@ provision_items:
       - { label: github webhook secret, type: concealed, value: "{{ vault_composition_webmention_server_github_webhook_secret }}" }
       - { label: ip hash salt, type: concealed, value: "{{ vault_composition_webmention_server_ip_hash_salt }}" }
       - { label: session secret, type: concealed, value: "{{ vault_composition_webmention_server_session_secret }}" }
-  - title: "App - Wiki.js"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: db password, type: concealed, value: "{{ vault_composition_wikijs_db_password }}" }
   - title: "Infra - Grafana"
     category: login
     tags: [login, ansible]
