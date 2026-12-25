@@ -88,7 +88,7 @@
     - name: Read the authentik user row per entry
       ansible.builtin.shell: >-
         docker exec {{ _ak_db_container }} psql -U authentik -d authentik
-        -t -A -F '|' -c "SELECT id, username, email FROM public.authentik_user
+        -t -A -F '|' -c "SELECT id, username, email FROM public.authentik_core_user
         WHERE email='{{ entry.value.provider_email }}';"
       register: _ak_user_rows
       changed_when: false
