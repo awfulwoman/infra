@@ -143,7 +143,7 @@
     - name: Set the OIDC installation id
       ansible.builtin.set_fact:
         _silo_installation_id: >-
-          {{ (_silo_providers.json.items
+          {{ (_silo_providers.json.get('items', [])
               | selectattr('mode', 'equalto', 'oauth')
               | map(attribute='installation_id') | list | first) | default('', true) }}
 
@@ -173,7 +173,7 @@
         quiet: true
       vars:
         entry_silo_accounts: >-
-          {{ _silo_users.json.items
+          {{ _silo_users.json.get('items', [])
              | selectattr('username', 'equalto', entry.key) | list }}
       loop_control:
         loop_var: entry
@@ -194,7 +194,7 @@
         quiet: true
       vars:
         entry_silo_account: >-
-          {{ _silo_users.json.items
+          {{ _silo_users.json.get('items', [])
              | selectattr('username', 'equalto', entry.key) | list | first }}
       loop_control:
         loop_var: entry
@@ -213,10 +213,11 @@
         _subject: >-
           {{ _issuer }}|{{ (_ak_pk ~ '-' ~ _ak_install_id_value) | hash('sha256') }}
         _silo_account: >-
-          {{ _silo_users.json.items
+          {{ _silo_users.json.get('items', [])
              | selectattr('username', 'equalto', entry.key) | list | first }}
         resolved:
           username: "{{ entry.key }}"
+          provider_username: "{{ (_ak_user_rows.results[_idx | int].stdout | trim).split('|')[1] }}"
           subject: "{{ _subject | trim }}"
           provider_email: "{{ entry.value.provider_email }}"
           account_id: "{{ _silo_account.id }}"
@@ -246,19 +247,21 @@
         body:
           installation_id: "{{ _silo_installation_id }}"
           external_subject: "{{ item.subject }}"
-          username: "{{ item.username }}"
+          username: "{{ item.provider_username }}"
           display_name: "{{ item.display_name }}"
           email: "{{ item.provider_email }}"
         status_code: [201, 409]
       register: _silo_link_results
       no_log: true
       when: >-
-        item.subject not in (
-          _silo_identities.results
-          | selectattr('item.username', 'equalto', item.username)
-          | map(attribute='json.items') | first | default([])
-          | selectattr('installation_id', 'equalto', _silo_installation_id)
-          | map(attribute='external_subject') | list)
+        {% set _prior = (
+           _silo_identities.results
+           | selectattr('item.username', 'equalto', item.username)
+           | map(attribute='json') | list | first | default({}, true)) %}
+        {{ item.subject not in (
+             _prior.get('items', [])
+             | selectattr('installation_id', 'equalto', _silo_installation_id)
+             | map(attribute='external_subject') | list) }}
 
     - name: List the identities after the links
       ansible.builtin.uri:
@@ -276,9 +279,11 @@
           account's local password sign-in off when the provider was linked
           (an exception only a break-glass account keeps). Identities on
           this installation now:
-          {{ _silo_identities_after.results
+          {% set _final = (
+             _silo_identities_after.results
              | selectattr('item.username', 'equalto', item.username)
-             | map(attribute='json.items') | first | default([])
+             | map(attribute='json') | list | first | default({}, true)) %}
+          {{ _final.get('items', [])
              | selectattr('installation_id', 'equalto', _silo_installation_id)
              | map(attribute='external_subject') | list }}.
       loop_control:
