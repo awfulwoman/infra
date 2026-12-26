@@ -7,10 +7,9 @@ OpenAI-compatible API.
 
 This role was `composition-hermes-jarvis` and is now `composition-hermes`.
 The rename went with moving a completely fresh installation onto
-server-64gb-storage; agatha's deployed instance lives on unchanged behind its
-hermes-jarvis subdomains by pinning the deployed identity in its host_vars
-(`composition_name`, `composition_dns_subdomains`, `composition_hermes_oidc_app`,
-and the DNS labels on its compositions entry). Data is not transferred
+server-64gb-storage; the retired agatha instance (`hermes-jarvis`, retired by
+teardown in #672) had pinned its deployed identity in its host_vars the same
+way. Data is not transferred
 automatically: memories, skills, sessions, MCP state and any extra resource
 mounts are moved to the fresh install as deliberate follow-up steps. A fresh
 install starts with only what makes it usable on day one (Webapp + OIDC,
@@ -611,7 +610,7 @@ choices:
 | `composition_hermes_webapp` | `false` | Run the gateway Webapp listener (9120): browser UI + mobile apps behind Traefik - see Webapp section |
 | `composition_hermes_webapp_port` | `9120` | Webapp listener port (Traefik service label + healthcheck) |
 | `composition_hermes_oidc` | `false` | Sign in through Authentik (self-hosted OIDC); needs `_webapp` and an `authentik_oidc_apps` entry |
-| `composition_hermes_oidc_app` | `hermes` | Slug of the `authentik_oidc_apps` entry used for issuer, client id and secret. Agatha's renamed-but-live instance pins `hermes-jarvis` |
+| `composition_hermes_oidc_app` | `hermes` | Slug of the `authentik_oidc_apps` entry used for issuer, client id and secret |
 | `composition_hermes_trusted_proxies` | `172.16.0.0/12` | `dashboard.trusted_proxies` - the Docker block Traefik forwards from; never `/0` |
 | `composition_hermes_dashboard_theme` / `_font` | `""` | Passed through to `config.yaml`'s `dashboard:` block |
 | `composition_hermes_mobile_app_connector` | `false` | Install the official Hermes mobile connector plugin (pairing + E2EE push) - see Hermes mobile app section |
@@ -641,7 +640,7 @@ choices:
 
 | Secret | Required | Description |
 |--------|----------|--------------|
-| 1Password `App - Authentik` › `<oidc app> client secret` (default: `hermes client secret`) | when OIDC is on | Authentik OIDC client secret, rendered as `HERMES_DASHBOARD_OIDC_CLIENT_SECRET`; minted by the provision-secrets `authentik-hermes` spec (agatha's pinned instance continues to use the `hermes-jarvis` field from infra#533) |
+| 1Password `App - Authentik` › `<oidc app> client secret` (default: `hermes client secret`) | when OIDC is on | Authentik OIDC client secret, rendered as `HERMES_DASHBOARD_OIDC_CLIENT_SECRET`; minted by the provision-secrets `authentik-hermes` spec |
 | 1Password `App - Hermes Jarvis` › `api server key` | when API server is on | Bearer key for the API endpoint |
 | 1Password `App - Beszel` › `agent password` | when `composition_hermes_beszel` is on | Hub's read-only agents account, rendered into `data/.beszel.env` (same field composition-beszel creates and rotates) |
 
@@ -738,8 +737,7 @@ host (server-64gb-storage opts in with `hermes-net`). The host's ensure task
 creates the network before compose up, the compose file references it as
 external (compose must not prune it), and the host's reverse proxy joins it so
 the published routes work - `reverseproxy_extra_networks: [hermes-net]` in
-that host's vars. Hosts that do not opt in (agatha, until its data is
-transferred and the install is cut over) keep the shared network. Consequences
+that host's vars. Hosts that do not opt in keep the shared network. Consequences
 to understand before re-extending it:
 
 - No other container can reach the agent over docker networking, and the
@@ -768,7 +766,6 @@ The fresh install runs from server-64gb-storage's composition list (with
 
 ```bash
 ansible-playbook playbooks/hosts/minipc-8gb-agatha/core.yaml --tags composition -e target_composition=hermes
-# On agatha the composition keeps the deployed identity composition_name: hermes-jarvis (pinned in host_vars); the target_composition filter matches the ROLE name, not the instance.
 ```
 
 The host needs a Traefik (`composition-reverseproxy`) for the Webapp to be
