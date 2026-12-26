@@ -129,7 +129,98 @@ Project documentation including architecture guides, runbooks, and reference mat
 - **Networking**: Everything accessed via Tailscale
 - **Docker Compose apps**: Templated with Jinja2 (`.yaml.j2` files), deployed via `composition-*` roles
 
+## Repo conventions
+
+### Ansible facts
+
+Top-level `ansible_*` fact variables (e.g. `ansible_machine`, `ansible_os_family`) are deprecated and will be removed in ansible-core 2.24. Always access facts via the `ansible_facts` dict; the `ansible_` prefix is dropped inside it:
+
+```yaml
+# Bad
+ansible_machine == 'arm64'
+
+# Good
+ansible_facts['machine'] == 'arm64'
+```
+
+### Python
+
+`ansible` and `pre-commit` are installed via Homebrew. No venv is needed for this project. Python scripts defined within Ansible roles are an exception — they will have their own virtual environments defined in the Ansible tasks.
+
+### Pre-commit
+
+Expect the pre-commit hooks (configuration in `.pre-commit-config.yaml`) to run on every commit; they fix or fail the commit. If any errors are shown, fix them before attempting to commit again, and tell the user.
+
+### Docker healthchecks
+
+Do not use `wget` or `curl` in Docker Compose healthchecks unless the image is confirmed to include them (linuxserver.io images do; bare app images like `louislam/uptime-kuma` often do not).
+
+Default to a shell TCP probe. Note: `/dev/tcp` is a bash feature — neither Alpine/BusyBox `sh` nor Debian `dash` (the default `/bin/sh` on Debian/slim images like `python:3.13-slim`) support it. Always use `bash -c`:
+
+```yaml
+healthcheck:
+  test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/PORT'"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+```
+
+**Exception — Alpine images:** Alpine doesn't have `bash`, so `/dev/tcp` won't work. Alpine images always include `busybox wget` — use that instead:
+
+```yaml
+healthcheck:
+  test: ["CMD-SHELL", "wget -q --spider http://localhost:PORT/ || exit 1"]
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 30s
+```
+
+To detect Alpine: `docker exec <container> cat /etc/os-release | grep Alpine`. Confirmed Alpine images in this repo: `ghcr.io/kiwix/kiwix-serve`.
+
+Using `wget`/`curl` in an image that lacks them causes the container to be permanently unhealthy from first deploy. When combined with Traefik's Let's Encrypt DNS challenge, this leaves stale `_acme-challenge` TXT records in Hetzner DNS, causing duplicate-value ACME errors on the next cert attempt.
+
+**Recovery: stale `_acme-challenge` record.** If Traefik logs show `hetzner: add RRSet records: invalid_input: duplicate value`, a stale challenge record is blocking cert issuance. **Restart Traefik** — it cleans up stale records and immediately retries:
+
+```bash
+ssh <host> 'docker restart traefik'
+```
+
+Do not attempt to delete the record manually via the Hetzner DNS API (`dns.hetzner.com/api/v1/`). Direct curl calls to that endpoint always redirect to the Hetzner console regardless of token — Traefik/LEGO handles the API differently and a restart is the reliable fix.
+
+### Ansible Vault
+
+#### Never print a secret
+
+A deploy runs with the vault unlocked, so any task that renders a vaulted value into its result writes it, in plaintext, into the run log. Nightly runs are readable over the API, so treat a printed secret as published.
+
+Add `no_log: true` to a task when a secret reaches its result:
+
+- `debug: var:` / `msg:` naming a secret
+- `assert: fail_msg:` or `fail: msg:` interpolating one
+- `command` / `shell` with a secret in the command line — Ansible prints the whole `cmd` when the task fails
+- any module whose arguments hold a secret, when you need it on failure
+
+`no_log` hides the whole task result, so keep it off where the output is the point and print something derived instead. It does not affect `register`: the variable is still populated and usable in `when` / `failed_when`.
+
+`scripts/validate-secret-logging.py` enforces this in pre-commit over `roles/` and `playbooks/`. It matches variable *names* (`vault_*`, and names ending `_password`, `_token`, `_secret`, `_key`), so a badly named variable hides a leak — name secrets accordingly.
+
+### New secrets go to 1Password
+
+Do not add new `vault_*` variables. Create the secret in 1Password and read it with the `onepassword_connect` lookup (see `docs/1password-connect.md`):
+
+1. Declare the item in `playbooks/utility/provision-secrets/<subject>.yaml`. A generated field (`generate: on_create`) is made inside 1Password, so no one sees the value. To copy an existing vault secret instead, give the field `value: "{{ vault_x }}"`.
+2. The user runs `OP_CONNECT_TOKEN_WRITE=… ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<subject>` (`--check` first). Never store the write token or ask for it to be put in a file.
+3. Read it in the role: `lookup('onepassword_connect', 'App - <App>', '<field>')`, inside a task with `no_log: true`.
+
+Existing `vault_*` secrets stay in Ansible Vault until their migration (infra#285); the rule above about never printing them still applies.
+
 ## Agent skills
+
+### Project skills
+
+Project-scoped skills live in `.agents/skills/` — the cross-client convention: `ansible-deploy` (Semaphore deploys) and `infra-health` (host reachability, composition health, orphaned cnames). OpenCode reads them natively; Hermes loads them after `hermes skills trust`.
 
 ### Issue tracker
 
