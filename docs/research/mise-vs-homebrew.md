@@ -25,7 +25,7 @@ Blast radius in the repo:
 - 20 roles call `community.general.homebrew` or `homebrew_cask` directly.
 - 36 hardcoded `/opt/homebrew` or `/home/linuxbrew` paths in roles.
 - 11 `launchd` plists put `/opt/homebrew/bin` on `PATH`.
-- `AGENTS.md` and `.opencode/rules/python.md` make Homebrew the source of
+- `AGENTS.md` (its Python section) makes Homebrew the source of
   `ansible`, `pre-commit` and `pytest`.
 - `inventory/host_vars/*/core.yaml` holds the declarative package lists.
 
