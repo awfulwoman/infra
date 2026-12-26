@@ -262,6 +262,47 @@ the file fresh on every call (`. /opt/data/.camofox.env` in the container),
 and no restart is involved. Toggling the flag back to false leaves the file
 in place - only a teardown removes it; delete the file by hand to force.
 
+### Agent skills (awfulwoman/agents)
+
+`composition_hermes_agent_skills: true` wires the Hermes profiles the agents
+repo's skills target. The repo is the source of truth for *which*: each
+`skills/<name>/SKILL.md` may carry the agentskills.io `metadata` extension
+flag (`metadata.hermes.profiles: [coding]` - see the repo README, "Targeting
+other agents"). On every apply the role runs its sync script
+(`composition_hermes_agent_skills_repo`, default `awfulwoman/agents` over
+`composition_hermes_agent_skills_profiles`) inside the container: it lists
+the repo's first-party skills through the GitHub Contents API - `gh`'s own
+shim provides the rotating App token - reads each flag, installs the
+matches into the named profiles with `hermes -p <profile> skills install
+<repo>/skills/<name> --yes --force`, and prunes `awfulwoman-*` skills from
+a profile that no longer names them. Hermes's own packs are never touched,
+and skills land in the profile's `skills/` directory like the seeded ones.
+
+`--force` is part of the flow because Hermes' Skills Guard scans community
+sources and flags any script that reads env vars or runs subprocesses - a
+caution, not a danger. The scripts are ours, PR-gated in the agents repo,
+and the App token's installation is the access control; the review is the
+security step.
+
+`composition_hermes_agent_skills_version` is a deploy-side refresh record,
+not a repo ref: the role records the applied value in a data-volume file
+and passes `--refresh` once whenever the variable changes (first enable
+included), so installed skills re-pull main's current content. Otherwise
+the script installs only what is missing; a fresh clone of main lands on
+the next bump. Note that installs are content-pinned by the apply, not by
+a commit: a skill update in the agents repo takes effect at the next
+`--refresh`, and the pull at the initial install is whatever main held
+(both like every other nightly apply). The beszel and camofox skills are
+currently flagged `[coding]` on storage.
+
+The beszel skill is usable only with its env file:
+`composition_hermes_beszel: true` renders `data/.beszel.env` (0600,
+`no_log`: `BESZEL_URL`, `BESZEL_EMAIL`, `BESZEL_PASSWORD`; the email is the
+hub's shared read-only account from `beszel_agent_email` and the password
+comes from the `App - Beszel` `agent password` field - the same field the
+hub role rotates). The camofox skill's env file is the Camofox section
+above; both are sourced fresh by their skill scripts per call.
+
 ### Agentmemory (optional profile)
 
 `composition_hermes_agentmemory_profile` names a second profile that is
@@ -588,6 +629,13 @@ choices:
 | `composition_hermes_agentmemory_secret` | `""` | Shared bearer, delivered to the profile's `.env`; assert refuses empty |
 | `composition_hermes_agentmemory_project` | `""` | Optional `AGENTMEMORY_PROJECT_NAME` pin; empty = name projects like opencode does |
 | `composition_hermes_agentmemory_mcp_tools` | 3 read tools | Raw MCP names the profile's shim passes through |
+| `composition_hermes_agent_skills` | `false` | Sync the agents repo's flagged skills into `composition_hermes_agent_skills_profiles` - see Agent skills section |
+| `composition_hermes_agent_skills_repo` | `awfulwoman/agents` | Skills source repo, the Contents API and install identifiers' prefix |
+| `composition_hermes_agent_skills_profiles` | `[]` | Profiles the sync script targets; empty = install nothing |
+| `composition_hermes_agent_skills_version` | `"1"` | Deploy-side refresh record; bumping it re-pulls main's content once |
+| `composition_hermes_beszel` | `false` | Render `data/.beszel.env` for the beszel skill (hub URL + the read-only agents account) |
+| `composition_hermes_beszel_url` | `https://beszel.{{ domainname_infra }}` | Hub URL written into the env file |
+| `composition_hermes_agent_skills_version_file` | data volume file | Where the last applied `_skills_version` is recorded |
 
 ## Secrets
 
@@ -595,6 +643,7 @@ choices:
 |--------|----------|--------------|
 | 1Password `App - Authentik` › `<oidc app> client secret` (default: `hermes client secret`) | when OIDC is on | Authentik OIDC client secret, rendered as `HERMES_DASHBOARD_OIDC_CLIENT_SECRET`; minted by the provision-secrets `authentik-hermes` spec (agatha's pinned instance continues to use the `hermes-jarvis` field from infra#533) |
 | 1Password `App - Hermes Jarvis` › `api server key` | when API server is on | Bearer key for the API endpoint |
+| 1Password `App - Beszel` › `agent password` | when `composition_hermes_beszel` is on | Hub's read-only agents account, rendered into `data/.beszel.env` (same field composition-beszel creates and rotates) |
 
 The basic-auth era secrets are gone with the dashboard: 1Password
 `Infra - Hermes Jarvis` › `password` and `App - Hermes Jarvis` ›

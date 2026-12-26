@@ -1,0 +1,4 @@
+# {{ ansible_managed }}
+BESZEL_URL="{{ composition_hermes_beszel_url }}"
+BESZEL_EMAIL="{{ beszel_agent_email }}"
+BESZEL_PASSWORD="{{ lookup('onepassword_connect', 'App - Beszel', 'agent password') }}"
