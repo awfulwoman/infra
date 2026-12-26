@@ -1,5 +1,5 @@
 # Runtime deps of the TTS Phonon proxy (Docker image only; CI keeps to
 # stdlib via translation.py). Pinned so the pypi manager keeps them current.
-fastapi==0.168.4
+fastapi==0.168.5
 httpx==0.29.0
 uvicorn==0.58.0
