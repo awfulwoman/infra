@@ -305,8 +305,11 @@ through the shim.
 config is never merged into it):
 
 - `hermes profile create <name> --description ...` when the home is
-  absent (the model block is seeded by Hermes itself; the template below
-  owns the rendered file from then on).
+  absent (Hermes seeds the model block from the launch profile, applies
+  the image's own `_config_version`, and installs the catalogue's default
+  plugins into the profile's own home - profiles are independent
+  islands, so that state belongs to the profile and the role leaves it
+  alone).
 - `AGENTMEMORY_URL` / `AGENTMEMORY_SECRET` written into the profile's
   `.env` (0600, `no_log`) from
   `composition_hermes_agentmemory_url` (domain-relative default) and
@@ -322,14 +325,24 @@ config is never merged into it):
   join key between the two agents.
 - The provider plugin installed into the profile's `plugins/` directory,
   only when absent. The catalog entry pins Hermes' reviewed commit - it
-  may lag npm, and upgrades are deliberate (see the defaults file).
-- `data/profiles/<name>/config.yaml` rendered from
-  `profile-config.yaml.j2`: `_config_version`, the provider entry and
-  model block (shared variables), `memory.provider: agentmemory`, the
-  trimmed shim entry (`mcp__agentmemory__...` served from the include
-  list of raw names), `plugins.enabled: [agentmemory]` (the same
-  keep-loaded trick the root config uses for the mobile connector) and
-  lazy installs off. No `gateway:` keys: profiles strip them.
+  may lag npm, and upgrades are deliberate (see the defaults file). The
+  `HERMES_HOME` environment override given to that install is the
+  CONTAINER path (`/opt/data/profiles/<name>`, where the compose file
+  mounts `data/`) - a host path names a directory the container does not
+  see.
+- `data/profiles/<name>/config.yaml` **merged**, not rendered: the role
+  reads what Hermes seeded and combines in exactly four keys -
+  `memory.provider: agentmemory`, the trimmed shim entry under
+  `mcp_servers.agentmemory` (raw names in `tools.include`; Hermes serves
+  them as `mcp__agentmemory__...`), `agentmemory` appended to the
+  seeded `plugins.enabled` list (the same keep-loaded trick the root
+  config uses for the mobile connector) and
+  `security.allow_lazy_installs: false` (the same boot guard the root
+  config carries). The seeded model block, provider entry, plugin set
+  and `_default_plugins_installed` marker are hers and survive. The role
+  cannot full-render this file: the seed carries the image's
+  `_config_version` (61 today, ahead of the root config's 60) and the
+  plugin state, and a later render would fight both.
 
 Registering a second profile makes v1.0.8 **multiplex-only** regardless
 (the boot settles and persists the mode itself), so
