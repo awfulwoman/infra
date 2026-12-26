@@ -7,8 +7,9 @@
 {% endif %}
 {% if system_opencode_rules_dir %}
   // Loaded after the discovered AGENTS.md files. The rules directory is filled
-  // by the agents repo's install.py; this entry is what makes opencode read it.
-  "instructions": {{ [system_opencode_rules_dir ~ '/*.md'] | to_json }},
+  // by the agents repo's install.py; this entry is what makes opencode read
+  // it — plus the user-level AGENTS.md the same install writes here.
+  "instructions": {{ [system_opencode_rules_dir ~ '/*.md', system_opencode_config_dir ~ '/AGENTS.md'] | to_json }},
 {% endif %}
   // The last matching rule wins: defaults first, then the allow-list, then extras.
   "permissions": [
