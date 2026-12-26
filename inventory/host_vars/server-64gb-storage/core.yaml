@@ -501,10 +501,16 @@ composition_hermes_knuspr_proxy: false
 # the cross-agent reads the provider cannot do - its native tools filter
 # by the profile's own agentId, and opencode's capture is unscoped. The
 # connection rides the same App - AgentMemory bear the coding agents and
-# the root mcp_servers agentmemory entry already hold. Project stays
-# unpinned: the provider then names projects like opencode's capture
-# does (git repository or cwd basename), which is the join key.
+# the root mcp_servers agentmemory entry already hold.
+#
+# AGENTMEMORY_PROJECT_NAME is pinned to awfulwoman: the multiplex gateway
+# launches every profile's process with the container root home as cwd
+# (gateway_runtime_start launches with cwd=root), so unpinned capture
+# would resolve the project from /opt/data - the junk bucket "data".
+# The pin joins the existing awfulwoman bucket, the umbrella project
+# opencode sessions record when they run from an awfulwoman-named root.
 composition_hermes_agentmemory_profile: coding
+composition_hermes_agentmemory_project: awfulwoman
 composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - AgentMemory', 'secret') }}"
 
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
