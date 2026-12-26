@@ -185,6 +185,41 @@ composition_hermes_camofox: false
 composition_hermes_camofox_url: "https://camofox.{{ domainname_infra }}"
 composition_hermes_camofox_env_file: "{{ composition_config }}/data/.camofox.env"
 
+# Beszel, the fleet monitor (composition-beszel hub). Same delivery as the
+# camofox pair: the URL + the hub's read-only agents account are rendered
+# into a 0600 file on the data volume that the beszel skill scripts source
+# fresh on every call (data/.beszel.env in the container). The email and
+# password come from the shared hub account (group_vars beszel_agent_*;
+# 1Password item "App - Beszel", field "agent password" - rotating that
+# field rotates the client too).
+composition_hermes_beszel: false
+composition_hermes_beszel_url: "https://beszel.{{ domainname_infra }}"
+composition_hermes_beszel_env_file: "{{ composition_config }}/data/.beszel.env"
+
+# Agent skills from the awfulwoman/agents repo, into Hermes profiles. The
+# repo's skills declare Hermes targets in SKILL.md frontmatter
+# (metadata.hermes.profiles - see the repo README, "Targeting other
+# agents"); on every apply the sync script lists the repo's first-party
+# skills through the container's `gh` shim (GitHub Contents API), reads
+# each flag, installs the matches into the listed profiles with
+# `hermes -p <profile> skills install <repo>/skills/<name> --yes --force`
+# (the Skills Guard scan flags scripts that read env vars and run
+# subprocesses - a caution, not a danger; our repo is PR-gated, which is
+# the review), and prunes awfulwoman-* skills from a profile they no
+# longer name. composition_hermes_agent_skills_version is a deploy-side
+# refresh record, not a repo ref: bumping it passes --refresh once, so
+# installed skills re-pull main's current content; installs otherwise run
+# only when a skill's directory is missing. Empty profile list or a false
+# flag installs nothing. The version record file lives on the data volume
+# and a teardown removes only the env file; skill state is the agent's.
+composition_hermes_agent_skills: false
+composition_hermes_agent_skills_repo: "awfulwoman/agents"
+composition_hermes_agent_skills_profiles: []
+composition_hermes_agent_skills_version: "1"
+# Record of the last applied version, so a bump to it above reads as "pass
+# --refresh once". Lives beside the sync script on the data volume.
+composition_hermes_agent_skills_version_file: "{{ composition_config }}/data/bin/.agent-skills-version"
+
 # `hermes setup` writes these into config.yaml; declare them here so the
 # role's template does not drop them on the next play. Empty = omit the key
 # (Hermes uses its own default).

@@ -56,6 +56,21 @@
     state: absent
   when: state | default('present') == 'absent'
 
+# Same reasoning again as the playrunner and camofox env files.
+- name: Remove the beszel env file
+  ansible.builtin.file:
+    path: "{{ composition_hermes_beszel_env_file }}"
+    state: absent
+  when: state | default('present') == 'absent' and composition_hermes_beszel
+
+# The record of the last applied sync version (a recreated deployment
+# re-reads it once); a teardown must not leave a stale one behind.
+- name: Remove the agent-skills version record
+  ansible.builtin.file:
+    path: "{{ composition_hermes_agent_skills_version_file }}"
+    state: absent
+  when: state | default('present') == 'absent' and composition_hermes_agent_skills
+
 - name: Remove GitHub token timer and units
   become: true
   block:
@@ -392,6 +407,106 @@
     mode: "0600"
   no_log: true
   when: state | default('present') == 'present' and composition_hermes_camofox
+
+# The beszel pair travels the same route as the camofox pair.
+- name: Deploy the beszel env file
+  ansible.builtin.template:
+    src: beszel-env.j2
+    dest: "{{ composition_hermes_beszel_env_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_beszel
+
+# -------------------------------------------------------------------
+# AGENT SKILLS (awfulwoman/agents)
+#
+# The repo's skills declare Hermes targets in SKILL.md frontmatter
+# (metadata.hermes.profiles). The sync script runs inside the container,
+# where both the `gh` shim (GitHub Contents API access through the
+# rotating App token) and the `hermes` CLI the profiles trust live; it
+# installs flagged skills with `hermes -p <profile> skills install
+# <repo>/skills/<name> --yes --force` and prunes awfulwoman-* skills from
+# profiles that no longer name them. See README.md#agent-skills.
+- name: Create the agent-skills bin directory
+  ansible.builtin.file:
+    path: "{{ composition_hermes_gh_bin_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
+
+- name: Deploy the agent-skills sync script
+  ansible.builtin.copy:
+    src: hermes-agent-skills.py
+    dest: "{{ composition_hermes_gh_bin_dir }}/hermes-agent-skills.py"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
+
+- name: Check for a recorded agent-skills version
+  ansible.builtin.stat:
+    path: "{{ composition_hermes_agent_skills_version_file }}"
+  register: _hermes_agent_skills_version_file
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
+
+- name: Read the recorded agent-skills version
+  ansible.builtin.slurp:
+    src: "{{ composition_hermes_agent_skills_version_file }}"
+  register: _hermes_agent_skills_version_record
+  when: _hermes_agent_skills_version_file.stat.exists | default(false)
+
+- name: Set the agent-skills refresh flag
+  ansible.builtin.set_fact:
+    _hermes_agent_skills_refresh: >-
+      {%- if _hermes_agent_skills_version_record is defined -%}
+      {{ (_hermes_agent_skills_version_record.content | b64decode | trim) != composition_hermes_agent_skills_version }}
+      {%- else -%}
+      false
+      {%- endif -%}
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
+
+- name: Sync the agent skills into the profiles
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      python3 /opt/data/bin/hermes-agent-skills.py
+      --repo {{ composition_hermes_agent_skills_repo }}
+      {{ composition_hermes_agent_skills_profiles | map('regex_replace', '^', '--profile ') | join(' ') }}
+      {{ _hermes_agent_skills_refresh | default(false) | bool | ternary('--refresh', '') }}
+  register: _hermes_agent_skills_sync
+  changed_when: (( _hermes_agent_skills_sync.stdout | default('') | regex_search('changed=([0-9]+)', '\\1') or '0') | int) != 0
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
+
+- name: Record the applied agent-skills version
+  ansible.builtin.copy:
+    content: "{{ composition_hermes_agent_skills_version }}\n"
+    dest: "{{ composition_hermes_agent_skills_version_file }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when:
+    - state | default('present') == 'present'
+    - composition_hermes_agent_skills
+    - composition_hermes_agent_skills_profiles | length > 0
 
 # The Knuspr MCP auth proxy ships with the role (files/knuspr_mcp_proxy.py)
 # so an instanced teardown cannot lose it; the supervisor inside the

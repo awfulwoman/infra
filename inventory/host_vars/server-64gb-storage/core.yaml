@@ -494,6 +494,19 @@ composition_hermes_playrunner: true
 composition_hermes_camofox: true
 composition_hermes_knuspr_proxy: false
 
+# The coding profile pulls the agents repo's flagged skills (roles/
+# composition-hermes README, agent skills section): awfulwoman-beszel and
+# awfulwoman-camofox declare metadata.hermes.profiles: [coding], the sync
+# script installs them, and the env files for both skills are provisioned
+# below. Bump _agent_skills_version to re-pull the skills' current content.
+composition_hermes_agent_skills: true
+composition_hermes_agent_skills_profiles: [coding]
+composition_hermes_agent_skills_version: "1"
+composition_hermes_beszel: true
+# The URL defaults to https://beszel.{{ domainname_infra }}; the email and
+# password come from the shared hub account (group_vars beszel_agent_email,
+# App - Beszel agent password).
+
 # The agentmemory coding profile (roles/composition-hermes README,
 # agentmemory section): one profile wired to the shared store through the
 # native provider (capture + scoped recall), plus a trimmed MCP shim
