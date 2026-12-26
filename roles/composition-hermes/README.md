@@ -343,6 +343,12 @@ config is never merged into it):
   cannot full-render this file: the seed carries the image's
   `_config_version` (61 today, ahead of the root config's 60) and the
   plugin state, and a later render would fight both.
+- The profile's `SOUL.md` gains a **memory routing** block (marked,
+  idempotent): the provider's own guidance points the model at
+  `memory_recall`, which by design returns only the profile's own
+  records - the block is where the model learns that everything the
+  sharing is for lives behind the `mcp__agentmemory__*` tools, and that
+  automatic recall will never bring it.
 
 Registering a second profile makes v1.0.8 **multiplex-only** regardless
 (the boot settles and persists the mode itself), so
