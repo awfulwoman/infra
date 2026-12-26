@@ -169,15 +169,22 @@ in step with the composition's image tag, and update the checksums with it.
 The MCP shim passes `project` through verbatim and the server applies no
 default - `mem::remember` leaves the field unset when a call omits it, and
 `AGENTMEMORY_PROJECT_NAME` is read only on the capture path, never on
-remember (engine `hooks/_project.ts` vs `functions/remember.ts`). So a
-project-less `memory_save` lands unscoped. `system_opencode_agentmemory_project`
-installs a third plugin, `agentmemory-project.ts` (a role template, not an
-upstream fetch), which fills the project in at the tool-call boundary when a
-`memory_save` call omits it; a deliberate project argument keeps its value.
-On camina it pins the same bucket the Hermes coding profile pins
-(`awfulwoman`), so both agents' durable memories share one bucket; search
-for durable knowledge **unscoped**, because project-scoped recalls with this
-host's repo names (`infra`, `agents`) skip that bucket on the memory layer.
+remember (engine `hooks/_project.ts` vs `functions/remember.ts`), and
+opencode's plugin `tool.execute.before` hook does not fire for MCP tools at
+all (probed with an instrumented plugin: no event is delivered for
+`agentmemory_memory_save`). So a project-less save lands unscoped, and the
+one deterministic enforcement point is the wire into the shim. When
+`system_opencode_agentmemory_project` is set, the role installs
+`bin/agentmemory-project-proxy.mjs` plus a shim wrapper and points the
+`agentmemory` MCP entry at the wrapper: the proxy rewrites `tools/call`
+requests for `memory_save` only, filling `project` when the call leaves it
+empty, and forwards every other message byte-exact. A deliberate project
+argument keeps its value. On camina it pins the same bucket the Hermes
+coding profile pins (`awfulwoman`), so both agents' durable memories share
+one bucket; search for durable knowledge **unscoped**, because
+project-scoped recalls with this host's repo names (`infra`, `agents`)
+skip that bucket on the memory layer. Unset installs no wrapper and the
+stock command line.
 
 ## Where `opencode` runs
 

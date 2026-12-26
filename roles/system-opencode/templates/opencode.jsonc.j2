@@ -38,7 +38,15 @@
         // cache inside the nono sandbox. The config is shared with the container,
         // where the shim comes from npm under /app and nvm does not exist, so
         // only fall back to nvm when the shim is not already on PATH.
+{% if system_opencode_agentmemory_project | length > 0 %}
+        // With the shared-project pin set, the shim runs under the
+        // project-rewrite proxy (bin/agentmemory-project-shim.sh): the wire
+        // into the shim gains project on project-less memory_save calls,
+        // because neither the shim nor the server applies a default there.
+        "command": ["bash", "-c", "exec {{ system_opencode_config_dir }}/bin/agentmemory-project-shim.sh"],
+{% else %}
         "command": ["bash", "-c", "command -v agentmemory-mcp >/dev/null 2>&1 || . \"$HOME/.nvm/nvm.sh\"; exec agentmemory-mcp"],
+{% endif %}
         "environment": {
           "AGENTMEMORY_URL": {{ system_opencode_agentmemory_url | to_json }},
           "AGENTMEMORY_SECRET": "{env:AGENTMEMORY_SECRET}",

@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// agentmemory-project-proxy: stdin/stdout relay in front of the
+// @agentmemory/mcp stdio shim (see roles/system-opencode README,
+// agentmemory section). Rewrites one shape of message on the wire only:
+// a tools/call request for memory_save whose arguments leave `project`
+// empty gains the shared bucket. Everything else - initialize, tools/list,
+// tool results, notifications, batches - forwards byte-exact.
+//
+// The server applies no project default (mem::remember leaves the field
+// unset; AGENTMEMORY_PROJECT_NAME is read only on the capture path), so
+// the MCP stdio wire is the one deterministic enforcement point between
+// the model and the store. Unset the role variable and this file is not
+// installed.
+//
+// Framing: MCP stdio is newline-delimited JSON. Non-JSON lines (an empty
+// line, a crash dump) pass through untouched.
+import { spawn } from "node:child_process";
+
+const SHARED_PROJECT = "{{ system_opencode_agentmemory_project }}";
+const [shimCommand, ...shimArgs] = process.argv.slice(2);
+if (!shimCommand || !SHARED_PROJECT) process.exit(2);
+
+const SAVE_PATTERN = /memory_save$/;
+
+function rewrite(line) {
+  const trimmed = line.trim();
+  if (!trimmed) return line;
+  let message;
+  try {
+    message = JSON.parse(trimmed);
+  } catch {
+    return line;
+  }
+  const messages = Array.isArray(message) ? message : [message];
+  let touched = false;
+  for (const msg of messages) {
+    if (msg?.method !== "tools/call") continue;
+    const name = msg?.params?.name;
+    if (typeof name !== "string" || !SAVE_PATTERN.test(name)) continue;
+    const args = (msg.params.arguments ??= {});
+    const current = typeof args.project === "string" ? args.project.trim() : "";
+    if (current) continue;
+    args.project = SHARED_PROJECT;
+    touched = true;
+  }
+  if (!touched) return line;
+  return JSON.stringify(message) + "\n";
+}
+
+const child = spawn(shimCommand, shimArgs, {
+  env: process.env,
+  stdio: ["pipe", "pipe", "pipe"],
+});
+
+let pending = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  pending += chunk;
+  let newlineAt;
+  while ((newlineAt = pending.indexOf("\n")) !== -1) {
+    const line = pending.slice(0, newlineAt + 1);
+    pending = pending.slice(newlineAt + 1);
+    child.stdin.write(rewrite(line));
+  }
+});
+process.stdin.on("end", () => {
+  if (pending) child.stdin.write(rewrite(pending + "\n"));
+  child.stdin.end();
+});
+
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
+child.on("exit", (code) => process.exit(code ?? 0));
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => {
+    child.kill(signal);
+    process.exit(0);
+  });
+}

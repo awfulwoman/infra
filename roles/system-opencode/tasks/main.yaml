@@ -228,14 +228,30 @@
         mode: "0600"
       no_log: true
 
-    - name: Install the agentmemory shared-project plugin
+    - name: Install the agentmemory shared-project shim and proxy
       ansible.builtin.template:
-        src: agentmemory-project.ts.j2
-        dest: "{{ system_opencode_config_dir }}/plugins/agentmemory-project.ts"
+        src: "{{ item.src }}"
+        dest: "{{ system_opencode_config_dir }}/bin/{{ item.dest }}"
         owner: "{{ ansible_user }}"
         group: "{{ system_opencode_group }}"
-        mode: "0644"
+        mode: "{{ item.mode }}"
+      loop:
+        - src: agentmemory-project-proxy.mjs.j2
+          dest: agentmemory-project-proxy.mjs
+          mode: "0644"
+        - src: agentmemory-project-shim.sh.j2
+          dest: agentmemory-project-shim.sh
+          mode: "0755"
       when: system_opencode_agentmemory_project | length > 0
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: Remove the superseded agentmemory project plugin
+      ansible.builtin.file:
+        path: "{{ system_opencode_config_dir }}/plugins/agentmemory-project.ts"
+        state: absent
+
+# -------------------------------------------------------------------
 
 # -------------------------------------------------------------------
 # Gateway was retired (awfulwoman/meta#78); its tools now live in the mcp-*
