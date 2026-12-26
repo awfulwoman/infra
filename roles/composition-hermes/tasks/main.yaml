@@ -686,6 +686,35 @@
     and composition_hermes_agentmemory_profile | length > 0
   notify: Restart Hermes
 
+# The provider's own guidance steers the model to memory_recall - which,
+# by upstream design, only ever returns this profile's records. Cross-agent
+# reads (the coding agents' sessions and memories, which are the point of
+# sharing) live behind the shim tools, so the profile's SOUL.md - always in
+# context - carries the routing rule instead. Idempotent: the marked block
+# is the only thing this task writes.
+- name: Seed the agentmemory profile soul with the memory routing note
+  ansible.builtin.blockinfile:
+    path: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/SOUL.md"
+    marker: "# {mark} agentmemory routing (managed by composition-hermes)"
+    insertbefore: BOF
+    block: |
+      ## Memory routing
+
+      Two memory surfaces share one store:
+
+      - `memory_save`, `memory_recall` and `memory_search` are yours: every
+        call carries this profile's agentId. They write, and they return, only
+        this profile's records (project {{ composition_hermes_agentmemory_project | default('the pinned project') }}).
+      - `mcp__agentmemory__memory_recall`, `mcp__agentmemory__memory_smart_search` and
+        `mcp__agentmemory__memory_lesson_recall` see every record in the shared
+        store: the coding agents' sessions and durable memories (infra and
+        awfulwoman projects), plus lessons. Reach for them for any question
+        about past homelab or repository work - your own scoped tools cannot
+        return those records, and automatic recall will never bring them.
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+
 # ----------------------------
 # MCP placeholder env-file delivery
 # ----------------------------
