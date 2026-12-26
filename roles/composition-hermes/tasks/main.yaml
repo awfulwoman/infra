@@ -590,9 +590,9 @@
   when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
 
 # Installed only when absent; the catalog entry pins Hermes' reviewed
-# commit, and upgrades are deliberate (see the README). The plugin
-# install targets the profile home through HERMES_HOME; get_hermes_home
-# reads the env override first.
+# commit, and upgrades are deliberate (see the README). The env override
+# is the CONTAINER path (the compose file mounts data/ at /opt/data); a
+# host path would name a directory the container does not see.
 - name: Install the agentmemory provider plugin into the profile
   community.docker.docker_container_exec:
     container: "{{ composition_name }}"
@@ -600,7 +600,7 @@
       hermes plugins install {{ composition_hermes_agentmemory_plugin }}
       --yes-deps --enable
     env:
-      HERMES_HOME: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}"
+      HERMES_HOME: "/opt/data/profiles/{{ composition_hermes_agentmemory_profile }}"
   register: _hermes_am_install
   changed_when: true
   when: >-
@@ -609,14 +609,78 @@
     and not _hermes_am_plugin.stat.exists
   notify: Restart Hermes
 
+# The profile config is HERMES-seeded at create time (model block copied
+# from the launch profile, the image's own _config_version, default
+# plugins stamped) and stays Hermes-owned beyond the keys below - the
+# role merges its keys in on every run and preserves the rest. A full
+# render would fight the seed and Hermes' own stamping; merging keeps
+# model block, provider entry, plugin list and marker intact and makes
+# the agentmemory keys idempotent.
+- name: Read the agentmemory profile's seeded config
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/config.yaml"
+  register: _hermes_am_seed_raw
+  when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
+
+- name: Decode the agentmemory profile's seeded config
+  ansible.builtin.set_fact:
+    _hermes_am_seed: "{{ _hermes_am_seed_raw.content | b64decode | from_yaml }}"
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+
+- name: Merge the agentmemory keys into the profile config
+  ansible.builtin.set_fact:
+    _hermes_am_config: "{{ _hermes_am_seed | combine(_hermes_am_merge) }}"
+  vars:
+    _hermes_am_merge:
+      # Native provider: capture, prefetch recall and the scoped
+      # memory_save / memory_recall / memory_search tools. Every read and
+      # write carries this profile's own agentId; records without an
+      # agentId (opencode's capture, in the shared store) are invisible
+      # to it, which is what the shim entry below reads.
+      memory:
+        provider: agentmemory
+      # Cross-agent reads: a trimmed shim entry. Hermes registers MCP
+      # tools as mcp__agentmemory__<raw name>, so there is no collision
+      # with the native trio; the tools.include list (raw names, matched
+      # before the prefix is applied) keeps the other 47 tool schemas out
+      # of this profile. Credentials resolve from the profile's .env -
+      # the ${ENVVAR} placeholders are never written here.
+      mcp_servers: >-
+        {{ _hermes_am_seed.get('mcp_servers', {}) | combine({
+          'agentmemory': {
+            'command': 'npx',
+            'args': ['-y', '@agentmemory/mcp@' ~ composition_hermes_agentmemory_shim_version],
+            'enabled': true,
+            'tools': {'include': composition_hermes_agentmemory_mcp_tools},
+            'env': {
+              'AGENTMEMORY_URL': '${AGENTMEMORY_URL}',
+              'AGENTMEMORY_SECRET': '${AGENTMEMORY_SECRET}',
+            },
+          }}) }}
+      plugins: >-
+        {{ _hermes_am_seed.get('plugins', {}) | combine({
+          'enabled': ((_hermes_am_seed.get('plugins', {}).get('enabled', [])
+                       + [composition_hermes_agentmemory_plugin]) | unique) }) }}
+      # The default-plugins boot pass records its stamp per profile; the
+      # guard stops re-stamping on every boot, the same guard the root
+      # config carries.
+      security:
+        allow_lazy_installs: false
+  no_log: true
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+
 - name: Deploy the agentmemory profile config
-  ansible.builtin.template:
-    src: profile-config.yaml.j2
-    dest: >-
-      {{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/config.yaml
+  ansible.builtin.copy:
+    content: "{{ _hermes_am_config | to_nice_yaml(indent=2) }}"
+    dest: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/config.yaml"
     owner: "{{ ansible_user }}"
     group: "{{ ansible_user }}"
-    mode: "0644"
+    mode: "0600"
+  no_log: true
   when: >-
     state | default('present') == 'present'
     and composition_hermes_agentmemory_profile | length > 0
