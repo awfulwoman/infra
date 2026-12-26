@@ -1,0 +1,10 @@
+#!/bin/sh
+# Exec'd by opencode's mcp entry for agentmemory when
+# system_opencode_agentmemory_project is set (roles/system-opencode
+# README, agentmemory section). Runs the real @agentmemory/mcp stdio shim
+# under the shared-project rewrite proxy; the shim command is resolved
+# inside the bash -c so nvm's node shim resolution applies on linux hosts
+# and /app's npm holds in the container.
+command -v node >/dev/null 2>&1 || [ -n "$NVM_DIR" ] || . "$HOME/.nvm/nvm.sh"
+exec node "{{ system_opencode_config_dir }}/bin/agentmemory-project-proxy.mjs" \
+  bash -c 'command -v agentmemory-mcp >/dev/null 2>&1 || . "$HOME/.nvm/nvm.sh"; exec agentmemory-mcp'
