@@ -494,6 +494,19 @@ composition_hermes_playrunner: true
 composition_hermes_camofox: true
 composition_hermes_knuspr_proxy: false
 
+# The agentmemory coding profile (roles/composition-hermes README,
+# agentmemory section): one profile wired to the shared store through the
+# native provider (capture + scoped recall), plus a trimmed MCP shim
+# entry (memory_recall, memory_smart_search, memory_lesson_recall) for
+# the cross-agent reads the provider cannot do - its native tools filter
+# by the profile's own agentId, and opencode's capture is unscoped. The
+# connection rides the same App - AgentMemory bear the coding agents and
+# the root mcp_servers agentmemory entry already hold. Project stays
+# unpinned: the provider then names projects like opencode's capture
+# does (git repository or cwd basename), which is the join key.
+composition_hermes_agentmemory_profile: coding
+composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - AgentMemory', 'secret') }}"
+
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).
 # Excluded: knuspr (loopback proxy inside agatha's container;

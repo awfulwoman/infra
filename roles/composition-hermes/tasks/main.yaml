@@ -491,6 +491,138 @@
   notify: Restart Hermes
 
 # ----------------------------
+# Agentmemory provider profile (optional)
+# ----------------------------
+
+# The role normally runs exactly one profile (see "Why one container per
+# bot" in the README). composition_hermes_agentmemory_profile adds one
+# deliberate second profile whose connection to the shared agentmemory
+# store is managed here. Everything in this block lands in the profile's
+# own home (data/profiles/<name>/): Hermes profiles are independent
+# islands (profiles.py: seed the model block, then never merge the root
+# config), so the profile file carries the full runtime shape and none of
+# the gateway-level listeners the root config owns.
+#
+# The provider's three native tools use bare names and the shim's MCP
+# tools register as mcp__agentmemory__*, so both surfaces coexist in one
+# process without a collision.
+- name: Validate the agentmemory profile settings
+  ansible.builtin.assert:
+    that:
+      - composition_hermes_agentmemory_profile is match('^[a-z][a-z0-9_]*$')
+      - composition_hermes_multiplex_profiles | bool
+      - composition_hermes_manage_config | bool
+      - composition_hermes_agentmemory_secret | length > 0
+    fail_msg: >-
+      composition_hermes_agentmemory_profile needs a lowercase profile
+      name, multiplex mode (composition_hermes_multiplex_profiles: true -
+      registering a second profile makes v1.0.8 multiplex-only regardless),
+      Ansible-managed config, and the shared secret
+      (composition_hermes_agentmemory_secret).
+  when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
+
+# Before the MCP env-file delivery below (it discovers profile
+# directories live), so a newly created profile picks its values up in
+# the same run instead of waiting for the next one.
+- name: Check the agentmemory profile home
+  ansible.builtin.stat:
+    path: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}"
+  register: _hermes_am_profile
+  when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
+
+- name: Create the agentmemory profile
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes profile create {{ composition_hermes_agentmemory_profile }}
+      --description {{ composition_hermes_agentmemory_profile_description | quote }}
+  register: _hermes_am_create
+  changed_when: true
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+    and not _hermes_am_profile.stat.exists
+
+# The provider resolves its URLs and secrets through Hermes' secret
+# scope, which under multiplex is this profile's .env only (never the
+# container environment). Delivered here directly so the block does not
+# depend on the root mcp_servers entry referring the same pair.
+- name: Ensure the agentmemory profile env holds the provider connection
+  ansible.builtin.lineinfile:
+    path: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/.env"
+    regexp: "^{{ item.name }}="
+    line: "{{ item.name }}={{ item.value }}"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  loop:
+    - name: AGENTMEMORY_URL
+      value: "{{ composition_hermes_agentmemory_url }}"
+    - name: AGENTMEMORY_SECRET
+      value: "{{ composition_hermes_agentmemory_secret }}"
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
+  notify: Restart Hermes
+
+- name: Ensure the agentmemory profile env holds the project pin
+  ansible.builtin.lineinfile:
+    path: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/.env"
+    regexp: "^AGENTMEMORY_PROJECT_NAME="
+    line: "AGENTMEMORY_PROJECT_NAME={{ composition_hermes_agentmemory_project }}"
+    create: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+    and composition_hermes_agentmemory_project | length > 0
+  notify: Restart Hermes
+
+- name: Check the agentmemory provider plugin in the profile home
+  ansible.builtin.stat:
+    path: >-
+      {{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/plugins/agentmemory
+  register: _hermes_am_plugin
+  when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
+
+# Installed only when absent; the catalog entry pins Hermes' reviewed
+# commit, and upgrades are deliberate (see the README). The plugin
+# install targets the profile home through HERMES_HOME; get_hermes_home
+# reads the env override first.
+- name: Install the agentmemory provider plugin into the profile
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes plugins install {{ composition_hermes_agentmemory_plugin }}
+      --yes-deps --enable
+    env:
+      HERMES_HOME: "{{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}"
+  register: _hermes_am_install
+  changed_when: true
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+    and not _hermes_am_plugin.stat.exists
+  notify: Restart Hermes
+
+- name: Deploy the agentmemory profile config
+  ansible.builtin.template:
+    src: profile-config.yaml.j2
+    dest: >-
+      {{ composition_config }}/data/profiles/{{ composition_hermes_agentmemory_profile }}/config.yaml
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+  notify: Restart Hermes
+
+# ----------------------------
 # MCP placeholder env-file delivery
 # ----------------------------
 
