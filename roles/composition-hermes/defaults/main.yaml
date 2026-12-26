@@ -344,3 +344,58 @@ composition_hermes_share_dir: ""
 # freely. Empty = no mount.
 # -------------------------------------------------------------------
 composition_hermes_work_dir: ""
+
+# -------------------------------------------------------------------
+# AGENTMEMORY PROFILE (optional)
+# One named Hermes profile wired to the shared agentmemory store
+# (composition-agentmemory on camina) through the upstream native provider
+# plugin (rohitg00/agentmemory integrations/hermes; the reviewed entry in
+# the Hermes plugin catalog). The provider is a direct REST client of the
+# server, not an MCP consumer: per-turn capture, prefetch recall, session
+# lifecycle and MEMORY.md mirroring, plus three scoped native tools
+# (memory_recall, memory_save, memory_search) that always carry this
+# profile's own agentId.
+#
+# Cross-agent reads ride a second, trimmed MCP shim entry in the profile's
+# config. Two facts shape that pair. Hermes registers MCP tools as
+# mcp__agentmemory__<name>, so there is no name collision with the native
+# trio - the include list is a budget choice, not a fight. And every
+# native provider read filters by exact agentId, so records written
+# without one (opencode's capture, which shares the store deliberately -
+# see the root mcp_servers agentmemory entry) are invisible to native
+# recall; only the shim's tools see them.
+#
+# When set, the container becomes multiplex-only (2+ profiles; see
+# composition_hermes_multiplex_profiles) and the profile gets its own home
+# under data/profiles/<name>/ with its own config.yaml, plugins and .env.
+# Under multiplex the provider resolves AGENTMEMORY_URL and
+# AGENTMEMORY_SECRET only from that .env (secret scope, fail closed) - the
+# tasks deliver them there directly, never through this file. An optional
+# AGENTMEMORY_PROJECT_NAME pins the project bucket; left empty the
+# provider names projects the way opencode's capture does (git repository
+# or cwd basename), which is the join key between the two agents.
+#
+# Plugin upgrades are manual: the catalog entry pins Hermes' reviewed
+# commit (it may lag npm); bump by reinstalling inside the profile:
+#   docker exec hermes env HERMES_HOME=<profile home> \
+#     hermes plugins install agentmemory --force --yes-deps
+# -------------------------------------------------------------------
+composition_hermes_agentmemory_profile: ""
+composition_hermes_agentmemory_profile_description: >-
+  Coding profile: shares the agentmemory store with the coding agents.
+composition_hermes_agentmemory_plugin: "agentmemory"
+# Keep in step with the image tag in composition-agentmemory.
+composition_hermes_agentmemory_shim_version: "0.9.40"
+# Defaults for the provider connection (and the profile's shim entry).
+# The secret is per deployment - set it in host_vars from the vault
+# (1Password App - AgentMemory, the same bearer the coding agents read);
+# the validate task refuses an empty one.
+composition_hermes_agentmemory_url: "https://agentmemory.{{ domainname_infra }}"
+composition_hermes_agentmemory_secret: ""
+composition_hermes_agentmemory_project: ""
+# Read tools the profile's MCP shim passes through (raw MCP names; Hermes
+# serves them to the agent as mcp__agentmemory__<name>).
+composition_hermes_agentmemory_mcp_tools:
+  - memory_recall
+  - memory_smart_search
+  - memory_lesson_recall

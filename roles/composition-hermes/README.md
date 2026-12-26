@@ -262,6 +262,95 @@ the file fresh on every call (`. /opt/data/.camofox.env` in the container),
 and no restart is involved. Toggling the flag back to false leaves the file
 in place - only a teardown removes it; delete the file by hand to force.
 
+### Agentmemory (optional profile)
+
+`composition_hermes_agentmemory_profile` names a second profile that is
+wired to the shared agentmemory store (composition-agentmemory on camina)
+through the upstream native provider plugin
+([integrations/hermes](https://github.com/rohitg00/agentmemory/tree/main/integrations/hermes)
+in [rohitg00/agentmemory](https://github.com/rohitg00/agentmemory); installed
+from the Hermes plugin catalog, the Hermes-reviewed commit). Empty (the
+default) runs no extra profile. The intent on storage is one `coding`
+profile sharing memory with the coding agents while the default profile
+(personal assistant) touches nothing.
+
+**What the provider is.** A direct REST client of the server - per-turn
+capture, prefetch recall, session lifecycle, MEMORY.md/USER.md write
+mirroring - plus three scoped native tools (`memory_save`,
+`memory_recall`, `memory_search`). It is *not* an MCP consumer. Every
+read and write carries the profile's own `agentId` (a hash of the Hermes
+home and, on a gateway, the turn author), so per-profile isolation is
+automatic and cannot leak in either direction.
+
+**Why the profile also gets an MCP shim entry.** Two engine facts:
+
+- Hermes registers MCP tools as `mcp__agentmemory__<raw name>` (50 for
+  the untrimmed shim), so there is **no name collision** with the native
+  trio - the two surfaces coexist by construction.
+- Every native provider read filters by exact `agentId`. Records written
+  without an agentId - opencode's capture plugin, which shares this store
+  deliberately (see the root `mcp_servers.agentmemory` entry) - are
+  **invisible to native recall**. Only the shim's tools read them.
+
+The profile's shim entry is therefore trimmed to read tools
+(`composition_hermes_agentmemory_mcp_tools`: `memory_recall`,
+`memory_smart_search`, `memory_lesson_recall`): cross-agent keyword,
+semantic and lesson recall without carrying 47 further tool schemas.
+Direction summary: opencode sees the profile's capture by default (its
+own recall applies no agent filter); the profile sees opencode only
+through the shim.
+
+**What the tasks do** (all inside the profile's own home,
+`data/profiles/<name>/`; profiles are independent islands, so the root
+config is never merged into it):
+
+- `hermes profile create <name> --description ...` when the home is
+  absent (the model block is seeded by Hermes itself; the template below
+  owns the rendered file from then on).
+- `AGENTMEMORY_URL` / `AGENTMEMORY_SECRET` written into the profile's
+  `.env` (0600, `no_log`) from
+  `composition_hermes_agentmemory_url` (domain-relative default) and
+  `composition_hermes_agentmemory_secret` (the same 1Password
+  `App - AgentMemory` bearer the coding agents read). Under multiplex
+  the provider resolves its credentials only through Hermes' secret
+  scope - i.e. this file - so the delivery is mandatory; the provider
+  never reads this role's other secret deliveries.
+- `AGENTMEMORY_PROJECT_NAME` in the same `.env`, only when
+  `composition_hermes_agentmemory_project` is set. Storage leaves it
+  empty on purpose: unpinned, the provider names projects like
+  opencode's capture does (git repository or cwd basename), which is the
+  join key between the two agents.
+- The provider plugin installed into the profile's `plugins/` directory,
+  only when absent. The catalog entry pins Hermes' reviewed commit - it
+  may lag npm, and upgrades are deliberate (see the defaults file).
+- `data/profiles/<name>/config.yaml` rendered from
+  `profile-config.yaml.j2`: `_config_version`, the provider entry and
+  model block (shared variables), `memory.provider: agentmemory`, the
+  trimmed shim entry (`mcp__agentmemory__...` served from the include
+  list of raw names), `plugins.enabled: [agentmemory]` (the same
+  keep-loaded trick the root config uses for the mobile connector) and
+  lazy installs off. No `gateway:` keys: profiles strip them.
+
+Registering a second profile makes v1.0.8 **multiplex-only** regardless
+(the boot settles and persists the mode itself), so
+`composition_hermes_multiplex_profiles: true` must be rendered - the
+validate assert refuses the profile without it. Under multiplex the
+root's MCP placeholder delivery pass also writes the root entries'
+placeholder keys into the new profile's `.env` (same run, because the
+task discovers profile directories live); that is expected, not a leak.
+
+**Verification** after a deploy:
+
+```bash
+docker exec hermes hermes profile list
+docker exec -e HERMES_HOME=/opt/data/profiles/coding hermes hermes memory status
+docker exec -e HERMES_HOME=/opt/data/profiles/coding hermes hermes mcp test agentmemory
+```
+
+`memory status` should name the provider, `mcp test` should discover only
+the trimmed tools. The provider's first capture appears as a
+`hermes-…`-prefixed session in the agentmemory viewer.
+
 ## Conduit (retired)
 
 The third-party [hermes-conduit-notifier](https://github.com/kaishi00/hermes-conduit-notifier)
@@ -472,6 +561,14 @@ choices:
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts: the byte-stability pin for the boot's own persist write. In v1.0.8 the mode is multiplex-only once 2+ profiles are registered (the boot settles it and persists the key; an explicit false is rewritten), so this is not a switch that turns multiplexing off - `${ENVVAR}` in `mcp_servers` resolves only from the profile env files, which the role populates. See config.yaml ownership |
 | `composition_hermes_share_dir` | `""` | Host path of the shared-work syncthing folder, mounted at `/opt/share` - see Shared work section |
+| `composition_hermes_agentmemory_profile` | `""` | Name of a second profile wired to agentmemory; empty = none - see the agentmemory section |
+| `composition_hermes_agentmemory_profile_description` | coding-profile text | Passed to `hermes profile create --description` |
+| `composition_hermes_agentmemory_plugin` | `agentmemory` | Catalog identifier installed into the profile's `plugins/` when absent |
+| `composition_hermes_agentmemory_shim_version` | `0.9.40` | `@agentmemory/mcp` tag in the profile's shim entry; keep in step with composition-agentmemory |
+| `composition_hermes_agentmemory_url` | `https://agentmemory.{{ domainname_infra }}` | Agentmemory server URL the provider and shim resolve |
+| `composition_hermes_agentmemory_secret` | `""` | Shared bearer, delivered to the profile's `.env`; assert refuses empty |
+| `composition_hermes_agentmemory_project` | `""` | Optional `AGENTMEMORY_PROJECT_NAME` pin; empty = name projects like opencode does |
+| `composition_hermes_agentmemory_mcp_tools` | 3 read tools | Raw MCP names the profile's shim passes through |
 
 ## Secrets
 
