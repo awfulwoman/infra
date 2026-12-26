@@ -126,6 +126,10 @@ compositions:
   # here - a bare entry would claim the hermes record for this host too and
   # collide with storage's.
   - composition: hermes
+    # Teardown in progress (jarvis retired): this run stops the project and
+    # deletes the data directory; the next commit drops the entry and the
+    # pinned identity vars, then infra-named retires the cnames.
+    state: absent
     # The host pins composition_name: hermes-jarvis (below), so the policy is
     # stated under that name. Restated here because the pre-commit validator
     # reads inventory without rendering host vars.
