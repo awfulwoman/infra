@@ -246,6 +246,15 @@ composition_playrunner_schedules:
 # Agent sessions only run on camina. See roles/system-claude/README.md.
 system_claude_agentmemory: true
 
+# Durable memories from this host's opencode sessions pin to the
+# awfulwoman bucket: the Hermes coding profile pins the same name
+# (composition_hermes_agentmemory_project), so both agents' deliberate
+# saves share one bucket (roles/system-opencode README, agentmemory
+# section). The server applies no project default and the shim passes
+# project through verbatim, so the save-call hook in
+# agentmemory-project.ts is the enforcement point.
+system_opencode_agentmemory_project: awfulwoman
+
 # -------------------------------------------------------------------
 # OPENCODE
 # -------------------------------------------------------------------

@@ -292,6 +292,12 @@ system_opencode_agentmemory_version: "0.9.33"
 # default upstream). Exported to opencode through the env file below.
 system_opencode_agentmemory_inject_context: true
 system_opencode_agentmemory_env_file: "{{ system_opencode_secrets_dir }}/agentmemory.env"
+# When set, a small plugin pins durable memory_save calls to this bucket
+# (agentmemory-project.ts): the MCP shim passes project through verbatim
+# and the server applies no default, so without it project-less saves land
+# unscoped. Set to the same bucket the Hermes coding profile pins
+# (awfulwoman on the current deployment). Empty installs no plugin.
+system_opencode_agentmemory_project: ""
 
 # Files fetched from the upstream repo at the tag above, with their checksums.
 # Update the checksums when the version changes.

@@ -166,6 +166,19 @@ bare run of the unsandboxed binary therefore has no memory. The plugin sends wha
 the agent sees and does to that server. Keep `system_opencode_agentmemory_version`
 in step with the composition's image tag, and update the checksums with it.
 
+The MCP shim passes `project` through verbatim and the server applies no
+default - `mem::remember` leaves the field unset when a call omits it, and
+`AGENTMEMORY_PROJECT_NAME` is read only on the capture path, never on
+remember (engine `hooks/_project.ts` vs `functions/remember.ts`). So a
+project-less `memory_save` lands unscoped. `system_opencode_agentmemory_project`
+installs a third plugin, `agentmemory-project.ts` (a role template, not an
+upstream fetch), which fills the project in at the tool-call boundary when a
+`memory_save` call omits it; a deliberate project argument keeps its value.
+On camina it pins the same bucket the Hermes coding profile pins
+(`awfulwoman`), so both agents' durable memories share one bucket; search
+for durable knowledge **unscoped**, because project-scoped recalls with this
+host's repo names (`infra`, `agents`) skip that bucket on the memory layer.
+
 ## Where `opencode` runs
 
 `opencode` itself is the remote client installed by `composition-opencode`: it
