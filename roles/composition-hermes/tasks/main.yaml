@@ -471,10 +471,10 @@
 - name: Set the agent-skills refresh flag
   ansible.builtin.set_fact:
     _hermes_agent_skills_refresh: >-
-      {%- if _hermes_agent_skills_version_record is defined -%}
-      {{ (_hermes_agent_skills_version_record.content | b64decode | trim) != composition_hermes_agent_skills_version }}
-      {%- else -%}
+      {%- if _hermes_agent_skills_version_record.skipped | default(false) -%}
       false
+      {%- else -%}
+      {{ (_hermes_agent_skills_version_record.content | b64decode | trim) != composition_hermes_agent_skills_version }}
       {%- endif -%}
   when:
     - state | default('present') == 'present'
