@@ -104,12 +104,12 @@
       server: storage-docker
       container: lidarr
 
-  - Jellyseerr:
-      icon: sh-jellyseerr.png
-      href: "https://jellyseerr.{{ domainname_infra }}"
+  - Seerr:
+      icon: sh-seerr.png
+      href: "https://seerr.{{ domainname_infra }}"
       description: Download requests
       server: storage-docker
-      container: jellyseerr
+      container: seerr
 
   - Sonarr:
       icon: sh-sonarr.png

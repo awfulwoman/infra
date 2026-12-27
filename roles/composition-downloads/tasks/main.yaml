@@ -38,8 +38,25 @@
     - radarr
     - sonarr
     - librofm
-    - jellyseerr
     - shelfarr
+
+- name: Create Seerr config directory (container runs as UID 1000)
+  become: true
+  ansible.builtin.file:
+    path: "{{ composition_config }}/seerr"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0755"
+
+# Seerr starts from a clean database and config. Jellyseerr's data (and its API
+# keys) is dropped rather than migrated. Idempotent; safe to delete this task
+# once it has run.
+- name: Remove the old Jellyseerr config and database
+  become: true
+  ansible.builtin.file:
+    path: "{{ shared_media_path }}/jellyseerr"
+    state: absent
 
 - name: Create torrent directories
   ansible.builtin.file:

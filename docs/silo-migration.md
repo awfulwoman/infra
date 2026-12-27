@@ -151,9 +151,9 @@ spare port, import from it, then remove it.
    docker rm -f jellyfin-import
    ```
 
-## Jellyseerr
+## Seerr
 
-Jellyseerr connects to the old Jellyfin server. Re-point it at
+Seerr (the renamed Jellyseerr, redeployed from scratch) connects to the old Jellyfin server. Re-point it at
 `https://jellyfin.<domain>` with a Silo API key. Silo's
 [Seerr notes](https://siloserver.org/docs/third-party-access#seerr) explain its
 limits: it can connect, but Silo does not report a Jellyfin administrator.
