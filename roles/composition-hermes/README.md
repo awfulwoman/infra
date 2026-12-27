@@ -201,7 +201,7 @@ one-off probes.
 
 The role therefore renders `data/.playrunner.env` (`0600`, `no_log`:
 `PLAYRUNNER_API` + `PLAYRUNNER_TOKEN`, read from the same vault field the
-controller's `jarvis` actor uses - `Global - Ansible`, `token jarvis`,
+controller's `jarvis` actor uses - `Global - Ansible`, `token deployer`,
 `onepassword_connect` at apply time) and deploys
 `{{ composition_root }}/playrunner-shim.sh`, bind-mounted at
 `/usr/local/bin/playrunner`: it sources the file fresh on every call
