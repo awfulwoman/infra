@@ -628,12 +628,17 @@
       - composition_hermes_multiplex_profiles | bool
       - composition_hermes_manage_config | bool
       - composition_hermes_agentmemory_secret | length > 0
+      # Every allowlisted name must name a root table entry; a typo would
+      # otherwise register nothing and fail silently.
+      - composition_hermes_agentmemory_profile_mcp_servers
+        | difference(composition_hermes_mcp_servers.keys()) | length == 0
     fail_msg: >-
       composition_hermes_agentmemory_profile needs a lowercase profile
       name, multiplex mode (composition_hermes_multiplex_profiles: true -
       registering a second profile makes v1.0.8 multiplex-only regardless),
-      Ansible-managed config, and the shared secret
-      (composition_hermes_agentmemory_secret).
+      Ansible-managed config, the shared secret
+      (composition_hermes_agentmemory_secret), and an allowlist of names
+      that all exist in composition_hermes_mcp_servers.
   when: state | default('present') == 'present' and composition_hermes_agentmemory_profile | length > 0
 
 # Before the MCP env-file delivery below (it discovers profile
@@ -724,6 +729,23 @@
     and not _hermes_am_plugin.stat.exists
   notify: Restart Hermes
 
+# The profile copies the allowlisted root servers verbatim (full tool
+# surface); their ${VAR} placeholders resolve from the profile's .env,
+# which the generic routed-profile delivery below already populates.
+# The merge keeps key order: allowlist, then the trimmed agentmemory
+# shim entry - explicit last, so the shim always wins its own key.
+- name: Collect the profile's allowlisted MCP servers
+  ansible.builtin.set_fact:
+    _hermes_am_extra_servers: >-
+      {{ composition_hermes_mcp_servers
+         | dict2items
+         | selectattr('key', 'in', composition_hermes_agentmemory_profile_mcp_servers)
+         | items2dict }}
+  no_log: true
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_agentmemory_profile | length > 0
+
 # The profile config is HERMES-seeded at create time (model block copied
 # from the launch profile, the image's own _config_version, default
 # plugins stamped) and stays Hermes-owned beyond the keys below - the
@@ -763,7 +785,8 @@
       # of this profile. Credentials resolve from the profile's .env -
       # the ${ENVVAR} placeholders are never written here.
       mcp_servers: >-
-        {{ _hermes_am_seed.get('mcp_servers', {}) | combine({
+        {{ _hermes_am_seed.get('mcp_servers', {}) | combine(
+             _hermes_am_extra_servers) | combine({
           'agentmemory': {
             'command': 'npx',
             'args': ['-y', '@agentmemory/mcp@' ~ composition_hermes_agentmemory_shim_version],

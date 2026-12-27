@@ -525,6 +525,12 @@ composition_hermes_beszel: true
 composition_hermes_agentmemory_profile: coding
 composition_hermes_agentmemory_project: awfulwoman
 composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - AgentMemory', 'secret') }}"
+# The coding profile also gets named root servers verbatim (full tool
+# surface) - the deploy tools, web search and the stealth browser. devops
+# stays launch-profile-only: its issue-write surface is the one grant not
+# wanted here (read-only Semaphore tools included, write side not).
+# Their tokens already ride the generic routed-profile .env delivery.
+composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofox-browser]
 
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).

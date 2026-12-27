@@ -350,6 +350,12 @@ config is never merged into it):
   plugins into the profile's own home - profiles are independent
   islands, so that state belongs to the profile and the role leaves it
   alone).
+- Root mcp_servers entries named in
+  `composition_hermes_agentmemory_profile_mcp_servers` are copied into the
+  profile's own `mcp_servers` verbatim (full tool surface) - the deploy
+  tools, search and browser, scoped per host. The merge keeps key order so
+  the trimmed agentmemory shim entry always wins its own key; placeholder
+  values resolve through the profile's `.env` (generic delivery below).
 - `AGENTMEMORY_URL` / `AGENTMEMORY_SECRET` written into the profile's
   `.env` (0600, `no_log`) from
   `composition_hermes_agentmemory_url` (domain-relative default) and
