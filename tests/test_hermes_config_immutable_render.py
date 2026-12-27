@@ -16,6 +16,8 @@ rendering the key is the byte-stability pin that keeps the deployed bytes
 identical with what the boot holds and stops the restart churn. The
 ${ENVVAR} values under multiplex are delivered into the profile env files
 by the role's tasks; see tests/test_hermes_mcp_env_delivery.py.
+Stable-render tests cover hosts that deploy hermes; agatha's hermes-jarvis
+instance is retired (teardown #672) and deploys nothing.
 """
 
 import re
@@ -25,7 +27,6 @@ REPO = Path(__file__).resolve().parents[1]
 TEMPLATE = REPO / "roles/composition-hermes/templates/config.yaml.j2"
 DEFAULTS = REPO / "roles/composition-hermes/defaults/main.yaml"
 HERMES_HOSTS = [
-    REPO / "inventory/host_vars/minipc-8gb-agatha/core.yaml",
     REPO / "inventory/host_vars/server-64gb-storage/core.yaml",
 ]
 
