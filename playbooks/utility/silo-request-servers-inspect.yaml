@@ -1,0 +1,93 @@
+# Read-only: show how Silo's request servers are set up, so Radarr and Sonarr
+# can be added with the right plugin, capability and config keys.
+#
+#   path:  utility/silo-request-servers-inspect
+#   limit: ["server-64gb-storage"]
+#
+# Prints, through Silo's admin API on the host: the request settings, the
+# routing mode, the installed plugins that can fulfil requests
+# (request_router.v1) with the settings each declares, and the request servers
+# already added. Nothing is changed. The admin API key is never printed; the
+# server list carries no keys either (has_api_key only).
+
+- name: Inspect Silo's request servers
+  hosts: infra
+  gather_facts: false
+  vars:
+    # Silo's composition root and local API port on server-64gb-storage, the
+    # only host running silo (role defaults are out of scope for a utility
+    # play, as in silo-link-identity).
+    _silo_root: /fastpool/compositions/silo
+    _silo_api: "http://127.0.0.1:8090"
+
+  tasks:
+    - name: Read Silo's admin API key from the composition root
+      ansible.builtin.slurp:
+        src: "{{ _silo_root }}/.admin-api-key"
+      register: _silo_admin_key
+      no_log: true
+
+    - name: Set the Silo admin bearer token
+      ansible.builtin.set_fact:
+        _silo_headers:
+          Authorization: "Bearer {{ _silo_admin_key.content | b64decode | trim }}"
+      no_log: true
+
+    - name: Read the request settings
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/request-settings"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _settings
+      no_log: true
+
+    - name: Read the routing mode
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/request-routing"
+        headers: "{{ _silo_headers }}"
+        status_code: [200, 404]
+      register: _routing
+      no_log: true
+
+    - name: Read the request capabilities
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/requests/capabilities"
+        headers: "{{ _silo_headers }}"
+        status_code: [200, 404]
+      register: _capabilities
+      no_log: true
+
+    - name: List the installed plugins
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/plugins/installations"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _installations
+      no_log: true
+
+    - name: List the request servers already added
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/request-integrations"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _integrations
+      no_log: true
+
+    - name: Show the request settings and routing
+      ansible.builtin.debug:
+        msg:
+          settings: "{{ _settings.json }}"
+          routing: "{{ _routing.json | default({}) }}"
+          capabilities: "{{ _capabilities.json | default({}) }}"
+
+    # Installations list global configuration values for public fields only
+    # and the names of configured secrets, never their values. A
+    # request_router.v1 capability carries the config fields a server of that
+    # type takes (its plugin_config keys) and whether it needs a URL or key.
+    - name: Show the installed plugins
+      ansible.builtin.debug:
+        msg: "{{ _installations.json }}"
+
+    - name: Show the request servers already added
+      ansible.builtin.debug:
+        msg: "{{ _integrations.json }}"
