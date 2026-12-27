@@ -161,6 +161,18 @@ composition_silo_request_servers:
     root_folder: /data/shows
     quality_profile: HD-1080p
 
+# Scheduled TV channels (Admin > Live): linear channels that play library
+# movies and episodes together in the order a rule gives, from the current point
+# in a looping schedule (viewers tune in; they cannot pick or resume an
+# episode). With the flag on, the role turns TV on and creates each channel
+# below once, by name, through the admin API (tasks/tv-channels.yaml); an
+# existing channel is left alone. Each entry takes name, schedule_rule (the
+# body of Silo's schedule-rule write: sources, filter, ordering, episodes),
+# optionally color, and min_titles (the rule must select at least that many
+# movies and series, or nothing is created).
+composition_silo_tv: false
+composition_silo_tv_channels: []
+
 # Libraries created after first start. host_path is checked on the host; path
 # is the container path Silo stores. Missing host paths are skipped, and the
 # job log lists the folders that are present. The Audiobooks entry is part of

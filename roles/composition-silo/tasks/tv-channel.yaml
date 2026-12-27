@@ -1,0 +1,65 @@
+# code: language=ansible
+
+# One scheduled TV channel (see tv-channels.yaml). Expects _silo_tv_channel:
+# name, schedule_rule and optionally color and min_titles.
+
+- name: "{{ _silo_tv_channel.name }}: already exists"
+  ansible.builtin.debug:
+    msg: "{{ _silo_tv_channel.name }} is already a TV channel in Silo; left as it is."
+  when: _silo_tv_channel.name in (_silo_tv_existing.json['items'] | map(attribute='name') | list)
+
+- name: "{{ _silo_tv_channel.name }}: create it"
+  when: _silo_tv_channel.name not in (_silo_tv_existing.json['items'] | map(attribute='name') | list)
+  block:
+    # Stores nothing: counts what the rule selects, so a rule that matches
+    # nothing (or is refused with a 422 naming the bad member) stops here and
+    # creates no empty channel.
+    - name: Count what the rule would play
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/tv/schedule-rule-preview"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body: "{{ _silo_tv_channel.schedule_rule | combine({'count_only': true}) }}"
+        status_code: 200
+      register: _silo_tv_preview
+      no_log: true
+
+    - name: Check the rule selects enough titles
+      ansible.builtin.assert:
+        that: _silo_tv_preview.json.title_count >= (_silo_tv_channel.min_titles | default(1))
+        fail_msg: >-
+          {{ _silo_tv_channel.name }}: the rule selects
+          {{ _silo_tv_preview.json.movie_count | default(0) }} movies and
+          {{ _silo_tv_preview.json.series_count | default(0) }} series, fewer
+          than the {{ _silo_tv_channel.min_titles | default(1) }} titles
+          expected. Nothing was created.
+        quiet: true
+
+    - name: Create the channel with its rule
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/tv/channels"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body: >-
+          {{ {'name': _silo_tv_channel.name,
+              'enabled': true,
+              'auto_number': true,
+              'schedule_rule': _silo_tv_channel.schedule_rule}
+             | combine({'color': _silo_tv_channel.color} if _silo_tv_channel.color is defined else {}) }}
+        status_code: [200, 201]
+        timeout: 90
+      register: _silo_tv_created
+      no_log: true
+
+    - name: "{{ _silo_tv_channel.name }}: report the new channel"
+      ansible.builtin.debug:
+        msg: >-
+          Created TV channel {{ _silo_tv_channel.name }}
+          (number {{ _silo_tv_created.json.channel.number | default(_silo_tv_created.json.number | default('none')) }}):
+          {{ _silo_tv_preview.json.movie_count }} movies and
+          {{ _silo_tv_preview.json.series_count }} series selected;
+          warnings {{ _silo_tv_created.json.warnings | default([]) }}.

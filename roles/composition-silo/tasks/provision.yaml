@@ -585,3 +585,10 @@
   when:
     - _silo_bearer is defined
     - composition_silo_requests | bool
+
+# Scheduled TV channels (see tv-channels.yaml).
+- name: Configure Silo TV channels
+  ansible.builtin.include_tasks: tv-channels.yaml
+  when:
+    - _silo_bearer is defined
+    - composition_silo_tv | bool
