@@ -1,0 +1,38 @@
+# The three generated fields on the self-hosted Healthchecks item, all made
+# inside 1Password so no value is ever seen or logged:
+#
+#   secret key       Django's SECRET_KEY: signs sessions, and keys the hash of
+#                    the API key. Changing it signs everyone out; the next
+#                    deploy sets the API key again.
+#   admin password   the first account's password. The role sets it on every
+#                    deploy, so changing it here and redeploying works.
+#   api key secret   the random part of the project's API key. The key itself
+#                    is `hcw_` plus this value, which Healthchecks requires.
+#                    Letters and digits only, as the app expects.
+#
+# Not the same as `External - Healthchecks`, which holds the hosted account's
+# key and stays until the cut-over is done.
+#
+# Apply is additive: an existing field is left alone, so re-running is safe.
+#
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=healthchecks-app
+provision_items:
+  - title: "App - Healthchecks"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - label: secret key
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 64
+      - label: admin password
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 40
+      - label: api key secret
+        type: concealed
+        generate: on_create
+        recipe:
+          length: 28

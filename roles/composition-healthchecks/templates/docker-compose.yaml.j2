@@ -1,0 +1,32 @@
+# code: language=ansible
+name: "{{ composition_name }}"
+services:
+  healthchecks:
+    container_name: healthchecks
+    image: healthchecks/healthchecks:v5.1
+    restart: unless-stopped
+    user: "{{ composition_healthchecks_uid }}:{{ composition_healthchecks_uid }}"
+    env_file: .environment_vars
+    ports:
+      # Loopback for this host's health check; the tailnet address for pings
+      # and API calls from the other hosts.
+      - "127.0.0.1:{{ composition_healthchecks_port }}:8000"
+      - "{{ host_tailscale_ipv4 }}:{{ composition_healthchecks_port }}:8000"
+    volumes:
+      - "{{ composition_config }}/data:/data"
+      - "{{ composition_config }}/bootstrap.py:/opt/healthchecks/bootstrap_infra.py:ro"
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.healthchecks.rule=Host(`{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}`)"
+      - "traefik.http.routers.healthchecks.tls=true"
+{% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
+      - "traefik.http.routers.healthchecks.tls.certresolver=letsencrypt"
+{% endif %}
+      - "traefik.http.services.healthchecks.loadbalancer.server.port=8000"
+    networks:
+      - "{{ default_docker_network }}"
+
+networks:
+  "{{ default_docker_network }}":
+    external: true

@@ -1,0 +1,21 @@
+TZ="Europe/Berlin"
+DEBUG="False"
+SITE_ROOT="{{ composition_healthchecks_site_root }}"
+SITE_NAME="{{ composition_healthchecks_site_name }}"
+ALLOWED_HOSTS="{{ composition_healthchecks_allowed_hosts | join(',') }}"
+SECRET_KEY="{{ composition_healthchecks_secret_key }}"
+# One SQLite file in the mounted data directory.
+DB="sqlite"
+DB_NAME="/data/hc.sqlite"
+# The account is made by the role. Nobody else signs up.
+REGISTRATION_OPEN="False"
+# Traefik terminates TLS and sets this header. Without it the login form fails
+# with a CSRF error.
+SECURE_PROXY_SSL_HEADER="HTTP_X_FORWARDED_PROTO,https"
+EMAIL_HOST="{{ composition_healthchecks_smtp_host }}"
+EMAIL_PORT="{{ composition_healthchecks_smtp_port }}"
+EMAIL_HOST_USER="{{ composition_healthchecks_smtp_user }}"
+EMAIL_HOST_PASSWORD="{{ composition_healthchecks_smtp_password }}"
+EMAIL_USE_TLS="{{ 'False' if composition_healthchecks_smtp_port | int == 465 else 'True' }}"
+EMAIL_USE_SSL="{{ 'True' if composition_healthchecks_smtp_port | int == 465 else 'False' }}"
+DEFAULT_FROM_EMAIL="{{ composition_healthchecks_from_email }}"

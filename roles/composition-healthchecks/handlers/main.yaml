@@ -1,0 +1,7 @@
+# Restart by container name, not by compose project. Handlers run at the end
+# of the play, after every other composition has set its own composition_root,
+# so a project_src here can point at the wrong composition.
+- name: Restart Healthchecks
+  community.docker.docker_container:
+    name: healthchecks
+    restart: true

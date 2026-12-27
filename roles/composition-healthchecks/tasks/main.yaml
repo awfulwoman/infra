@@ -1,0 +1,120 @@
+# code: language=ansible
+
+# ----------------------------
+# Remove composition (state: absent)
+# ----------------------------
+
+# The data directory is left in place: it holds every check and its history.
+- name: Stop and remove Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: absent
+    remove_orphans: true
+  ignore_errors: true
+  when: state == 'absent'
+
+# ----------------------------
+# Core tasks
+# ----------------------------
+
+- name: Create compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: state == 'present'
+
+- name: Create data directory
+  become: true
+  ansible.builtin.file:
+    path: "{{ composition_config }}/data"
+    state: directory
+    owner: "{{ composition_healthchecks_uid }}"
+    group: "{{ composition_healthchecks_uid }}"
+    mode: "0700"
+  when: state == 'present'
+
+- name: Create environment file
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: state == 'present'
+  notify: Restart Healthchecks
+
+- name: Deploy account bootstrap script
+  ansible.builtin.copy:
+    src: bootstrap.py
+    dest: "{{ composition_config }}/bootstrap.py"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: state == 'present'
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    build: never
+    pull: missing
+    remove_orphans: true
+  when: state == 'present'
+  notify: Restart Traefik
+
+# ----------------------------
+# Wait for the app, then set up the account
+# ----------------------------
+
+# A changed environment file restarts the container through a handler. Run it
+# now: the API key is hashed with SECRET_KEY, so the account step below must
+# talk to a container that already has the current one.
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the app
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ composition_healthchecks_port }}/api/v3/status/"
+    status_code: 200
+  register: _healthchecks_health
+  until: _healthchecks_health.status | default(0) == 200
+  retries: 30
+  delay: 5
+  failed_when: false
+  when: state == 'present'
+
+- name: Fail when the app never answers
+  ansible.builtin.fail:
+    msg: >-
+      Healthchecks did not answer on 127.0.0.1:{{ composition_healthchecks_port }}.
+      Check `docker logs healthchecks` on the host.
+  when:
+    - state == 'present'
+    - _healthchecks_health.status | default(0) != 200
+
+# Makes the first account on a new instance, then keeps its password and the
+# project's API key in line with 1Password. The script prints CHANGED or
+# UNCHANGED.
+- name: Set up the account and the API key
+  community.docker.docker_container_exec:
+    container: healthchecks
+    argv:
+      - python
+      - manage.py
+      - shell
+      - -c
+      - "exec(open('/opt/healthchecks/bootstrap_infra.py').read())"
+    env:
+      HC_ADMIN_EMAIL: "{{ composition_healthchecks_admin_email }}"
+      HC_ADMIN_PASSWORD: "{{ composition_healthchecks_admin_password }}"
+      HC_API_KEY: "{{ composition_healthchecks_api_key }}"
+      HC_PROJECT_NAME: "{{ composition_healthchecks_project_name }}"
+    chdir: /opt/healthchecks
+  register: _healthchecks_bootstrap
+  changed_when: "'UNCHANGED' not in _healthchecks_bootstrap.stdout"
+  failed_when: _healthchecks_bootstrap.rc != 0
+  no_log: true
+  when: state == 'present'

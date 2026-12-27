@@ -87,6 +87,11 @@ zfs:
           # Agent fingerprint and cache; rebuilt on the next start.
           beszel-agent:
             policy: none
+          # Checks, ping history and the account. Ansible recreates the
+          # checks by name, so a local snapshot is enough to roll back a bad
+          # upgrade; the history is not worth replicating.
+          healthchecks:
+            policy: low
 
 
 # -------------------------------------------------------------------
@@ -116,6 +121,11 @@ compositions:
   # Host metrics for the hub on camina; registers itself with the hub's
   # universal token.
   - beszel-agent
+  # Self-hosted Healthchecks: the dead-man's switches for the snapshot runs,
+  # backups, certificates and Playrunner. Registers `healthchecks`; run
+  # infra-named on bertha after the first deploy. Pings and API calls use
+  # this host's tailnet address, so nothing else needs to resolve the name.
+  - healthchecks
 
 # -------------------------------------------------------------------
 # ZFS POLICY
