@@ -1,0 +1,16 @@
+# Creates the per-caller /mcp bearer tokens for the mcp-obsidian server, split
+# out of mcp-knowledge. Fields are generated inside 1Password, so no value is
+# ever seen or logged. Standalone spec, like mcp-knowledge's and mcp-email's:
+# apps.yaml cannot be applied wholesale (infra#498). The vault is a bind-mount,
+# so the server holds no backend credential.
+provision_items:
+  - title: "App - MCP Obsidian"
+    category: secure_note
+    tags: [app, ansible]
+    fields:
+      - { label: mcp token opencode, type: concealed, generate: on_create }
+      - { label: mcp token claude, type: concealed, generate: on_create }
+      - { label: mcp token hermes, type: concealed, generate: on_create }
+      # Bubbles (the secretary profile) gets her own token so the usage log
+      # names her calls apart from the other Hermes profiles.
+      - { label: mcp token bubbles, type: concealed, generate: on_create }
