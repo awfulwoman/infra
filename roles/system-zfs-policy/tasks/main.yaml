@@ -78,6 +78,8 @@
       community.healthchecksio.checks:
         state: present
         api_key: "{{ system_zfs_policy_healthchecksio_api_key }}"
+        management_api_base_url: "{{ system_zfs_policy_healthchecksio_api_url }}"
+        ping_api_base_url: "{{ system_zfs_policy_healthchecksio_ping_url }}"
         name: "{{ inventory_hostname }} - ZFS snapshots"
         unique: ["name"]
         tags:
@@ -92,7 +94,7 @@
 
     - name: Set HC snapshot ping URL fact
       ansible.builtin.set_fact:
-        system_zfs_policy_hc_ping_url: "https://hc-ping.com/{{ _hc_snapshot_check.uuid }}"
+        system_zfs_policy_hc_ping_url: "{{ system_zfs_policy_healthchecksio_ping_url }}/{{ _hc_snapshot_check.uuid }}"
       when: _hc_snapshot_check.uuid is defined and _hc_snapshot_check.uuid is not false
 
 - name: Deploy snapshot services

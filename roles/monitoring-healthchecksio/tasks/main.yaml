@@ -5,6 +5,8 @@
       community.healthchecksio.checks:
         state: present
         api_key: "{{ healthchecks_api_key }}"
+        management_api_base_url: "{{ healthchecks_api_url }}"
+        ping_api_base_url: "{{ healthchecks_ping_url }}"
         name: "{{ monitoring_healthchecksio_name }}"
         unique: ["name"]
         tags:
@@ -25,6 +27,8 @@
       community.healthchecksio.ping:
         state: present
         api_key: "{{ healthchecks_api_key }}"
+        management_api_base_url: "{{ healthchecks_api_url }}"
+        ping_api_base_url: "{{ healthchecks_ping_url }}"
         signal: "{{ monitoring_healthchecksio_ping_type }}"
         uuid: "{{ healthchecksio_check.uuid }}"
       when: healthchecksio_check is defined and healthchecksio_check.uuid is defined and healthchecksio_check.uuid is not false

@@ -5,8 +5,18 @@ tailscale_oauth_client_secret: "{{ lookup('onepassword_connect', 'External - Tai
 tailscale_node_tags:
   - tag:auto-generated
 
-# healthchecks.io read-write API key, read from 1Password when a task uses it (infra#335).
-healthchecks_api_key: "{{ lookup('onepassword_connect', 'External - Healthchecks', 'api key rw') }}"
+# Healthchecks: one self-hosted instance on agatha (composition-healthchecks).
+# Checks are made and pinged over the tailnet address, which needs no DNS answer
+# and no certificate and which every host can reach; public01 cannot resolve
+# the private name. The port must stay in step with
+# `composition_healthchecks_port` in that role.
+healthchecks_api_key: "hcw_{{ lookup('onepassword_connect', 'App - Healthchecks', 'api key secret') }}"
+healthchecks_api_url: "http://{{ hostvars['minipc-8gb-agatha'].host_tailscale_ipv4 }}:8000/api/v3"
+# No trailing slash. A check's ping URL is this plus `/<uuid>`.
+healthchecks_ping_url: "http://{{ hostvars['minipc-8gb-agatha'].host_tailscale_ipv4 }}:8000/ping"
+# The old hosted healthchecks.io account. Nothing makes checks there now; the
+# key stays for the heartbeat that watches the self-hosted instance (next PR).
+healthchecks_hosted_api_key: "{{ lookup('onepassword_connect', 'External - Healthchecks', 'api key rw') }}"
 
 # Whether Gatus should monitor this host: its SSH liveness check, and the
 # service checks derived from its compositions. True everywhere by default;

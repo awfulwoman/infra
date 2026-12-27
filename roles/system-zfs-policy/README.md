@@ -197,7 +197,8 @@ Find all variables in `defaults/main.yaml`:
 | `system_zfs_policy_timer_prune` | `*:30` | Prune timer schedule |
 | `system_zfs_policy_timer_cache` | `*:0/5` | Report-cache refresh schedule |
 | `system_zfs_policy_healthchecksio_enabled` | `false` | Create a dead-man's-switch check per host and ping it after each successful snapshot run |
-| `system_zfs_policy_healthchecksio_api_key` | `{{ healthchecks_api_key }}` | healthchecks.io API key |
+| `system_zfs_policy_healthchecksio_api_key` | `{{ healthchecks_api_key }}` | Healthchecks API key |
+| `system_zfs_policy_healthchecksio_api_url`, `_ping_url` | `{{ healthchecks_api_url }}`, `{{ healthchecks_ping_url }}` | Where checks are made and pinged. The ping URL is used by the snapshot services on this host |
 | `system_zfs_policy_mqtt_enabled` | `false` | Publish snapshot staleness and pool capacity to MQTT after each cache update |
 | `system_zfs_policy_mqtt_snapshots_enabled` | `true` | Include snapshot staleness and refresh the snapshot cache when MQTT publishing is enabled; `false` publishes pool capacity only |
 | `system_zfs_policy_mqtt_host` | `mqtt.{{ domainname_infra }}` | MQTT broker |
@@ -206,7 +207,7 @@ Find all variables in `defaults/main.yaml`:
 
 ## Monitoring
 
-- **healthchecks.io** (`system_zfs_policy_healthchecksio_enabled`): creates one dead-man's-switch check named `<host> - ZFS snapshots` and pings it after each successful snapshot run. Enabled on every host that runs this role.
+- **Healthchecks** (`system_zfs_policy_healthchecksio_enabled`): creates one dead-man's-switch check named `<host> - ZFS snapshots` and pings it after each successful snapshot run. Enabled on every host that runs this role.
 - **MQTT** (`system_zfs_policy_mqtt_enabled`): the report script publishes per-dataset staleness (and Home Assistant discovery payloads) to the broker at `mqtt.{{ domainname_infra }}`. A dataset counts as stale when its newest snapshot is more than `system_zfs_policy_stale_threshold_multiplier` times its policy interval.
 - **Pool capacity over MQTT**: the same run publishes one `sensor.<host>_<pool>_capacity` per pool, from `zpool list`. The state is the used percentage; `size_bytes`, `allocated_bytes`, `free_bytes`, `used_percent`, `free_percent` and `health` are attributes of the retained state message on `<prefix>/<host>/pools/<pool>`. The sensor is attached to the host's device, so HA shows it as "<host> <pool> Capacity".
 
