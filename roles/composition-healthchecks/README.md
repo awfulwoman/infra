@@ -54,6 +54,7 @@ Healthchecks stores only a hash of the API key. Changing `secret key` signs ever
 | `composition_healthchecks_allowed_hosts` | DNS name, tailnet address, loopback | Names the app answers to |
 | `composition_healthchecks_smtp_*`, `_from_email` | The personal mailbox | Outgoing mail |
 | `composition_healthchecks_api_key` | `hcw_` + the 1Password field | The key the roles use |
+| `composition_healthchecks_heartbeat`, `_heartbeat_interval`, `_heartbeat_timeout`, `_heartbeat_grace` | `true`, `300`, `600`, `300` | The hosted-account heartbeat, in seconds |
 
 ## Data
 
@@ -80,7 +81,18 @@ Every host that runs one of these roles must reach agatha's tailnet address on p
 
 Gatus checks `/api/v3/status/`. That endpoint returns 200 only when the app can read its database.
 
-Nothing watches this instance from outside. If agatha stops, no alert arrives. Keep one check on the hosted account that this instance pings, so that a silent instance raises an alert.
+## Heartbeat
+
+A Healthchecks instance cannot alert about its own death, so the hosted healthchecks.io account watches it (`composition_healthchecks_heartbeat`, on by default).
+
+- The role makes one check on the hosted account, `<host> - Healthchecks instance`. It expects a ping every 10 minutes and alerts after 5 more. It is attached to the account's **email** integrations only, by id, so other integrations on the account are not used.
+- A systemd timer on this host (`healthchecks-heartbeat.timer`, every 5 minutes) runs `/usr/local/bin/healthchecks-heartbeat`. If the local `/api/v3/status/` answers, which needs a working database, it pings the hosted check. If not, it sends the `/fail` ping, which alerts at once.
+- If agatha, its network or the timer stops, the pings stop and the hosted account alerts when the period and grace run out.
+- The ping URL is in `/etc/healthchecks-heartbeat.env`, mode `0600`, owned by root.
+- If the hosted account cannot be reached during a deploy, the role prints a warning and continues. The timer and check from an earlier run keep working.
+- `state: absent` stops the timer and leaves the hosted check in place.
+
+It tests the instance and its database. It does not test that mail leaves the instance.
 
 ## Deploy
 
