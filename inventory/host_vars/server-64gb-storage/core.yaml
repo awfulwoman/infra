@@ -501,7 +501,7 @@ composition_hermes_knuspr_proxy: false
 # below. Bump _agent_skills_version to re-pull the skills' current content.
 composition_hermes_agent_skills: true
 composition_hermes_agent_skills_profiles: [coding]
-composition_hermes_agent_skills_version: "1"
+composition_hermes_agent_skills_version: "2" # 1→2: awfulwoman-beszel went scriptless (agents dec6e5e); --refresh once
 composition_hermes_beszel: true
 # The URL defaults to https://beszel.{{ domainname_infra }}; the email and
 # password come from the shared hub account (group_vars beszel_agent_email,
