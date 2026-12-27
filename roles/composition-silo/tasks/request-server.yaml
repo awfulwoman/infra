@@ -1,0 +1,104 @@
+# code: language=ansible
+
+# One Radarr or Sonarr request server (see requests.yaml). Expects
+# _silo_request_server (name, kind, base_url, local_url, root_folder,
+# quality_profile).
+
+- name: "{{ _silo_request_server.name }}: skip when Silo already has this server"
+  ansible.builtin.debug:
+    msg: >-
+      {{ _silo_request_server.name }} already exists in Silo (id
+      {{ _existing.id }}, last check {{ _existing.last_check_status | default('unknown') }});
+      left as it is.
+  vars:
+    _existing: >-
+      {{ (_silo_request_servers.json['items']
+          | selectattr('name', 'equalto', _silo_request_server.name) | list | first) }}
+  when: >-
+    (_silo_request_servers.json['items']
+     | selectattr('name', 'equalto', _silo_request_server.name) | list | length) > 0
+
+- name: "{{ _silo_request_server.name }}: create it"
+  when: >-
+    (_silo_request_servers.json['items']
+     | selectattr('name', 'equalto', _silo_request_server.name) | list | length) == 0
+  block:
+    - name: Read the API key from the app's config.xml
+      ansible.builtin.slurp:
+        src: "{{ composition_silo_arr_config_root }}/{{ _silo_request_server.kind }}/config.xml"
+      register: _silo_arr_config
+      no_log: true
+
+    - name: Set the app's API key
+      ansible.builtin.set_fact:
+        _silo_arr_key: "{{ _silo_arr_config.content | b64decode | regex_search('<ApiKey>([^<]+)</ApiKey>', '\\1') | first }}"
+      no_log: true
+
+    - name: Ask the app for its root folders
+      ansible.builtin.uri:
+        url: "{{ _silo_request_server.local_url }}/api/v3/rootfolder"
+        headers:
+          X-Api-Key: "{{ _silo_arr_key }}"
+        status_code: 200
+      register: _silo_arr_roots
+      no_log: true
+
+    - name: Ask the app for its quality profiles
+      ansible.builtin.uri:
+        url: "{{ _silo_request_server.local_url }}/api/v3/qualityprofile"
+        headers:
+          X-Api-Key: "{{ _silo_arr_key }}"
+        status_code: 200
+      register: _silo_arr_profiles
+      no_log: true
+
+    - name: Check the root folder and quality profile exist in the app
+      ansible.builtin.assert:
+        that:
+          - _silo_request_server.root_folder | regex_replace('/+$', '')
+            in (_silo_arr_roots.json | map(attribute='path') | map('regex_replace', '/+$', '') | list)
+          - _silo_request_server.quality_profile in (_silo_arr_profiles.json | map(attribute='name') | list)
+        fail_msg: >-
+          {{ _silo_request_server.name }}: the app has root folders
+          {{ _silo_arr_roots.json | map(attribute='path') | list }} and quality
+          profiles {{ _silo_arr_profiles.json | map(attribute='name') | list }};
+          {{ _silo_request_server.root_folder }} /
+          {{ _silo_request_server.quality_profile }} is not among them.
+        quiet: true
+
+    - name: Add the request server to Silo
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/request-integrations"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body:
+          name: "{{ _silo_request_server.name }}"
+          enabled: true
+          capability_id: "{{ _silo_request_plugin_capability }}"
+          installation_id: "{{ _silo_request_plugin_install_id }}"
+          base_url: "{{ _silo_request_server.base_url }}"
+          api_key_ref: "{{ _silo_arr_key }}"
+          supported_media_types: "{{ ['movie'] if _silo_request_server.kind == 'radarr' else ['series'] }}"
+          plugin_config: >-
+            {{ {'service_kind': _silo_request_server.kind,
+                'root_folder': _silo_request_server.root_folder,
+                'quality_profile_id': (_silo_arr_profiles.json
+                                       | selectattr('name', 'equalto', _silo_request_server.quality_profile)
+                                       | map(attribute='id') | first),
+                'is_default': true,
+                'search_on_add': true}
+               | combine({'minimum_availability': 'released'} if _silo_request_server.kind == 'radarr' else
+                         {'monitor': 'all', 'series_type': 'standard', 'season_folder': true}) }}
+        status_code: [200, 201]
+      register: _silo_request_server_created
+      no_log: true
+
+    - name: "{{ _silo_request_server.name }}: report the new server"
+      ansible.builtin.debug:
+        msg: >-
+          Added {{ _silo_request_server.name }} to Silo requests (id
+          {{ _silo_request_server_created.json.id }}, last check
+          {{ _silo_request_server_created.json.last_check_status | default('not run') }}
+          {{ _silo_request_server_created.json.last_check_error | default('') }}).

@@ -456,6 +456,11 @@ composition_silo_smtp: true
 # embedding; see roles/composition-silo/defaults/main.yaml before changing it.
 composition_silo_embeddings: true
 
+# Silo's own requests, fulfilled by Radarr and Sonarr (composition-downloads on
+# this host) through the Sonarr/Radarr request plugin from the Approved
+# community catalog. See roles/composition-silo/README.md.
+composition_silo_requests: true
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,

@@ -578,3 +578,10 @@
       The admin password is in {{ composition_root }}/.admin-password (0600);
       the automation API key is in {{ composition_root }}/.admin-api-key (0600).
   when: _silo_setup_result is defined or _silo_api_key_file.stat.exists
+
+# Radarr and Sonarr as request servers (see requests.yaml).
+- name: Configure Silo request servers
+  ansible.builtin.include_tasks: requests.yaml
+  when:
+    - _silo_bearer is defined
+    - composition_silo_requests | bool
