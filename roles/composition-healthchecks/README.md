@@ -70,6 +70,8 @@ Healthchecks stores only a hash of the API key. Changing `secret key` signs ever
 
 `composition-playrunner` does not use it: the Playrunner app only pings `https://hc-ping.com`, so its checks stay on the hosted healthchecks.io account.
 
+Every check these roles make is given the account's email integration (`channels: "*"`), so a missed ping emails `composition_healthchecks_admin_email`. Without it a check only changes colour in the web UI.
+
 A check stays `new`, and does not alert, until its first ping.
 
 Every host that runs one of these roles must reach agatha's tailnet address on port 8000. If agatha is down, the tasks that make checks fail on those hosts.
