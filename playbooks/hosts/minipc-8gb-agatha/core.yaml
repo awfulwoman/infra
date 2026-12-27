@@ -1,4 +1,4 @@
-- name: Agatha — Hermes Agent host
+- name: Agatha — Syncthing vault replica
   hosts: minipc-8gb-agatha
   roles:
   - role: preflight-onepassword
