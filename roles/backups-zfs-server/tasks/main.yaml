@@ -38,6 +38,8 @@
         schedule: "{{ (backups_zfs_server_cron_minute | int + (groups[backups_zfs_server_pull_group].index(item) * backups_zfs_server_cron_stagger_minutes | int)) % 60 }} {{ backups_zfs_server_cron_hour }} * * *"
         grace: 93600
         tz: Europe/Berlin
+        # Alert by email: without an integration a missed ping alerts nobody.
+        channels: "*"
       loop: "{{ groups[backups_zfs_server_pull_group] }}"
       register: _hc_pull_checks
 

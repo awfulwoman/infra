@@ -89,6 +89,8 @@
         schedule: "0 8 * * *"
         grace: 86400 # one day
         tz: Europe/Berlin
+        # Alert by email: without an integration a missed ping alerts nobody.
+        channels: "*"
       register: public_dns_healthcheck
 
     - name: Ping Healthchecks.io
