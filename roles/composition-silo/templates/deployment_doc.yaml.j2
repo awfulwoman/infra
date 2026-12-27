@@ -4,6 +4,7 @@
 # owned by the document and is read-only in the admin UI until ownership is
 # released with a document that names it no more.
 apiVersion: 1
+{% if composition_silo_oidc | bool %}
 plugins:
   # Official OpenID Connect Sign-in plugin. No version pin: the current catalog
   # release is installed and the installation's update policy applies. This is
@@ -37,3 +38,14 @@ plugins:
       # callback instead; the document pins the stable one on installs where
       # no numbered URI exists.
       callback: stable
+{% endif %}
+{% if composition_silo_embeddings | bool %}
+# Embeddings for recommendations and semantic search. An OpenAI-compatible
+# endpoint on the LAN needs no key. SILO_RECOMMENDATIONS_PROVIDER names this id.
+ai_providers:
+  {{ composition_silo_embeddings_provider_id }}:
+    type: custom
+    name: "{{ composition_silo_embeddings_provider_name }}"
+    base_url: "{{ composition_silo_embeddings_base_url }}"
+    capabilities: [embeddings]
+{% endif %}

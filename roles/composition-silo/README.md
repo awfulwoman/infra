@@ -220,6 +220,38 @@ email from **Admin > Integrations > Email** after the first deploy, and check
 that the **Email** channel is on under **Admin > Integrations > Notifications**.
 Emails link back through the Public URL, which the role already sets.
 
+## Recommendations and embeddings
+
+Set `composition_silo_embeddings: true` to give Silo an embedding model for
+**For You** rows and semantic search. The role:
+
+- declares an OpenAI-compatible provider (`composition_silo_embeddings_provider_id`,
+  `ollama-malcolm`) under `ai_providers` in the deployment document, pointing
+  at `composition_silo_embeddings_base_url` (default `llm_default_openai_uri`,
+  Ollama on malcolm through Traefik; no key);
+- sets `SILO_RECOMMENDATIONS_ENABLED`, `SILO_RECOMMENDATIONS_PROVIDER` and
+  `SILO_RECOMMENDATIONS_MODEL` (`composition_silo_embeddings_model`,
+  default `nomic-embed-text`, 768 dimensions) in `.environment_vars`.
+
+The provider, model and enable switch then show as read-only on
+**Admin > Integrations > Recommendations**; the provider is read-only on
+**Admin > Integrations > AI Services**. Silo does not start if the provider is
+not connected or does not serve embeddings, which is the check that the
+declaration works. The deployment document is shared with single sign-on: it
+is rendered and mounted when either `composition_silo_oidc` or
+`composition_silo_embeddings` is on, and each owns only its own section.
+
+**The model locks after the first successful embedding.** Changing it later
+means "Reset embeddings", which deletes every embedding, personal
+recommendation row and taste profile. The model must be pulled on malcolm
+(`system_ollama_models`); `embeddinggemma` is pulled there but does not load on
+that Ollama, so `nomic-embed-text` is the working choice.
+
+After the first deploy, in **Admin > Integrations > Recommendations**: choose
+**Check Connection** (it must report 768 dimensions), then in **Job status**
+run **Embeddings**, and once it finishes **Taste Profiles**, **Co-Watch
+Matrix** and **Recommendations**, in that order.
+
 ## Image pin
 
 `composition_silo_image` is pinned to an ordered `build-N` tag because Silo is

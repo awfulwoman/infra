@@ -451,6 +451,11 @@ composition_silo_oidc: true
 # personal mailbox, the same account the other senders use.
 composition_silo_smtp: true
 
+# Embeddings for recommendations and semantic search, served by Ollama on
+# malcolm (nomic-embed-text, 768 dimensions). The model locks after the first
+# embedding; see roles/composition-silo/defaults/main.yaml before changing it.
+composition_silo_embeddings: true
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,
