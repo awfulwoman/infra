@@ -1,0 +1,31 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-karakeep
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-karakeep
+
+# Karakeep — the same API key gateway used for the bookmark tools; mcp-karakeep
+# inherited the consumer role when the tools moved here (awfulwoman/meta#77),
+# and it holds the key alone: no agent carries it.
+composition_mcp_karakeep_base_url: "https://karakeep.{{ domainname_infra }}"
+composition_mcp_karakeep_api_key: "{{ lookup('onepassword_connect', 'App - Karakeep', 'api token') }}"
+
+# Bearer tokens the server enforces on /mcp, one per calling client, same
+# convention as the other split servers: rendered into
+# MCP_KARAKEEP_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names
+# the caller in the per-request usage log. The `App - MCP Karakeep` item is
+# created by provision-secrets/mcp-karakeep.yaml; until that run has
+# happened these lookups fail, and so does the deploy.
+composition_mcp_karakeep_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token hermes') }}"
+  bubbles: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token bubbles') }}"
+
+# Where the server writes its per-request /mcp usage log inside the container.
+# The role bind-mounts {{ composition_root }}/logs here, so it lands on the
+# host at {{ composition_root }}/logs/usage.jsonl (rotating JSONL). It is
+# also always echoed to stdout (docker logs), prefixed `usage `.
+composition_mcp_karakeep_usage_log_container_path: /var/log/mcp-karakeep/usage.jsonl

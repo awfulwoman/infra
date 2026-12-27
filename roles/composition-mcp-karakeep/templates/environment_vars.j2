@@ -1,0 +1,15 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-mcp-karakeep
+
+MCP_KARAKEEP_BASE_URL={{ composition_mcp_karakeep_base_url }}
+MCP_KARAKEEP_API_KEY={{ composition_mcp_karakeep_api_key }}
+
+MCP_KARAKEEP_SERVER__HOST=0.0.0.0
+MCP_KARAKEEP_SERVER__PORT=4207
+{% set _auth_pairs = [] %}
+{% for _label, _secret in composition_mcp_karakeep_server_auth_clients.items() if _secret %}
+{% set _ = _auth_pairs.append(_label ~ ':' ~ _secret) %}
+{% endfor %}
+MCP_KARAKEEP_SERVER__AUTH_TOKENS={{ _auth_pairs | join(',') }}
+
+MCP_KARAKEEP_USAGE_LOG__PATH={{ composition_mcp_karakeep_usage_log_container_path }}
