@@ -5,6 +5,11 @@
 # the order its rule gives, from the current point in a looping schedule. It is
 # not an on-demand list: viewers tune in, they do not pick or resume.
 #
+# The TV API is recent (added upstream on 2026-12-26). A pinned Silo image from
+# before that answers 404 here; the play then says so and skips the channels
+# instead of failing the whole deploy. Bump composition_silo_image to a build
+# that has it.
+#
 # Idempotent and create-only, like the request servers: a channel whose name
 # already exists is left as it is, so edits in the admin UI stick. To change one
 # from here, delete it in Admin > Live > Channels and deploy again.
@@ -14,39 +19,50 @@
     url: "{{ _silo_api_base }}/api/v2/admin/tv/settings"
     headers:
       Authorization: "Bearer {{ _silo_bearer }}"
-    status_code: 200
+    status_code: [200, 404]
   register: _silo_tv_settings
   no_log: true
 
-# Turns TV on for the server: Silo then builds scheduled channels' timelines.
-# Live (tuner and playlist) channels are a separate switch and stay off. Access
-# stays at its default, everyone; child profiles still need a grant.
-- name: Turn TV channels on
-  ansible.builtin.uri:
-    url: "{{ _silo_api_base }}/api/v2/admin/tv/settings"
-    method: PATCH
-    headers:
-      Authorization: "Bearer {{ _silo_bearer }}"
-      If-Match: "{{ _silo_tv_settings.etag | default('*') }}"
-    body_format: json
-    body:
-      enabled: true
-    status_code: 200
-  when: not (_silo_tv_settings.json.enabled | default(false))
-  no_log: true
+- name: Skip TV channels on a Silo build without the TV API
+  ansible.builtin.debug:
+    msg: >-
+      TV channels were not configured: {{ composition_silo_image }} has no TV
+      API (it answered 404). Bump composition_silo_image to a build from
+      2026-12-26 or later (the TV API came in build 3860 or so) and deploy again.
+  when: _silo_tv_settings.status == 404
 
-- name: List the TV channels Silo already has
-  ansible.builtin.uri:
-    url: "{{ _silo_api_base }}/api/v2/admin/tv/channels?limit=100"
-    headers:
-      Authorization: "Bearer {{ _silo_bearer }}"
-    status_code: 200
-  register: _silo_tv_existing
-  no_log: true
+- name: Configure TV
+  when: _silo_tv_settings.status == 200
+  block:
+    # Turns TV on for the server: Silo then builds scheduled channels' timelines.
+    # Live (tuner and playlist) channels are a separate switch and stay off.
+    # Access stays at its default, everyone; child profiles still need a grant.
+    - name: Turn TV channels on
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/tv/settings"
+        method: PATCH
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+          If-Match: "{{ _silo_tv_settings.etag | default('*') }}"
+        body_format: json
+        body:
+          enabled: true
+        status_code: 200
+      when: not (_silo_tv_settings.json.enabled | default(false))
+      no_log: true
 
-- name: Add the TV channels
-  ansible.builtin.include_tasks: tv-channel.yaml
-  loop: "{{ composition_silo_tv_channels }}"
-  loop_control:
-    loop_var: _silo_tv_channel
-    label: "{{ _silo_tv_channel.name }}"
+    - name: List the TV channels Silo already has
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/tv/channels?limit=100"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_tv_existing
+      no_log: true
+
+    - name: Add the TV channels
+      ansible.builtin.include_tasks: tv-channel.yaml
+      loop: "{{ composition_silo_tv_channels }}"
+      loop_control:
+        loop_var: _silo_tv_channel
+        label: "{{ _silo_tv_channel.name }}"
