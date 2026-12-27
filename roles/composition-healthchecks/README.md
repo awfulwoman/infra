@@ -66,7 +66,9 @@ Healthchecks stores only a hash of the API key. Changing `secret key` signs ever
 
 ## What uses it
 
-`healthchecks_api_url` and `healthchecks_ping_url` (group_vars/infra) point at the tailnet address above. These roles make and ping checks there: `system-zfs-policy` (snapshots), `backups-zfs-server` (pulls), `client-cert-distribution`, `infra-named` (public DNS), `monitoring-healthchecksio` and `composition-playrunner` (the clock, application errors and schedules). Each role finds its check by name and makes it when missing, so a new instance fills itself on the next run of each host.
+`healthchecks_api_url` and `healthchecks_ping_url` (group_vars/infra) point at the tailnet address above. These roles make and ping checks there: `system-zfs-policy` (snapshots), `backups-zfs-server` (pulls), `client-cert-distribution`, `infra-named` (public DNS) and `monitoring-healthchecksio`. Each role finds its check by name and makes it when missing, so a new instance fills itself on the next run of each host.
+
+`composition-playrunner` does not use it: the Playrunner app only pings `https://hc-ping.com`, so its checks stay on the hosted healthchecks.io account.
 
 A check stays `new`, and does not alert, until its first ping.
 

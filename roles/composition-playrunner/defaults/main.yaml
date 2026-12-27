@@ -17,6 +17,15 @@ composition_playrunner_image: ghcr.io/awfulwoman/playrunner:v0.3.0
 composition_playrunner_runners: [runner-a, runner-b]
 composition_playrunner_schedules: []
 composition_playrunner_monitor_clock: false
+# Playrunner's checks live on the hosted healthchecks.io account, not on the
+# self-hosted instance. The Playrunner app only sends pings to
+# https://hc-ping.com (src/playrunner/notifications.py and schedules.py), and
+# the self-hosted instance hands out ping URLs on its own name, which it
+# rejects. The scheduler is also what you most need to hear about when the
+# self-hosted instance is the thing that is down.
+composition_playrunner_healthchecks_api_key: "{{ healthchecks_hosted_api_key }}"
+composition_playrunner_healthchecks_api_url: https://healthchecks.io/api/v3
+composition_playrunner_healthchecks_ping_url: https://hc-ping.com
 # Convert an existing check in place. Leave empty to provision a new check.
 composition_playrunner_clock_existing_check: ""
 composition_playrunner_monitor_alerts: false

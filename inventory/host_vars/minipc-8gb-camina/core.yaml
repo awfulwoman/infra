@@ -223,11 +223,12 @@ composition_playrunner_actors:
     scopes: [read, run]
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token deployer') }}"
 
-# The self-hosted Healthchecks has no check limit, so the clock gets its own
-# check and Playrunner failures raise alerts.
+# Playrunner's checks stay on the hosted healthchecks.io account (see
+# composition_playrunner_healthchecks_api_url). Reuse the old heartbeat until
+# the hosted account has free slots; then clear the name and turn alerts on.
 composition_playrunner_monitor_clock: true
-composition_playrunner_clock_existing_check: ""
-composition_playrunner_monitor_alerts: true
+composition_playrunner_clock_existing_check: "Semaphore scheduled runs (camina)"
+composition_playrunner_monitor_alerts: false
 # Nightly runs use reviewed main. Pause a host with enabled: false and deploy Playrunner.
 composition_playrunner_schedules:
   - {name: galaxy-refresh, playbook: hosts/minipc-8gb-camina/core, tags: [ansible-core], cron: "30 1 * * *"}
