@@ -14,8 +14,8 @@ healthchecks_api_key: "hcw_{{ lookup('onepassword_connect', 'App - Healthchecks'
 healthchecks_api_url: "http://{{ hostvars['minipc-8gb-agatha'].host_tailscale_ipv4 }}:8000/api/v3"
 # No trailing slash. A check's ping URL is this plus `/<uuid>`.
 healthchecks_ping_url: "http://{{ hostvars['minipc-8gb-agatha'].host_tailscale_ipv4 }}:8000/ping"
-# The old hosted healthchecks.io account. Nothing makes checks there now; the
-# key stays for the heartbeat that watches the self-hosted instance (next PR).
+# The hosted healthchecks.io account. It keeps Playrunner's checks (the app only
+# pings hc-ping.com) and the heartbeat that watches the self-hosted instance.
 healthchecks_hosted_api_key: "{{ lookup('onepassword_connect', 'External - Healthchecks', 'api key rw') }}"
 
 # Whether Gatus should monitor this host: its SSH liveness check, and the
