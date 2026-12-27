@@ -337,31 +337,41 @@ services:
       retries: 3
       start_period: 30s
 
-  jellyseerr:
-    image: fallenbagel/jellyseerr:2.7.3
-    container_name: jellyseerr
+  # Seerr replaced Jellyseerr (the project was renamed). Fresh install: config
+  # lives under composition_config, not the old {{ shared_media_path }}/jellyseerr.
+  # The image runs as the `node` user (UID 1000) and ships no init process.
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    init: true
+    container_name: seerr
     env_file: .environment_vars
+    environment:
+      - PORT=5055
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
       - "traefik.enable=true"
-      - "traefik.http.routers.jellyseerr.rule=Host(`jellyseerr.{{ domainname_infra }}`)"
-      - "traefik.http.routers.jellyseerr.tls=true"
+      - "traefik.http.routers.seerr.rule=Host(`seerr.{{ domainname_infra }}`)"
+      - "traefik.http.routers.seerr.tls=true"
 {% if reverseproxy_use_letsencrypt and not reverseproxy_wildcard_cert %}
-      - "traefik.http.routers.jellyseerr.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.seerr.tls.certresolver=letsencrypt"
 {% endif %}
     ports:
       - "5055:5055"
     volumes:
-      - "{{ shared_media_path }}/jellyseerr:/app/config"
+      - "{{ composition_config }}/seerr:/app/config"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
     networks:
       - "{{ default_docker_network }}"
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5055/api/v1/status"]
-      interval: 30s
-      timeout: 10s
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
+      interval: 15s
+      timeout: 3s
       retries: 3
-      start_period: 30s
+      start_period: 20s
 
   # Book/audiobook requester. Libation (Audible) companion omitted: not used.
   shelfarr:

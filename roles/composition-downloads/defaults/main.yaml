@@ -11,5 +11,5 @@ composition_dns_subdomains:
   - bazarr
   - librofm
   - transmission
-  - jellyseerr
+  - seerr
   - shelfarr
