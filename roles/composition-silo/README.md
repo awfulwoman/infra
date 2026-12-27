@@ -298,6 +298,12 @@ without storing anything and refuses to create a channel that selects fewer than
 `min_titles` titles. An existing channel is left alone, so edits in the admin UI
 stick; delete it there to have it recreated.
 
+**Needs a newer Silo than the pinned build.** The TV API was added upstream on
+2026-12-26; `composition_silo_image` (`build-3332`, early December) answers 404,
+so the role skips the channels with a message until the image is bumped to a
+build from that day or later. Bumping runs database migrations: take the
+pre-update backup Silo documents first (Update Silo safely).
+
 A channel is **linear**: it loops a schedule and viewers tune in at the current
 point. It is not an on-demand list, so nobody picks an episode or resumes where
 they stopped. Silo's collections cannot do that job because a collection holds
