@@ -99,27 +99,31 @@
         timeout: 120
       no_log: true
 
-    - name: List the installed plugins again
-      ansible.builtin.uri:
-        url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations?limit=50"
-        headers:
-          Authorization: "Bearer {{ _silo_bearer }}"
-        status_code: 200
-      register: _silo_plugin_installations
-      no_log: true
+
+# Listed again outside the install block, never inside it: registering a
+# variable on a skipped task replaces it with the skip record, which broke every
+# re-run once the plugin was installed.
+- name: Read the installed plugins
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations?limit=50"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_plugin_installed
+  no_log: true
 
 - name: Find the request plugin installation
   ansible.builtin.set_fact:
     _silo_request_plugin_install_id: >-
-      {{ _silo_plugin_installations.json['items']
+      {{ _silo_plugin_installed.json['items']
          | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
          | map(attribute='id') | list | first }}
     _silo_request_plugin_policy: >-
-      {{ _silo_plugin_installations.json['items']
+      {{ _silo_plugin_installed.json['items']
          | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
          | map(attribute='update_policy') | list | first }}
     _silo_request_plugin_capability: >-
-      {{ _silo_plugin_installations.json['items']
+      {{ _silo_plugin_installed.json['items']
          | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
          | map(attribute='capabilities') | list | first
          | selectattr('type', 'equalto', 'request_router.v1')
