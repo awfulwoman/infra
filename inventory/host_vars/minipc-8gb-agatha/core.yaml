@@ -11,7 +11,7 @@ host_region: ber
 host_site: xberg
 host_pfqdn: "{{ host_name }}.{{ host_site }}.{{ host_region }}"
 host_fqdn: "{{ host_pfqdn }}.{{ domainname_infra }}"
-host_description: "Hermes Agent host"
+host_description: "Syncthing replica of the Obsidian vaults"
 
 # -------------------------------------------------------------------
 # NETWORK
@@ -112,7 +112,7 @@ traefik_providers:
 # infra-named on bertha after a deploy that changes this list.
 # -------------------------------------------------------------------
 compositions:
-  # Obsidian vaults (Charlie, AgentMemory) for the agents here. Registers
+  # Replica of the Obsidian vaults (Charlie, AgentMemory). Registers
   # `syncthing-{host}`; folders are set from camina (system-syncthing-config).
   - syncthing
   - composition: reverseproxy
