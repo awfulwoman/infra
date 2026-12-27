@@ -28,7 +28,7 @@
     msg: >-
       TV channels were not configured: {{ composition_silo_image }} has no TV
       API (it answered 404). Bump composition_silo_image to a build from
-      2026-12-26 or later (the TV API came in build 3860 or so) and deploy again.
+      2026-12-26 or later (the TV API first shipped in build-3872; later builds carry fixes for it) and deploy again.
   when: _silo_tv_settings.status == 404
 
 - name: Configure TV

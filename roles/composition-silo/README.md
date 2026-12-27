@@ -301,7 +301,7 @@ stick; delete it there to have it recreated.
 **Needs a newer Silo than the pinned build.** The TV API was added upstream on
 2026-12-26; `composition_silo_image` (`build-3332`, early December) answers 404,
 so the role skips the channels with a message until the image is bumped to a
-build from that day or later. Bumping runs database migrations: take the
+build from that day or later (build-3872 is the first). Bumping runs database migrations: take the
 pre-update backup Silo documents first (Update Silo safely).
 
 A channel is **linear**: it loops a schedule and viewers tune in at the current
