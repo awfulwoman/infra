@@ -86,6 +86,31 @@ composition_silo_admin_api_key: ""
 composition_silo_oidc: false
 composition_silo_oidc_app: silo
 
+# Recommendations and semantic search need an embedding model. The role
+# declares an OpenAI-compatible provider in the deployment document
+# (ai_providers) and points SILO_RECOMMENDATIONS_* at it, so the Embedding
+# provider, Model and Enable Recommendations fields on Admin > Integrations >
+# Recommendations are read-only and set from here. Default: Ollama on malcolm
+# behind Traefik (llm_default_openai_uri, the same endpoint Hermes and Karakeep
+# use), no key needed.
+#
+# THE MODEL IS LOCKED after the first successful embedding: changing it later
+# deletes every embedding and taste profile (Silo: "Reset embeddings").
+# nomic-embed-text (768 dimensions) is what malcolm serves reliably;
+# embeddinggemma is pulled there too but does not load on its Ollama (see
+# system_ollama_models in malcolm's host_vars). Pick deliberately before the
+# first run of the Embeddings job.
+composition_silo_embeddings: false
+composition_silo_embeddings_provider_id: ollama-malcolm
+composition_silo_embeddings_provider_name: "Ollama (malcolm)"
+composition_silo_embeddings_base_url: "{{ llm_default_openai_uri }}"
+composition_silo_embeddings_model: nomic-embed-text
+
+# Whether the deployment document is rendered and mounted: single sign-on and
+# the embeddings provider both live in it. The one document owns both; Silo
+# refuses to start if two provisioning variables are set.
+composition_silo_deployment_doc: "{{ composition_silo_oidc | bool or composition_silo_embeddings | bool }}"
+
 # Outgoing mail (invitations, password resets, notification emails). Silo reads
 # SILO_SMTP_* from the environment, so with the flag on the fields are set from
 # here and greyed out on Admin > Integrations > Email. The default account is
