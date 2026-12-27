@@ -23,7 +23,7 @@
     {{ rule | to_json }},
 {% endfor %}
   ],
-{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_karakeep or system_opencode_mcp_obsidian or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
   "mcp": {
     "servers": {
 {% endif %}
@@ -79,14 +79,26 @@
         "codemode": false,
       },
 {% endif %}
-{% if system_opencode_mcp_knowledge %}
-      // Obsidian notes and Karakeep bookmarks, split out of gateway (meta#77).
-      // Writes to the vault are real: Syncthing carries them to Charlie's devices.
-      "knowledge": {
+{% if system_opencode_mcp_karakeep %}
+      // Karakeep bookmarks, split out of mcp-knowledge (meta#77). Writes and
+      // deletes are real: this is Charlie's bookmark store.
+      "karakeep": {
         "type": "remote",
-        "url": {{ system_opencode_mcp_knowledge_url | to_json }},
+        "url": {{ system_opencode_mcp_karakeep_url | to_json }},
         "headers": {
-          "Authorization": "Bearer {env:MCP_KNOWLEDGE_MCP_TOKEN}",
+          "Authorization": "Bearer {env:MCP_KARAKEEP_MCP_TOKEN}",
+        },
+        "codemode": false,
+      },
+{% endif %}
+{% if system_opencode_mcp_obsidian %}
+      // The Obsidian vault, split out of mcp-knowledge (meta#77). Writes are
+      // real: Syncthing carries them to Charlie's devices.
+      "obsidian": {
+        "type": "remote",
+        "url": {{ system_opencode_mcp_obsidian_url | to_json }},
+        "headers": {
+          "Authorization": "Bearer {env:MCP_OBSIDIAN_MCP_TOKEN}",
         },
         "codemode": false,
       },
@@ -184,7 +196,7 @@
         "codemode": false,
       },
 {% endif %}
-{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_knowledge or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
+{% if system_opencode_agentmemory or system_opencode_mcp_devops or system_opencode_mcp_email or system_opencode_mcp_karakeep or system_opencode_mcp_obsidian or system_opencode_mcp_pim or system_opencode_mcp_indieweb or system_opencode_mcp_location or system_opencode_mcp_ebay or system_opencode_mcp_playrunner or system_opencode_searxng or system_opencode_paperless or system_opencode_ha_mcp %}
     },
   },
 {% endif %}

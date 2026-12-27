@@ -109,6 +109,14 @@ composition_hermes_disabled_toolsets: []
 # into /opt/data/.env plus each profile's .env (see tasks/main.yaml).
 # -------------------------------------------------------------------
 composition_hermes_mcp_env: {}
+# Extra mcp_env keys delivered to the launch profile's and every routed
+# profile's env file although no composition_hermes_mcp_servers entry
+# references them. For a profile whose config.yaml is not rendered by this
+# role (a profile made in the Hermes app, say) and which names its own
+# ${ENVVAR} placeholders, e.g. a per-profile token that gives that profile
+# its own caller label in a server's usage log. Keys with an empty mcp_env
+# value are skipped, as for the referenced ones.
+composition_hermes_mcp_env_extra_deliveries: []
 
 # -------------------------------------------------------------------
 # GIT

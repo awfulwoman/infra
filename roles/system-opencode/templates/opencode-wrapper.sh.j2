@@ -46,11 +46,20 @@ if [ -r {{ system_opencode_mcp_email_env_file | quote }} ]; then
 fi
 
 {% endif %}
-{% if system_opencode_mcp_knowledge %}
-# mcp-knowledge MCP token (0600 file written by Ansible).
-if [ -r {{ system_opencode_mcp_knowledge_env_file | quote }} ]; then
+{% if system_opencode_mcp_karakeep %}
+# mcp-karakeep MCP token (0600 file written by Ansible).
+if [ -r {{ system_opencode_mcp_karakeep_env_file | quote }} ]; then
   set -a
-  . {{ system_opencode_mcp_knowledge_env_file | quote }}
+  . {{ system_opencode_mcp_karakeep_env_file | quote }}
+  set +a
+fi
+
+{% endif %}
+{% if system_opencode_mcp_obsidian %}
+# mcp-obsidian MCP token (0600 file written by Ansible).
+if [ -r {{ system_opencode_mcp_obsidian_env_file | quote }} ]; then
+  set -a
+  . {{ system_opencode_mcp_obsidian_env_file | quote }}
   set +a
 fi
 

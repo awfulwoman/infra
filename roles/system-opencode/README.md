@@ -295,7 +295,8 @@ Registers the personal MCP servers split out of the retired gateway (meta#72) as
 | `devops` | `mcp-devops` — Semaphore inspection, repos, meta issues | `system_opencode_mcp_devops` |
 | `email` | `mcp-email` — mail via mail-archive-server | `system_opencode_mcp_email` |
 | `pim` | `mcp-pim` — calendar, reminders, contacts | `system_opencode_mcp_pim` |
-| `knowledge` | `mcp-knowledge` — Obsidian notes, Karakeep | `system_opencode_mcp_knowledge` |
+| `karakeep` | `mcp-karakeep` — Karakeep bookmarks, tags, lists | `system_opencode_mcp_karakeep` |
+| `obsidian` | `mcp-obsidian` — the Obsidian vault | `system_opencode_mcp_obsidian` |
 | `indieweb` | `mcp-indieweb` — Micropub drafts, Webmentions | `system_opencode_mcp_indieweb` |
 | `location` | `mcp-location` — OwnTracks | `system_opencode_mcp_location` |
 | `ebay` | `mcp-ebay` — eBay Browse API, read-only | `system_opencode_mcp_ebay` |

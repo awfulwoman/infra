@@ -589,11 +589,21 @@ composition_hermes_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_EMAIL_TOKEN}"
-  knowledge:
-    url: "https://mcp-knowledge.{{ domainname_infra }}/mcp"
+  # The old mcp-knowledge server, split into these two (meta#77). Each has
+  # its own bearer token, so a caller's access to bookmarks and to the vault
+  # is separate. Bubbles (profile secretary) names MCP_KARAKEEP_BUBBLES_TOKEN
+  # and MCP_OBSIDIAN_BUBBLES_TOKEN in her own config.yaml (see
+  # composition_hermes_mcp_env_extra_deliveries).
+  karakeep:
+    url: "https://mcp-karakeep.{{ domainname_infra }}/mcp"
     enabled: true
     headers:
-      Authorization: "Bearer ${MCP_KNOWLEDGE_TOKEN}"
+      Authorization: "Bearer ${MCP_KARAKEEP_TOKEN}"
+  obsidian:
+    url: "https://mcp-obsidian.{{ domainname_infra }}/mcp"
+    enabled: true
+    headers:
+      Authorization: "Bearer ${MCP_OBSIDIAN_TOKEN}"
   pim:
     url: "https://mcp-pim.{{ domainname_infra }}/mcp"
     enabled: true
@@ -669,10 +679,17 @@ composition_hermes_mcp_servers:
       AGENTMEMORY_URL: "${AGENTMEMORY_URL}"
       AGENTMEMORY_SECRET: "${AGENTMEMORY_SECRET}"
 
+composition_hermes_mcp_env_extra_deliveries: [MCP_KARAKEEP_BUBBLES_TOKEN, MCP_OBSIDIAN_BUBBLES_TOKEN]
+
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
   MCP_EMAIL_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token hermes') }}"
-  MCP_KNOWLEDGE_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token hermes') }}"
+  MCP_KARAKEEP_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token hermes') }}"
+  MCP_OBSIDIAN_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token hermes') }}"
+  # Bubbles' own tokens: same servers, a `bubbles` caller label in the usage
+  # log. Delivered through composition_hermes_mcp_env_extra_deliveries.
+  MCP_KARAKEEP_BUBBLES_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token bubbles') }}"
+  MCP_OBSIDIAN_BUBBLES_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token bubbles') }}"
   MCP_PIM_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token hermes') }}"
   MCP_INDIEWEB_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token hermes') }}"
   MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
