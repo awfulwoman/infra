@@ -252,6 +252,40 @@ After the first deploy, in **Admin > Integrations > Recommendations**: choose
 run **Embeddings**, and once it finishes **Taste Profiles**, **Co-Watch
 Matrix** and **Recommendations**, in that order.
 
+## Request servers (Radarr and Sonarr)
+
+Silo's own requests (Admin > Requests) hand approved titles to Radarr and
+Sonarr through a plugin. Set `composition_silo_requests: true` and the role,
+through Silo's admin API (`tasks/requests.yaml`):
+
+1. switches on the **Approved community** plugin catalog: the Sonarr/Radarr
+   request plugin, `silo.requests.arr`, is published there rather than in
+   Silo's own catalog. Community plugins are third-party code reviewed by Silo's
+   maintainers, and the plugin handles the Radarr and Sonarr API keys. Turning
+   the catalog on lists every approved community plugin and installs none;
+2. installs `silo.requests.arr` at `composition_silo_request_plugin_version`
+   (pinned) with update policy `notify`: Silo reports newer releases and the
+   pin is bumped deliberately;
+3. creates one request server per entry of `composition_silo_request_servers`
+   (Radarr takes movies, Sonarr series), with the app's root folder and
+   quality profile.
+
+Radarr and Sonarr run in `composition-downloads` on the same host and Docker
+network, so Silo reaches them as `http://radarr:7878` and `http://sonarr:8989`.
+Their API keys are read from each app's `config.xml` (under
+`composition_silo_arr_config_root`) and sent to Silo once, at creation; they
+are not printed or kept by the role. `root_folder` is the path the app itself
+sees (`/data/movies`, `/data/shows`) and `quality_profile` is the name of one
+of its profiles (default `HD-1080p`). The play fails, listing what the app
+has, when either does not exist.
+
+A server whose name already exists is never edited, so changes made in the
+admin UI stick. To change one from here, delete it in Admin > Requests >
+Settings > Servers and deploy again. With one Radarr and one Sonarr, the
+default **Standard** routing needs no rules. The read-only
+`playbooks/utility/silo-request-servers-inspect.yaml` prints the request
+settings, installed plugins, existing servers and what Radarr/Sonarr offer.
+
 ## Image pin
 
 `composition_silo_image` is pinned to an ordered `build-N` tag because Silo is

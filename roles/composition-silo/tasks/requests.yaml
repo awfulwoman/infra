@@ -1,0 +1,158 @@
+# code: language=ansible
+
+# Request servers: Radarr and Sonarr as fulfilment targets for Silo requests
+# (Admin > Requests > Settings > Servers). Everything goes through Silo's admin
+# API with the automation key, and every step is a no-op on a re-run:
+#
+#   1. the Approved community catalog is switched on (the Sonarr/Radarr
+#      request plugin is published there, not in Silo's own catalog);
+#   2. the plugin is installed at the pinned version, once;
+#   3. each server in composition_silo_request_servers is created if no server
+#      of that name exists. An existing server is never edited: change it in
+#      the admin UI, or delete it there so this task recreates it.
+#
+# The Radarr/Sonarr API keys are read from each app's config.xml on this host
+# and sent to Silo once, at creation. They are never printed or stored by the
+# role; Silo keeps them (encrypted with SECRET_KEY).
+
+- name: Read the plugin catalog settings
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/plugins/catalog-settings"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_catalog_settings
+  no_log: true
+
+# The approved community catalog lists reviewed, third-party plugins; turning
+# it on shows all of them in the catalog but installs nothing by itself.
+- name: Turn on the Approved community plugin catalog
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/plugins/catalog-settings"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+      If-Match: "*"
+    body_format: json
+    body:
+      include_approved_community_plugins: true
+    status_code: 200
+  when: not (_silo_catalog_settings.json.include_approved_community_plugins | default(false))
+  no_log: true
+
+- name: List the installed plugins
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations?limit=50"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_plugin_installations
+  no_log: true
+
+- name: Install the Sonarr/Radarr request plugin
+  when: >-
+    (_silo_plugin_installations.json['items']
+     | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id) | list | length) == 0
+  block:
+    - name: List the plugin catalog
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/plugins/catalog?limit=50"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_plugin_catalog
+      no_log: true
+
+    - name: Find the pinned plugin release in the catalog
+      ansible.builtin.set_fact:
+        _silo_request_plugin_repository_id: >-
+          {{ _silo_plugin_catalog.json['items']
+             | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
+             | selectattr('version', 'equalto', composition_silo_request_plugin_version)
+             | map(attribute='repository_id') | list | first | default('') }}
+
+    - name: Check the pinned plugin release exists
+      ansible.builtin.assert:
+        that: _silo_request_plugin_repository_id | string | length > 0
+        fail_msg: >-
+          {{ composition_silo_request_plugin_id }}
+          {{ composition_silo_request_plugin_version }} is not in the plugin
+          catalog (releases seen:
+          {{ _silo_plugin_catalog.json['items']
+             | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
+             | map(attribute='version') | list }}). Bump
+          composition_silo_request_plugin_version.
+        quiet: true
+
+    - name: Install the plugin
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        body_format: json
+        body:
+          repository_id: "{{ _silo_request_plugin_repository_id }}"
+          plugin_id: "{{ composition_silo_request_plugin_id }}"
+          version: "{{ composition_silo_request_plugin_version }}"
+        status_code: 201
+        timeout: 120
+      no_log: true
+
+    - name: List the installed plugins again
+      ansible.builtin.uri:
+        url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations?limit=50"
+        headers:
+          Authorization: "Bearer {{ _silo_bearer }}"
+        status_code: 200
+      register: _silo_plugin_installations
+      no_log: true
+
+- name: Find the request plugin installation
+  ansible.builtin.set_fact:
+    _silo_request_plugin_install_id: >-
+      {{ _silo_plugin_installations.json['items']
+         | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
+         | map(attribute='id') | list | first }}
+    _silo_request_plugin_policy: >-
+      {{ _silo_plugin_installations.json['items']
+         | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
+         | map(attribute='update_policy') | list | first }}
+    _silo_request_plugin_capability: >-
+      {{ _silo_plugin_installations.json['items']
+         | selectattr('plugin_id', 'equalto', composition_silo_request_plugin_id)
+         | map(attribute='capabilities') | list | first
+         | selectattr('type', 'equalto', 'request_router.v1')
+         | map(attribute='id') | list | first }}
+
+# Report new releases instead of installing them: the plugin runs inside Silo
+# and handles the Radarr/Sonarr keys, so an update is a deliberate bump of the
+# pinned version above.
+- name: Stop the request plugin updating itself
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/plugins/installations/{{ _silo_request_plugin_install_id }}"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    body_format: json
+    body:
+      update_policy: "{{ composition_silo_request_plugin_update_policy }}"
+    status_code: 200
+  when: _silo_request_plugin_policy != composition_silo_request_plugin_update_policy
+  no_log: true
+
+- name: List the request servers Silo already has
+  ansible.builtin.uri:
+    url: "{{ _silo_api_base }}/api/v2/admin/request-integrations?limit=50"
+    headers:
+      Authorization: "Bearer {{ _silo_bearer }}"
+    status_code: 200
+  register: _silo_request_servers
+  no_log: true
+
+- name: Add the request servers
+  ansible.builtin.include_tasks: request-server.yaml
+  loop: "{{ composition_silo_request_servers }}"
+  loop_control:
+    loop_var: _silo_request_server
+    label: "{{ _silo_request_server.name }}"

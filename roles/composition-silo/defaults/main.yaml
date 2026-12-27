@@ -129,6 +129,38 @@ composition_silo_smtp_password: "{{ mail_account_personal.password }}"
 composition_silo_smtp_from_address: "{{ mail_account_personal.username }}"
 composition_silo_smtp_from_name: Silo
 
+# Media requests fulfilled by Radarr and Sonarr (Admin > Requests > Settings >
+# Servers). Needs the Sonarr/Radarr request plugin, which only the Approved
+# community catalog publishes: with the flag on the role switches that catalog
+# on, installs the plugin at the pinned release and adds the servers below by
+# calling Silo's admin API (tasks/requests.yaml). A server whose name already
+# exists is left alone, so the admin UI can still tune it afterwards.
+#
+# Radarr and Sonarr run in composition-downloads on the same host and share
+# the Docker network, so Silo reaches them by container name. The role reads
+# each app's API key from its config.xml; root_folder is the path the app
+# itself sees, and quality_profile is the name of one of its profiles.
+composition_silo_requests: false
+composition_silo_request_plugin_id: silo.requests.arr
+# Bumped deliberately: the plugin handles the Radarr/Sonarr keys. Silo only
+# reports newer releases (update policy `notify`).
+composition_silo_request_plugin_version: "0.1.15"
+composition_silo_request_plugin_update_policy: notify
+composition_silo_arr_config_root: "{{ composition_root | dirname }}/downloads/config"
+composition_silo_request_servers:
+  - name: Radarr
+    kind: radarr
+    base_url: "http://radarr:7878"
+    local_url: "http://127.0.0.1:7878"
+    root_folder: /data/movies
+    quality_profile: HD-1080p
+  - name: Sonarr
+    kind: sonarr
+    base_url: "http://sonarr:8989"
+    local_url: "http://127.0.0.1:8989"
+    root_folder: /data/shows
+    quality_profile: HD-1080p
+
 # Libraries created after first start. host_path is checked on the host; path
 # is the container path Silo stores. Missing host paths are skipped, and the
 # job log lists the folders that are present. The Audiobooks entry is part of
