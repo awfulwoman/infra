@@ -1,0 +1,92 @@
+# Read-only: what Silo holds for one search word, and which server collections
+# already mention it, to plan a hand-built or rule-built collection.
+#
+#   path:  utility/silo-collections-inspect
+#   limit: ["server-64gb-storage"]
+#
+# Lists, through Silo's admin API on the host (GETs only): every movie and
+# series whose title contains the word, a per-season episode count for each
+# matching series (with first and last air date), and the server collections
+# whose name contains it (all collections' names and kinds are listed too).
+# Nothing is changed. The admin API key is read inside the script and never
+# printed. The word is the _term variable below; playrunner cannot pass it.
+
+- name: Inspect Silo titles and collections for one word
+  hosts: infra
+  gather_facts: false
+  vars:
+    _silo_root: /fastpool/compositions/silo
+    _term: stargate
+
+  tasks:
+    - name: Scan the catalog and the collections
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, sys, urllib.parse, urllib.request
+            root, term = sys.argv[1], sys.argv[2].lower()
+            key = open(root + "/.admin-api-key").read().strip()
+            base = "http://127.0.0.1:8090/api/v2"
+
+            def get(path, **q):
+                q = {k: v for k, v in q.items() if v is not None}
+                req = urllib.request.Request(
+                    base + path + ("?" + urllib.parse.urlencode(q) if q else ""),
+                    headers={"Authorization": "Bearer " + key})
+                return json.load(urllib.request.urlopen(req, timeout=60))
+
+            def pages(path, **q):
+                cursor = None
+                while True:
+                    data = get(path, cursor=cursor, limit=200, **q)
+                    yield from data.get("items", [])
+                    page = data.get("page") or {}
+                    if not page.get("has_more"):
+                        return
+                    cursor = page["next_cursor"]
+
+            print("== movies and series with %r in the title" % term)
+            series_ids = {}
+            for kind in ("movie", "series"):
+                for it in pages("/admin/catalog/items", type=kind):
+                    if term in (it.get("title") or "").lower():
+                        date = it.get("release_date") or it.get("first_air_date") or ""
+                        print(" ", kind, "|", it["title"], "|", it.get("year", ""), "|", date,
+                              "|", it["content_id"], "| libs", it.get("library_ids"))
+                        if kind == "series":
+                            series_ids[it["content_id"]] = it["title"]
+
+            print("== episodes of those series (season: count), with air dates")
+            seasons, air = {}, {}
+            if series_ids:
+                for it in pages("/admin/catalog/items", type="episode"):
+                    sid = it.get("series_id")
+                    if sid in series_ids:
+                        s = it.get("season_number")
+                        seasons.setdefault(sid, {}).setdefault(s, 0)
+                        seasons[sid][s] += 1
+                        if it.get("air_date"):
+                            lo, hi = air.get(sid, (it["air_date"], it["air_date"]))
+                            air[sid] = (min(lo, it["air_date"]), max(hi, it["air_date"]))
+            for sid, title in series_ids.items():
+                print(" ", title, sid, dict(sorted(seasons.get(sid, {}).items(), key=lambda kv: (kv[0] is None, kv[0]))), "air", air.get(sid))
+
+            print("== server collections")
+            data = get("/admin/collections")
+            for c in data.get("items", []):
+                mark = "  <==" if term in (c.get("name") or "").lower() else ""
+                print(" ", c.get("id"), "|", c.get("name"), "|", c.get("kind") or c.get("type"), mark)
+            print("== matching collection detail")
+            for c in data.get("items", []):
+                if term in (c.get("name") or "").lower():
+                    print(json.dumps({k: v for k, v in c.items() if "url" not in k and "poster" not in k and "backdrop" not in k}, indent=1))
+          - "{{ _silo_root }}"
+          - "{{ _term }}"
+      register: _scan
+      changed_when: false
+
+    - name: Show what was found
+      ansible.builtin.debug:
+        msg: "{{ _scan.stdout_lines }}"
