@@ -8,7 +8,10 @@
 # routing mode, the installed plugins that can fulfil requests
 # (request_router.v1) with the settings each declares, and the request servers
 # already added. Nothing is changed. The admin API key is never printed; the
-# server list carries no keys either (has_api_key only).
+# server list carries no keys either (has_api_key only). It also asks the local
+# Radarr and Sonarr (read-only) for their version, root folders and quality
+# profiles, using the API key in each app's config.xml (never printed), so a
+# request server's folder and profile can be chosen from what exists.
 
 - name: Inspect Silo's request servers
   hosts: infra
@@ -19,6 +22,12 @@
     # play, as in silo-link-identity).
     _silo_root: /fastpool/compositions/silo
     _silo_api: "http://127.0.0.1:8090"
+    # Radarr and Sonarr (composition-downloads on this host): config dir and
+    # published port.
+    _arr_root: /fastpool/compositions/downloads/config
+    _arrs:
+      radarr: 7878
+      sonarr: 8989
 
   tasks:
     - name: Read Silo's admin API key from the composition root
@@ -91,3 +100,44 @@
     - name: Show the request servers already added
       ansible.builtin.debug:
         msg: "{{ _integrations.json }}"
+
+    # ----------------------------
+    # Radarr and Sonarr: what a request server can point at
+    # ----------------------------
+    - name: Read each arr's API key from its config.xml
+      ansible.builtin.slurp:
+        src: "{{ _arr_root }}/{{ item.key }}/config.xml"
+      loop: "{{ _arrs | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: _arr_config
+      no_log: true
+
+    - name: Query each arr (version, root folders, quality profiles)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ item.0.item.value }}/api/v3/{{ item.1 }}"
+        headers:
+          X-Api-Key: "{{ item.0.content | b64decode | regex_search('<ApiKey>([^<]+)</ApiKey>', '\\1') | first }}"
+        status_code: 200
+      loop: "{{ _arr_config.results | product(['system/status', 'rootfolder', 'qualityprofile']) | list }}"
+      loop_control:
+        label: "{{ item.0.item.key }} {{ item.1 }}"
+      register: _arr_data
+      no_log: true
+
+    - name: Show what each arr offers
+      ansible.builtin.debug:
+        msg:
+          service: "{{ item.item.0.item.key }}"
+          endpoint: "{{ item.item.1 }}"
+          data: >-
+            {%- if item.item.1 == 'system/status' -%}
+            {{ item.json.version }}
+            {%- else -%}
+            {%- for e in item.json -%}
+            {{ e.id }}={{ e.name | default(e.path) }}{{ ', ' if not loop.last }}
+            {%- endfor -%}
+            {%- endif -%}
+      loop: "{{ _arr_data.results }}"
+      loop_control:
+        label: "{{ item.item.0.item.key }} {{ item.item.1 }}"
