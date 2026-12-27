@@ -461,6 +461,31 @@ composition_silo_embeddings: true
 # community catalog. See roles/composition-silo/README.md.
 composition_silo_requests: true
 
+# A linear Stargate channel: every movie and every episode of every series
+# whose title contains "stargate", all in release / air-date order, so the
+# films fall between the right episodes (SG-1, Atlantis and Universe overlap).
+# The filter is a title rule, so a new Stargate title joins at the next hourly
+# schedule build. Specials (season 0) are left out. A channel is not an
+# on-demand list: viewers tune in at the current point of a looping schedule.
+composition_silo_tv: true
+composition_silo_tv_channels:
+  - name: Stargate
+    color: indigo
+    min_titles: 6
+    schedule_rule:
+      filter:
+        media_scope: video
+        match: all
+        groups:
+          - match: all
+            rules:
+              - field: title
+                op: contains
+                value: stargate
+      episodes:
+        skip_specials: true
+      ordering: oldest_first
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,

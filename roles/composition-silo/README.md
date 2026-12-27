@@ -286,6 +286,31 @@ default **Standard** routing needs no rules. The read-only
 `playbooks/utility/silo-request-servers-inspect.yaml` prints the request
 settings, installed plugins, existing servers and what Radarr/Sonarr offer.
 
+## TV channels
+
+Silo's scheduled TV channels play library movies and episodes together, in the
+order a rule gives. Set `composition_silo_tv: true` and list channels in
+`composition_silo_tv_channels`; the role turns TV on (`PATCH /admin/tv/settings`,
+scheduled channels only: live tuner channels stay off) and creates each channel
+once, by name, with its schedule rule, through the admin API
+(`tasks/tv-channels.yaml`). Before creating, it counts what the rule selects
+without storing anything and refuses to create a channel that selects fewer than
+`min_titles` titles. An existing channel is left alone, so edits in the admin UI
+stick; delete it there to have it recreated.
+
+A channel is **linear**: it loops a schedule and viewers tune in at the current
+point. It is not an on-demand list, so nobody picks an episode or resumes where
+they stopped. Silo's collections cannot do that job because a collection holds
+one kind of title, and a manual one holds movies and whole series, never
+episodes.
+
+The Stargate channel in `server-64gb-storage`'s host vars uses a filter, not a
+list: `title contains stargate` over movies and series, ordered `oldest_first`
+(release date for a movie, air date for an episode), so the films fall between
+the right episodes. New Stargate titles join at the next hourly schedule build,
+and specials (season 0) are left out. Access stays at Silo's default
+(everyone); child profiles need a grant.
+
 ## Image pin
 
 `composition_silo_image` is pinned to an ordered `build-N` tag because Silo is
