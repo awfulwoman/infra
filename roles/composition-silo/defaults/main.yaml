@@ -86,6 +86,24 @@ composition_silo_admin_api_key: ""
 composition_silo_oidc: false
 composition_silo_oidc_app: silo
 
+# Outgoing mail (invitations, password resets, notification emails). Silo reads
+# SILO_SMTP_* from the environment, so with the flag on the fields are set from
+# here and greyed out on Admin > Integrations > Email. The default account is
+# the personal mailbox every other sender uses (mail_account_personal in
+# group_vars/infra/core.yaml): port 587 with STARTTLS, and the mailbox login as
+# the From address because that is the one address the provider is known to
+# accept (an alias such as silo@<domain> may be rejected). Off by default so a
+# host without that variable never renders half a setup.
+composition_silo_smtp: false
+composition_silo_smtp_host: "smtp.{{ mail_account_personal.domain }}"
+composition_silo_smtp_port: 587
+# starttls, tls (implicit TLS, port 465) or none.
+composition_silo_smtp_security: starttls
+composition_silo_smtp_user: "{{ mail_account_personal.username }}"
+composition_silo_smtp_password: "{{ mail_account_personal.password }}"
+composition_silo_smtp_from_address: "{{ mail_account_personal.username }}"
+composition_silo_smtp_from_name: Silo
+
 # Libraries created after first start. host_path is checked on the host; path
 # is the container path Silo stores. Missing host paths are skipped, and the
 # job log lists the folders that are present. The Audiobooks entry is part of

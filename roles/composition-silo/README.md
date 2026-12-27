@@ -152,7 +152,8 @@ the role:
   `SILO_JELLYFIN_ENABLED`, `SILO_JELLYFIN_PUBLIC_URL`,
   `SILO_JELLYFIN_SERVER_NAME`, `SILO_AUDIOBOOKSHELF_ENABLED` and
   `SILO_SIGNUP_ENABLED` in `.environment_vars`, plus `SILO_CONFIG_FILE` while
-  `composition_silo_oidc` is true;
+  `composition_silo_oidc` is true and the `SILO_SMTP_*` set while
+  `composition_silo_smtp` is true;
 - creates the first owner with `POST /api/v2/auth/setup` and marks the setup
   wizard complete;
 - creates an admin API key for later runs;
@@ -199,6 +200,25 @@ The retained Jellyfin config is at
 `/fastpool/compositions/jellyfin/config/config` (the old role nested it under
 its composition config directory), and the cache is at
 `/fastpool/compositions/jellyfin/config/cache`.
+
+## Outgoing mail (SMTP)
+
+Set `composition_silo_smtp: true` and Silo sends invitations, password resets
+and notification emails through the personal mailbox (`mail_account_personal`,
+the same login nullmailer, Gatus, Grafana and Karakeep use): `smtp.<domain>`
+port 587, STARTTLS, with the mailbox login as the From address. The role
+writes `SILO_SMTP_*` into `.environment_vars` (mode `0600`; the password comes
+from 1Password at deploy time). Silo reads them at start, so a changed value
+needs the container recreated, which the role does when the file changes. The
+fields on **Admin > Integrations > Email** then show as read-only, "Set by
+SILO_SMTP_* in the server's environment".
+
+Override `composition_silo_smtp_host`, `_port`, `_security` (`starttls`, `tls`
+or `none`), `_user`, `_password`, `_from_address` and `_from_name` to use a
+different relay. The environment only configures the connection: send a test
+email from **Admin > Integrations > Email** after the first deploy, and check
+that the **Email** channel is on under **Admin > Integrations > Notifications**.
+Emails link back through the Public URL, which the role already sets.
 
 ## Image pin
 
