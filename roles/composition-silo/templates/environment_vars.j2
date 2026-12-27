@@ -15,6 +15,18 @@ SILO_AUDIOBOOKSHELF_ENABLED="{{ 'true' if composition_silo_audiobookshelf_enable
 # names. Only one of the four provisioning variables may ever be set.
 SILO_CONFIG_FILE="/run/silo-config/deployment.yaml"
 {% endif %}
+{% if composition_silo_smtp | default(false) | bool %}
+# Outgoing mail. Silo reads these at every start; the matching fields on
+# Admin > Integrations > Email are read-only while they are set.
+SILO_SMTP_ENABLED="true"
+SILO_SMTP_HOST="{{ composition_silo_smtp_host }}"
+SILO_SMTP_PORT="{{ composition_silo_smtp_port }}"
+SILO_SMTP_SECURITY="{{ composition_silo_smtp_security }}"
+SILO_SMTP_USER="{{ composition_silo_smtp_user }}"
+SILO_SMTP_PASSWORD="{{ composition_silo_smtp_password }}"
+SILO_SMTP_FROM_ADDRESS="{{ composition_silo_smtp_from_address }}"
+SILO_SMTP_FROM_NAME="{{ composition_silo_smtp_from_name }}"
+{% endif %}
 {% if composition_silo_hw_accel_enabled | default(false) | bool %}
 SILO_HW_ACCEL="{{ composition_silo_hw_accel | default('auto') }}"
 SILO_HW_DEVICE="{{ composition_silo_render_device }}"

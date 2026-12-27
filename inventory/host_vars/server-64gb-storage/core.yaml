@@ -447,6 +447,10 @@ composition_silo_audiobookshelf_enabled: false
 # and the 1Password client secret.
 composition_silo_oidc: true
 
+# Outgoing mail (invitations, password resets, notifications) through the
+# personal mailbox, the same account the other senders use.
+composition_silo_smtp: true
+
 # -------------------------------------------------------------------
 # HERMES (fresh install, renamed role composition-hermes)
 # Fresh start: no data is carried over from agatha's hermes-jarvis (memories,
