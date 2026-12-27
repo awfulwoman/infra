@@ -211,7 +211,12 @@ Add `no_log: true` to a task when a secret reaches its result:
 Do not add new `vault_*` variables. Create the secret in 1Password and read it with the `onepassword_connect` lookup (see `docs/1password-connect.md`):
 
 1. Declare the item in `playbooks/utility/provision-secrets/<subject>.yaml`. A generated field (`generate: on_create`) is made inside 1Password, so no one sees the value. To copy an existing vault secret instead, give the field `value: "{{ vault_x }}"`.
-2. The user runs `OP_CONNECT_TOKEN_WRITE=… ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<subject>` (`--check` first). Never store the write token or ask for it to be put in a file.
+2. Run `ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<subject>` (`--check` first), or through Playrunner: `utility/provision-secrets` with `target_composition=<subject>` (`check` first). The playbook uses the write token in Ansible Vault (`vault_onepassword_connect_infra_token_write`, Infra vault only); `OP_CONNECT_TOKEN_WRITE` in the shell overrides it. Never print the token or put it in a file.
+
+   AI agents that can merge to `main` follow these limits, because a merged playbook runs with that token:
+   - Do not merge a PR that touches `playbooks/utility/provision-secrets*`, `scripts/onepassword.py`, `roles/preflight-onepassword`, or anything that references the write token. The owner reviews and merges it.
+   - Only add new items and `generate: on_create` fields. Do not use `generate: always`, `state: absent` on a field, or overwrite an existing value, without the owner's approval.
+   - Do not use the write token for anything except the provisioning playbook.
 3. Read it in the role: `lookup('onepassword_connect', 'App - <App>', '<field>')`, inside a task with `no_log: true`.
 
 Existing `vault_*` secrets stay in Ansible Vault until their migration (infra#285); the rule above about never printing them still applies.

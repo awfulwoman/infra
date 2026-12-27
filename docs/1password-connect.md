@@ -89,21 +89,24 @@ Each host's `core.yaml` starts with the `preflight-onepassword` role. It stops t
 
 ### Write token
 
-Creating or changing items needs a separate **write** token, scoped to the Infra vault only. It is **never** stored in Ansible Vault, Semaphore or the repo. Set it only in the shell that runs the provisioning, and close the shell afterwards:
+Creating or changing items needs a separate **write** token, scoped to the Infra vault only. It is stored in Ansible Vault as `vault_onepassword_connect_infra_token_write` (`group_vars/infra/vault_composition_onepassword_connect.yaml`). It is never in the repo in plain text, and it is never printed.
 
-```bash
-export OP_CONNECT_TOKEN_WRITE='<token>'
-```
+A token in `OP_CONNECT_TOKEN_WRITE` in the shell overrides it. Use that to run with a different token.
+
+The token can create, change and delete any item in the Infra vault, and Connect cannot limit it to single items. Because a merged playbook runs with it, a PR that touches the provisioning files needs the owner's review. `AGENTS.md` sets the rules for agents.
+
+To rotate it, make a new Connect token and encrypt it with `ansible-vault encrypt_string --encrypt-vault-id beanpod --stdin-name vault_onepassword_connect_infra_token_write`. Use stdin so that it stays out of your shell history.
 
 ## Creating and updating items
 
 `scripts/onepassword.py apply` (usually through `playbooks/utility/provision-secrets.yaml`) makes items in the Infra vault match a spec, without printing a value. A generated field (`generate: on_create`) is made by 1Password, so the value never reaches Ansible or a log, and a second run reports `ok`. A value can also be copied from an existing vault variable with `value: "{{ vault_x }}"`.
 
 ```bash
-export OP_CONNECT_TOKEN_WRITE='<token>'
 ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<name> --check
 ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=<name>
 ```
+
+Playrunner allows only two extra vars, so there the subject goes in `target_composition`: run `utility/provision-secrets` with `target_composition=<name>`, with `check` first.
 
 `<name>` picks `playbooks/utility/provision-secrets/<name>.yaml`; see `example.yaml` there and the docstring of `scripts/onepassword.py` for the format. Fields not in the spec (including Notes) are kept (`state: absent` on a field removes it), tags and URLs are added to, and a category mismatch is an error, because a category cannot be changed after creation.
 

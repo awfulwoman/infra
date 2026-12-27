@@ -17,13 +17,18 @@ for hosts in the `infra` group (the ones that get the Connect variables).
 
 Reading needs only the read token in Ansible Vault. Creating or changing
 items (`playbooks/utility/provision-secrets.yaml`, `scripts/onepassword.py`)
-needs a write token, which is **never** stored in Ansible Vault, Semaphore or
-any file in this repo.
+needs a write token. It is `vault_onepassword_connect_infra_token_write` in
+Ansible Vault; the provisioning playbook uses it unless `OP_CONNECT_TOKEN_WRITE`
+is set in the shell. See `docs/1password-connect.md`.
 
 1. In 1Password, open the Connect server and add a token scoped to the Infra
    vault only, with read and write access.
-2. Set it only in the shell that runs the provisioning, then close the shell:
+2. Encrypt it with the `beanpod` vault identity, reading from stdin so that it
+   stays out of your shell history:
 
    ```bash
-   export OP_CONNECT_TOKEN_WRITE='<token>'
+   ansible-vault encrypt_string --encrypt-vault-id beanpod \
+     --stdin-name vault_onepassword_connect_infra_token_write
    ```
+
+3. Put the result in `inventory/group_vars/infra/vault_composition_onepassword_connect.yaml`.
