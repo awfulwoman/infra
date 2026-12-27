@@ -169,7 +169,7 @@ composition_hermes_gh_shim: "{{ composition_root }}/gh-shim.sh"
 # at /usr/local/bin/playrunner sources a vault-rendered env file
 # (PLAYRUNNER_API + PLAYRUNNER_TOKEN) fresh on every call and then runs the
 # given command; see README.md#playrunner. Needs the jarvis actor on
-# camina's composition_playrunner_actors (Global - Ansible, "token jarvis").
+# camina's composition_playrunner_actors (Global - Ansible, "token deployer").
 composition_hermes_playrunner: false
 composition_hermes_playrunner_api: "https://playrunner.{{ domainname_infra }}"
 composition_hermes_playrunner_env_file: "{{ composition_config }}/data/.playrunner.env"
