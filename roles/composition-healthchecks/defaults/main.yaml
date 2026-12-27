@@ -49,3 +49,24 @@ composition_healthchecks_admin_password: "{{ lookup('onepassword_connect', 'App 
 # hash of it, keyed on the secret key above, so the role sets it on every
 # deploy.
 composition_healthchecks_api_key: "hcw_{{ lookup('onepassword_connect', 'App - Healthchecks', 'api key secret') }}"
+
+# ----------------------------
+# Heartbeat: the hosted healthchecks.io account watches this instance
+# ----------------------------
+# A Healthchecks instance cannot alert about its own death. A timer on this host
+# pings one check on the hosted account while the instance answers; when the pings
+# stop (or the instance reports a failure), the hosted account emails you. The
+# hosted account is chosen on purpose: it does not depend on agatha, storage or
+# the network at home.
+composition_healthchecks_heartbeat: true
+composition_healthchecks_heartbeat_name: "{{ inventory_hostname }} - Healthchecks instance"
+# The check expects a ping every `timeout` seconds and alerts `grace` seconds
+# later, so a dead instance is reported within about fifteen minutes. The timer
+# pings more often than that.
+composition_healthchecks_heartbeat_interval: 300
+composition_healthchecks_heartbeat_timeout: 600
+composition_healthchecks_heartbeat_grace: 300
+composition_healthchecks_heartbeat_api_key: "{{ healthchecks_hosted_api_key }}"
+composition_healthchecks_heartbeat_api_url: https://healthchecks.io/api/v3
+composition_healthchecks_heartbeat_ping_url: https://hc-ping.com
+composition_healthchecks_heartbeat_status_url: "http://127.0.0.1:{{ composition_healthchecks_port }}/api/v3/status/"

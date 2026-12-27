@@ -1,0 +1,14 @@
+[Unit]
+Description=Ping the hosted healthchecks.io check that watches this Healthchecks instance
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/healthchecks-heartbeat.env
+ExecStart=/usr/local/bin/healthchecks-heartbeat
+# Reads one local URL and pings one remote one.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
