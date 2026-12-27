@@ -1,0 +1,89 @@
+# Deletes ONE Silo TV channel by its exact name (the schedule rule and timeline
+# go with it; library files and collections are untouched).
+#
+#   path:        utility/silo-tv-channel-delete
+#   limit:       ["server-64gb-storage"]
+#   extra vars:  {"playrunner_service": "Stargate"}
+#
+# The channel name goes in `playrunner_service`, the only free-text extra var
+# playrunner passes. Nothing is deleted unless exactly one channel has that
+# name. To stop a channel coming back, also remove it from
+# composition_silo_tv_channels in the host vars: the silo role creates any
+# channel in that list that does not exist.
+
+- name: Delete a Silo TV channel
+  hosts: infra
+  gather_facts: false
+  vars:
+    _silo_root: /fastpool/compositions/silo
+    _silo_api: "http://127.0.0.1:8090"
+    _channel_name: "{{ playrunner_service | default('') }}"
+
+  tasks:
+    - name: Require a channel name
+      ansible.builtin.assert:
+        that: _channel_name | length > 0
+        fail_msg: "Pass the channel name as the extra var playrunner_service."
+        quiet: true
+
+    - name: Read Silo's admin API key from the composition root
+      ansible.builtin.slurp:
+        src: "{{ _silo_root }}/.admin-api-key"
+      register: _silo_admin_key
+      no_log: true
+
+    - name: Set the Silo admin bearer token
+      ansible.builtin.set_fact:
+        _silo_headers:
+          Authorization: "Bearer {{ _silo_admin_key.content | b64decode | trim }}"
+      no_log: true
+
+    - name: List the TV channels
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/tv/channels?limit=100"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _channels
+      no_log: true
+
+    - name: Pick the channel with that exact name
+      ansible.builtin.set_fact:
+        _match: "{{ _channels.json['items'] | selectattr('name', 'equalto', _channel_name) | list }}"
+
+    - name: Stop unless exactly one channel matches
+      ansible.builtin.assert:
+        that: _match | length == 1
+        fail_msg: >-
+          {{ _match | length }} channels are named '{{ _channel_name }}'. Channels
+          present: {{ _channels.json['items'] | map(attribute='name') | list }}.
+          Nothing was deleted.
+        quiet: true
+
+    - name: Read the channel for its validator
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/tv/channels/{{ _match[0].id }}"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _channel
+      no_log: true
+
+    - name: Delete the channel
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/tv/channels/{{ _match[0].id }}"
+        method: DELETE
+        headers: "{{ _silo_headers | combine({'If-Match': _channel.etag | default('*')}) }}"
+        status_code: [200, 204]
+      register: _deleted
+      no_log: true
+
+    - name: List the TV channels that remain
+      ansible.builtin.uri:
+        url: "{{ _silo_api }}/api/v2/admin/tv/channels?limit=100"
+        headers: "{{ _silo_headers }}"
+        status_code: 200
+      register: _after
+      no_log: true
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "Deleted TV channel '{{ _channel_name }}'. Channels now: {{ _after.json['items'] | map(attribute='name') | list }}."
