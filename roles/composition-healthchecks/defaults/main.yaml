@@ -1,0 +1,51 @@
+# code: language=ansible
+state: present
+
+composition_name: healthchecks
+
+composition_dns_subdomains:
+  - healthchecks
+
+# Port the app listens on inside its container. It is published on the host's
+# loopback (this role's own health check) and on the host's tailnet address
+# (the pings and API calls from every other host). Hosts that cannot resolve
+# the private name, public01 among them, reach it by that address. See the
+# Beszel hub for the same arrangement.
+composition_healthchecks_port: 8000
+
+# The image runs as the `hc` system user, whose uid differs between builds, so
+# run as a fixed uid instead and own the data directory to match.
+composition_healthchecks_uid: 10001
+
+composition_healthchecks_site_name: Healthchecks
+composition_healthchecks_site_root: "https://{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
+
+# Names the app answers to. The tailnet address is the one the roles ping, and
+# a request with any other Host header gets HTTP 400.
+composition_healthchecks_allowed_hosts:
+  - "{{ composition_dns_subdomains[0] }}.{{ domainname_infra }}"
+  - "{{ host_tailscale_ipv4 }}"
+  - 127.0.0.1
+  - localhost
+
+# The first account. Every check the roles make is given the email integration
+# this account gets at creation (`channels: "*"`), so this must be an inbox you
+# read.
+composition_healthchecks_admin_email: "alert@{{ domainname_personal }}"
+composition_healthchecks_project_name: infra
+
+# Outgoing mail: the personal mailbox, as for Gatus and the nullmailer relay.
+composition_healthchecks_smtp_host: "smtp.{{ mail_account_personal.domain }}"
+composition_healthchecks_smtp_port: 587
+composition_healthchecks_smtp_user: "{{ mail_account_personal.username }}"
+composition_healthchecks_smtp_password: "{{ mail_account_personal.password }}"
+composition_healthchecks_from_email: "{{ mail_account_personal.username }}"
+
+# 1Password item `App - Healthchecks`. Make it with:
+#   ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=healthchecks-app
+composition_healthchecks_secret_key: "{{ lookup('onepassword_connect', 'App - Healthchecks', 'secret key') }}"
+composition_healthchecks_admin_password: "{{ lookup('onepassword_connect', 'App - Healthchecks', 'admin password') }}"
+# The API key is `hcw_` plus the generated secret. Healthchecks stores only a
+# hash of it, keyed on the secret key above, so the role sets it on every
+# deploy.
+composition_healthchecks_api_key: "hcw_{{ lookup('onepassword_connect', 'App - Healthchecks', 'api key secret') }}"

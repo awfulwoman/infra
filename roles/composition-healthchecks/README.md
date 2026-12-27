@@ -1,0 +1,85 @@
+# Healthchecks
+
+[Healthchecks](https://github.com/healthchecks/healthchecks) is a dead-man's-switch service. A job pings a URL when it runs. If the pings stop, Healthchecks sends an alert. This role runs a self-hosted instance in place of the hosted healthchecks.io account, which has a limit of 20 checks.
+
+It runs on agatha at `healthchecks.{{ domainname_infra }}`, as one container with a SQLite database.
+
+## What it sets up
+
+- The container, with registration closed (`REGISTRATION_OPEN=False`).
+- The first account, `composition_healthchecks_admin_email`. It owns one project, named `infra`.
+- The project's API key. The roles that make checks use it.
+- Outgoing mail through the personal mailbox, as Gatus does.
+
+The account step runs on every deploy (`files/bootstrap.py`). It does nothing when everything matches. When the password or the API key in 1Password changes, the next deploy applies the change.
+
+The new account has an email integration for its own address. Roles that make checks with `channels: "*"` give every check that integration, so alerts go to that inbox. `composition_healthchecks_admin_email` must be an inbox you read.
+
+## Addresses
+
+| Address | Who uses it |
+|---------|-------------|
+| `https://healthchecks.<domainname_infra>` | People, through Traefik |
+| `http://<agatha tailnet address>:8000` | Pings and API calls from the roles and hosts |
+| `127.0.0.1:8000` | This role's own health check |
+
+Hosts use the tailnet address because it needs no DNS answer and no certificate. public01 cannot resolve the private name or route to the LAN address. `ALLOWED_HOSTS` lists the tailnet address, because the app answers any other `Host` header with HTTP 400.
+
+The tailnet address is bound when the container starts. If Tailscale is not up by then, the container does not start. Re-run the deploy.
+
+## Secrets
+
+The 1Password item `App - Healthchecks` holds three generated fields. Make them once:
+
+```bash
+ansible-playbook playbooks/utility/provision-secrets.yaml -e subject=healthchecks-app
+```
+
+| Field | Use |
+|-------|-----|
+| `secret key` | Django `SECRET_KEY`. Signs sessions and keys the hash of the API key |
+| `admin password` | The first account's password |
+| `api key secret` | The random part of the API key. The key is `hcw_` plus this value |
+
+Healthchecks stores only a hash of the API key. Changing `secret key` signs everyone out. The next deploy hashes the API key again.
+
+## Variables
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `composition_healthchecks_port` | `8000` | Port in the container, and on the loopback and tailnet addresses |
+| `composition_healthchecks_uid` | `10001` | User the container runs as. Owns the data directory |
+| `composition_healthchecks_admin_email` | `alert@<personal domain>` | First account, and the inbox that receives alerts |
+| `composition_healthchecks_project_name` | `infra` | Name of the project that holds the checks |
+| `composition_healthchecks_allowed_hosts` | DNS name, tailnet address, loopback | Names the app answers to |
+| `composition_healthchecks_smtp_*`, `_from_email` | The personal mailbox | Outgoing mail |
+| `composition_healthchecks_api_key` | `hcw_` + the 1Password field | The key the roles use |
+
+## Data
+
+| Path | Purpose |
+|------|---------|
+| `{{ composition_config }}/data` | The SQLite database, mounted at `/data`. Owned by `composition_healthchecks_uid` |
+| `{{ composition_config }}/bootstrap.py` | The account script, mounted read-only |
+
+`state: absent` stops the container and leaves the data in place.
+
+## Monitoring
+
+Gatus checks `/api/v3/status/`. That endpoint returns 200 only when the app can read its database.
+
+Nothing watches this instance from outside. If agatha stops, no alert arrives. Keep one check on the hosted account that this instance pings, so that a silent instance raises an alert.
+
+## Deploy
+
+Runs on agatha.
+
+```bash
+ansible-playbook playbooks/hosts/minipc-8gb-agatha/core.yaml --tags composition -e target_composition=healthchecks
+```
+
+Then run `infra-named` on bertha, to publish the DNS name.
+
+## DNS
+
+Registers subdomain: `healthchecks`
