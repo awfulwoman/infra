@@ -1,0 +1,31 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: mcp-obsidian
+
+# DNS labels: read by the composition_dns_subdomains lookup, not by this role.
+composition_dns_subdomains:
+  - mcp-obsidian
+
+# Absolute path on the host to a synced Obsidian vault (a Syncthing folder),
+# bind-mounted at /vault. Must be set per host; there is no sane default.
+# This role does not sync the vault — see system-syncthing-config. Writes are
+# real: Syncthing carries them to Charlie's devices.
+composition_mcp_obsidian_vault_path: ""
+
+# Bearer tokens the server enforces on /mcp, one per calling client, same
+# convention as the other split servers: rendered into
+# MCP_OBSIDIAN_SERVER__AUTH_TOKENS as `label:secret` pairs — the label names
+# the caller in the per-request usage log. The `App - MCP Obsidian` item is
+# created by provision-secrets/mcp-obsidian.yaml; until that run has
+# happened these lookups fail, and so does the deploy.
+composition_mcp_obsidian_server_auth_clients:
+  opencode: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token opencode') }}"
+  claude: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token claude') }}"
+  hermes: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token hermes') }}"
+  bubbles: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token bubbles') }}"
+
+# Where the server writes its per-request /mcp usage log inside the container.
+# The role bind-mounts {{ composition_root }}/logs here, so it lands on the
+# host at {{ composition_root }}/logs/usage.jsonl (rotating JSONL). It is
+# also always echoed to stdout (docker logs), prefixed `usage `.
+composition_mcp_obsidian_usage_log_container_path: /var/log/mcp-obsidian/usage.jsonl

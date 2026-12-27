@@ -120,6 +120,10 @@ zfs:
             policy: high
           mcp-knowledge:
             policy: high
+          mcp-karakeep:
+            policy: high
+          mcp-obsidian:
+            policy: high
           mcp-pim:
             policy: high
           mcp-indieweb:
@@ -397,6 +401,8 @@ composition_syncthing_data_path: /slowpool/charlie/syncthing
 # The Obsidian: Charlie Syncthing folder (see syncthing_folders).
 # -------------------------------------------------------------------
 composition_mcp_knowledge_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
+# The Obsidian half of the split (composition-mcp-obsidian): same folder.
+composition_mcp_obsidian_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
 
 # -------------------------------------------------------------------
 # MISC
@@ -771,6 +777,8 @@ compositions:
   - mcp-devops
   - mcp-email
   - mcp-knowledge
+  - mcp-karakeep
+  - mcp-obsidian
   - mcp-pim
   - mcp-indieweb
   - mcp-location
