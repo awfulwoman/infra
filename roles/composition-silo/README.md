@@ -323,6 +323,16 @@ and specials (season 0) are left out. Access stays at Silo's default
 pre-1.0 and `latest` moves with every build. Bump it deliberately and read the
 release notes; database migrations run automatically on start.
 
+Renovate watches the pin (a regex manager in `renovate.json` reads
+`composition_silo_image`) and keeps **one** pull request open, on the branch
+`renovate/silo-server-build`, moved to the newest build as new ones appear. The
+build number counts as a major version, so the PR is never merged
+automatically: Silo cuts about 25 builds a day and migrations only go forward.
+Before merging, read what changed since the pinned build, and remember the
+update restarts Silo for about a minute (longer when a migration runs). Silo
+backs the database up before it migrates, unless nightly backups are off
+(Admin > Server > Backups; see Silo's "Update Silo safely").
+
 ## Migration and rollback
 
 See [docs/silo-migration.md](../../docs/silo-migration.md) for the cutover from

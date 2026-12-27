@@ -27,6 +27,18 @@
                 "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?\\s+ARG \\S+=(?<currentValue>\\S+)"
             ],
             "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
+        },
+        {
+            "customType": "regex",
+            "description": "Silo's image pin in the silo role defaults. Silo tags ordered builds (build-N); the number is the version, and regex versioning ignores the other tags (latest, nightly, short SHAs).",
+            "managerFilePatterns": [
+                "/^roles/composition-silo/defaults/main\\.yaml$/"
+            ],
+            "matchStrings": [
+                "composition_silo_image: (?<depName>\\S+?):(?<currentValue>build-\\d+)"
+            ],
+            "datasourceTemplate": "docker",
+            "versioningTemplate": "regex:^build-(?<major>\\d+)$"
         }
     ],
     "packageRules": [
@@ -41,6 +53,15 @@
             "automerge": true,
             "automergeType": "pr",
             "platformAutomerge": true
+        },
+        {
+            "description": "Silo is pre-1.0 and runs database migrations on start, which only go forward, so a new build is always a reviewed PR (the build number counts as a major version, so the patch automerge rule never applies). Renovate keeps one PR open and moves it to the newest build, so it can be merged at any time; take the pre-update backup and read the release notes first (roles/composition-silo/README.md). Silo cuts roughly 25 builds a day, so Renovate's default limit of 500 major versions would stop proposing updates if the pin sat for about three weeks; maxMajorIncrement 0 removes the limit. A fixed branchTopic keeps it to one long-lived PR: by default each new major gets its own branch, which at this release rate would open and close a PR for nearly every build.",
+            "matchPackageNames": [
+                "ghcr.io/silo-server/silo-server"
+            ],
+            "automerge": false,
+            "maxMajorIncrement": 0,
+            "branchTopic": "silo-server-build"
         },
         {
             "description": "mcp-kagisearch stays on Python 3.12: kagimcp 1.0.0 declares Requires-Python ==3.12.*, and 1.1.0 pulls pydantic-core, which has no cp315 wheels. Renovate bumped this to 3.15 twice (#308, #321) and broke the build each time.",
