@@ -434,3 +434,11 @@ composition_hermes_agentmemory_mcp_tools:
   - memory_recall
   - memory_smart_search
   - memory_lesson_recall
+# Additional MCP servers the profile registers, allowlisted by name out of
+# composition_hermes_mcp_servers. Profiles are independent islands, so root
+# servers never reach it; these entries are copied verbatim (full tool
+# surface). Their ${VAR} placeholders resolve from the profile's .env, which
+# the generic routed-profile delivery already populates. Unknown names fail
+# in the role's assert; the merge below always re-applies the trimmed
+# agentmemory shim entry, so the shim keep winning its key.
+composition_hermes_agentmemory_profile_mcp_servers: []
