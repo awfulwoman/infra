@@ -26,7 +26,6 @@
   - role: system-mqtt2cmd
     tags: [system, system-mqtt2cmd]
   - role: backups-zfs-server
-    zfsbackup_pushover: false
     zfsbackup_run_after_wake: false
     tags: [backups, zfs, backups-zfs-server]
   - role: backups-restic-offsite
