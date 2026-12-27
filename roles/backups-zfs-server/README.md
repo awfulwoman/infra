@@ -15,7 +15,7 @@ In a host's `zfs` config, each dataset can have the `importance` attribute set. 
 - The role installs `zfs-pull-backups` and `zfs-push-backups` into a venv at `/opt/zfsbackup`, plus one wrapper script per client in `zfs_backup_clients`.
 - Each client is pulled on its own cron schedule: hours `10,12,16,20,0`, with each client's minute staggered 7 minutes after the previous one. Every job takes one host-wide `flock` (90-minute wait, then it gives up) and runs at idle CPU and IO priority.
 - The pull keeps a ZFS hold on the client's snapshot that the replica currently sits on, so the client's retention cannot prune the common base out from under an incremental send. Release the holds (`zfs release`) before decommissioning this server.
-- With `backups_zfs_server_healthchecksio_enabled`, one healthchecks.io check per client tracks its pulls. With `backups_zfs_server_mqtt_enabled`, each pull publishes staleness status to MQTT for Home Assistant.
+- With `backups_zfs_server_healthchecksio_enabled`, one Healthchecks check per client tracks its pulls. With `backups_zfs_server_mqtt_enabled`, each pull publishes staleness status to MQTT for Home Assistant.
 - The off-site push (`backups_zfs_server_offsite_enabled`, default off) pushes every `critical` replica to each host in the offsite group. No off-site ZFS host currently exists; the Offsite copy is the restic repository of `backups-restic-offsite` (ADR-0002).
 
 ## Commands
@@ -74,7 +74,7 @@ zfs-push-backups --host <hostname> --datasets <dataset1> [dataset2 ...] --destin
 | `backups_zfs_server_cron_stagger_minutes` | `7` | Minutes between consecutive clients' pulls |
 | `backups_zfs_server_global_lock` | `/run/zfs-backups.lock` | Host-wide lock shared by every pull and push |
 | `backups_zfs_server_hold_enabled` | `true` | Keep a ZFS hold on the client's replicated snapshot |
-| `backups_zfs_server_healthchecksio_enabled` | `false` | One healthchecks.io check per client |
+| `backups_zfs_server_healthchecksio_enabled` | `false` | One Healthchecks check per client |
 | `backups_zfs_server_mqtt_enabled` | `false` | Publish pull staleness status to MQTT |
 | `backups_zfs_server_offsite_enabled` | `false` | Push replicas off-site (needs an off-site host) |
 

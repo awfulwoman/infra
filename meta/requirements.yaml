@@ -18,7 +18,10 @@ collections:
   - name: community.dns
   - name: community.docker
   - name: community.general
+  # >= 1.5.4: the modules take management_api_base_url / ping_api_base_url,
+  # which is how the roles reach the self-hosted instance.
   - name: community.healthchecksio
+    version: ">=1.5.4"
   # Pinned: young, single-maintainer collection. Used by composition-semaphore.
   - name: ebdruplab.semaphoreui
     version: 4.0.4

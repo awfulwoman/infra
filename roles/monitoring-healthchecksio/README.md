@@ -1,6 +1,6 @@
 # Monitoring Healthchecks.io
 
-This role registers a check with [Healthchecks.io](https://healthchecks.io) and pings it, which gives dead-man's-switch monitoring for infrastructure automation.
+This role registers a check with the self-hosted [Healthchecks](../composition-healthchecks) and pings it, which gives dead-man's-switch monitoring for infrastructure automation.
 
 Host playbooks no longer include it: Semaphore on camina runs and records scheduled playbooks. It is used by `playbooks/utility/semaphore-heartbeat.yaml`, the last scheduled Semaphore job each night, so that a Semaphore scheduler that stops running still raises an alert.
 
@@ -11,10 +11,11 @@ The role creates the check, or confirms that it exists, through the Healthchecks
 | Variable | Default | Description |
 |---|---|---|
 | `monitoring_healthchecksio` | `true` | Enable the role |
-| `monitoring_healthchecksio_name` | `{{ inventory_hostname }} - Core Playbook` | Name of the check in Healthchecks.io |
+| `monitoring_healthchecksio_name` | `{{ inventory_hostname }} - Core Playbook` | Name of the check in Healthchecks |
 | `monitoring_healthchecksio_debug` | `false` | Print API response details |
 | `monitoring_healthchecksio_ping_type` | `success` | Signal sent with the ping |
-| `healthchecks_api_key` | the `api key rw` field of `External - Healthchecks` in 1Password (group_vars/infra) | Read-write API key from Healthchecks.io |
+| `healthchecks_api_key` | `hcw_` plus the `api key secret` field of `App - Healthchecks` in 1Password (group_vars/infra) | API key of the `infra` project on the self-hosted instance |
+| `healthchecks_api_url`, `healthchecks_ping_url` | The tailnet address of agatha, port 8000 (group_vars/infra) | Where the role makes and pings checks |
 
 ## Design Notes
 

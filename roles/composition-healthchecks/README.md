@@ -64,6 +64,14 @@ Healthchecks stores only a hash of the API key. Changing `secret key` signs ever
 
 `state: absent` stops the container and leaves the data in place.
 
+## What uses it
+
+`healthchecks_api_url` and `healthchecks_ping_url` (group_vars/infra) point at the tailnet address above. These roles make and ping checks there: `system-zfs-policy` (snapshots), `backups-zfs-server` (pulls), `client-cert-distribution`, `infra-named` (public DNS), `monitoring-healthchecksio` and `composition-playrunner` (the clock, application errors and schedules). Each role finds its check by name and makes it when missing, so a new instance fills itself on the next run of each host.
+
+A check stays `new`, and does not alert, until its first ping.
+
+Every host that runs one of these roles must reach agatha's tailnet address on port 8000. If agatha is down, the tasks that make checks fail on those hosts.
+
 ## Monitoring
 
 Gatus checks `/api/v3/status/`. That endpoint returns 200 only when the app can read its database.

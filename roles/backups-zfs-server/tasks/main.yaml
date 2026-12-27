@@ -22,6 +22,8 @@
       community.healthchecksio.checks:
         state: present
         api_key: "{{ backups_zfs_server_healthchecksio_api_key }}"
+        management_api_base_url: "{{ backups_zfs_server_healthchecksio_api_url }}"
+        ping_api_base_url: "{{ backups_zfs_server_healthchecksio_ping_url }}"
         name: "{{ inventory_hostname }} - ZFS pull {{ item }}"
         unique: ["name"]
         tags:
@@ -242,9 +244,9 @@
       PULL_EXIT=$?
       {% if backups_zfs_server_healthchecksio_enabled and _hc_uuid %}
       if [ $PULL_EXIT -eq 0 ]; then
-        curl -fsS --retry 3 --max-time 10 https://hc-ping.com/{{ _hc_uuid }}
+        curl -fsS --retry 3 --max-time 10 {{ backups_zfs_server_healthchecksio_ping_url }}/{{ _hc_uuid }}
       else
-        curl -fsS --retry 3 --max-time 10 https://hc-ping.com/{{ _hc_uuid }}/fail
+        curl -fsS --retry 3 --max-time 10 {{ backups_zfs_server_healthchecksio_ping_url }}/{{ _hc_uuid }}/fail
       fi
       {% endif %}
       exit $PULL_EXIT

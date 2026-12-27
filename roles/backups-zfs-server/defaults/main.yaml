@@ -19,6 +19,8 @@ backups_zfs_server_offsite_bwlimit: "" # Bandwidth limit (e.g., "10m" for 10MB/s
 # When enabled, creates one check per client host and pings after each successful pull.
 backups_zfs_server_healthchecksio_enabled: false
 backups_zfs_server_healthchecksio_api_key: "{{ healthchecks_api_key }}"
+backups_zfs_server_healthchecksio_api_url: "{{ healthchecks_api_url }}"
+backups_zfs_server_healthchecksio_ping_url: "{{ healthchecks_ping_url }}"
 
 # MQTT staleness alerting
 # When enabled, publishes pull status to MQTT after each successful pull.

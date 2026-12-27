@@ -79,6 +79,8 @@
       community.healthchecksio.checks:
         state: present
         api_key: "{{ healthchecks_api_key }}"
+        management_api_base_url: "{{ healthchecks_api_url }}"
+        ping_api_base_url: "{{ healthchecks_ping_url }}"
         name: "Public DNS registration"
         unique: ["name"]
         tags:
@@ -93,6 +95,8 @@
       community.healthchecksio.ping:
         state: present
         api_key: "{{ healthchecks_api_key }}"
+        management_api_base_url: "{{ healthchecks_api_url }}"
+        ping_api_base_url: "{{ healthchecks_ping_url }}"
         signal: success
         uuid: "{{ public_dns_healthcheck.uuid }}"
       when: public_dns_healthcheck is defined and public_dns_healthcheck.uuid is defined and public_dns_healthcheck.uuid is not false
