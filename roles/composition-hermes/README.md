@@ -606,6 +606,7 @@ choices:
 | `composition_hermes_mcp_servers` | `{}` | MCP servers for this bot |
 | `composition_hermes_disabled_toolsets` | `[]` | Toolset names to drop (`agent.disabled_toolsets`) |
 | `composition_hermes_mcp_env` | `{}` | `ENVVAR: value` pairs → `.environment_vars` plus the launch and profile env files for the `${ENVVAR}` in `mcp_servers` - see Tools |
+| `composition_hermes_mcp_env_extra_deliveries` | `[]` | `mcp_env` keys delivered to the env files although no `mcp_servers` entry references them: for a profile whose own config.yaml (not rendered here) names its own `${ENVVAR}` placeholders, e.g. a per-profile token |
 | `composition_hermes_git_github_login` | `""` | GitHub login to commit as; writes `/opt/data/.gitconfig` - see GitHub section above |
 | `composition_hermes_git_user_name` | `""` | Optional `user.name` override for the gitconfig; set together with `_git_user_email`, or neither |
 | `composition_hermes_git_user_email` | `""` | Email half of the commit-identity override |

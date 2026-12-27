@@ -338,15 +338,25 @@ system_opencode_mcp_email_url: "https://mcp-email.{{ domainname_infra }}/mcp"
 system_opencode_mcp_email_token: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token opencode') }}"
 system_opencode_mcp_email_env_file: "{{ system_opencode_secrets_dir }}/mcp-email.env"
 
-# --- mcp-knowledge -----------------------------------------------------------
-# Obsidian notes and Karakeep bookmarks (https://mcp-knowledge.<domain>/mcp),
-# split out of gateway (meta#77). Same pattern as the other split servers;
-# the client entry is named `knowledge`. Needs the `App - MCP Knowledge` item
-# (provision-secrets mcp-knowledge.yaml) before the role can render its env file.
-system_opencode_mcp_knowledge: true
-system_opencode_mcp_knowledge_url: "https://mcp-knowledge.{{ domainname_infra }}/mcp"
-system_opencode_mcp_knowledge_token: "{{ lookup('onepassword_connect', 'App - MCP Knowledge', 'mcp token opencode') }}"
-system_opencode_mcp_knowledge_env_file: "{{ system_opencode_secrets_dir }}/mcp-knowledge.env"
+# --- mcp-karakeep ------------------------------------------------------------
+# Karakeep bookmarks (https://mcp-karakeep.<domain>/mcp), split out of
+# mcp-knowledge (meta#77); the client entry is named `karakeep`. Needs the
+# `App - MCP Karakeep` item (provision-secrets mcp-karakeep.yaml) before the
+# role can render its env file.
+system_opencode_mcp_karakeep: true
+system_opencode_mcp_karakeep_url: "https://mcp-karakeep.{{ domainname_infra }}/mcp"
+system_opencode_mcp_karakeep_token: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token opencode') }}"
+system_opencode_mcp_karakeep_env_file: "{{ system_opencode_secrets_dir }}/mcp-karakeep.env"
+
+# --- mcp-obsidian ------------------------------------------------------------
+# The Obsidian vault (https://mcp-obsidian.<domain>/mcp), the other half of the
+# mcp-knowledge split; the client entry is named `obsidian`. Needs the
+# `App - MCP Obsidian` item (provision-secrets mcp-obsidian.yaml) before the
+# role can render its env file.
+system_opencode_mcp_obsidian: true
+system_opencode_mcp_obsidian_url: "https://mcp-obsidian.{{ domainname_infra }}/mcp"
+system_opencode_mcp_obsidian_token: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token opencode') }}"
+system_opencode_mcp_obsidian_env_file: "{{ system_opencode_secrets_dir }}/mcp-obsidian.env"
 
 # --- mcp-pim -----------------------------------------------------------------
 # Calendar, reminders and contacts (https://mcp-pim.<domain>/mcp), split out of

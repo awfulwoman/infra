@@ -886,9 +886,10 @@
 - name: Collect the MCP placeholder keys mcp_servers references and mcp_env resolves
   ansible.builtin.set_fact:
     _hermes_mcp_env_deliveries: >-
-      {{ (composition_hermes_mcp_servers | to_json
-          | regex_findall('\$\{([A-Za-z_][A-Za-z0-9_]*)\}')
-          | unique | sort)
+      {{ ((composition_hermes_mcp_servers | to_json
+           | regex_findall('\$\{([A-Za-z_][A-Za-z0-9_]*)\}'))
+          + composition_hermes_mcp_env_extra_deliveries)
+         | unique | sort
          | intersect(composition_hermes_mcp_env
                      | dict2items | selectattr('value', 'ne', '')
                      | map(attribute='key') | list) }}
