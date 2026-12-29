@@ -129,11 +129,6 @@ provision_items:
     tags: [app, ansible]
     fields:
       - { label: secret key, type: concealed, value: "{{ vault_searxng_secret_key }}" }
-  - title: "App - Semaphore"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: access key encryption key, type: concealed, value: "{{ vault_composition_semaphore_access_key_encryption }}" }
   - title: "App - Sonarr"
     category: secure_note
     tags: [app, ansible]
@@ -189,11 +184,6 @@ provision_items:
     fields:
       - { label: password, type: concealed, value: "{{ vault_qbittorrent_password }}" }
       - { label: username, type: string, value: "{{ vault_qbittorrent_username }}" }
-  - title: "Infra - Semaphore"
-    category: login
-    tags: [login, ansible]
-    fields:
-      - { label: password, type: concealed, value: "{{ vault_composition_semaphore_admin_password }}" }
   - title: "Infra - Syncthing"
     category: login
     tags: [login, ansible]
