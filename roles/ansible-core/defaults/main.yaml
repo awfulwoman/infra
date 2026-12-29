@@ -1,0 +1,4 @@
+---
+# Whether to install roles and collections from galaxy.ansible.com. While this is
+# off, hosts keep the copies they have. A fresh host needs it on.
+ansible_core_galaxy_install: false

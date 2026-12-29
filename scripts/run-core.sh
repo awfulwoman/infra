@@ -1,12 +1,10 @@
 #!/bin/bash
-# Run all host core playbooks in sequence, updating Galaxy dependencies first
+# Run all host core playbooks in sequence, with the Galaxy content already installed
 
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
-
-ansible-galaxy collection install -r meta/requirements.yaml --upgrade
 
 failed=()
 

@@ -101,7 +101,6 @@ composition_semaphore_templates_extra:
   # groups/infra/reboot-all (a fleet-wide reboot should never be one click
   # away) are deliberately absent.
   - {name: "group: infra/bootstrap", playbook: playbooks/groups/infra/bootstrap.yaml}
-  - {name: "group: infra/galaxy-update-all", playbook: playbooks/groups/infra/galaxy-update-all.yaml}
   - {name: "group: macos/bootstrap", playbook: playbooks/groups/macos/bootstrap.yaml}
   - {name: "group: macos/brew-upgrade-all", playbook: playbooks/groups/macos/brew-upgrade-all.yaml}
   - {name: "group: raspberrypi/hardware", playbook: playbooks/groups/raspberrypi/hardware.yaml}
