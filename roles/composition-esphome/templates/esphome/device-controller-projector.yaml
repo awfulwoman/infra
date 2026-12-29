@@ -40,13 +40,21 @@ captive_portal:
 #
 # How replies are matched to questions
 # ------------------------------------
-# Every read reply has the same shape and does not say what it answers:
+# Read replies are framed like this, and do not say what they answer:
 #
-#   05 14 00 03 <4-byte big-endian value> <checksum>
+#   05 14 00 <len> 00 00 00 <value, little-endian> <checksum>
 #
-# so the config asks one question at a time (poll_all, 400ms apart), remembers
-# which one in `pending_query`, and the debugger lambda below files the reply
-# under that question. The checksum is the sum of bytes 1..7 modulo 256.
+# <len> is the number of bytes after it, minus 1, so a reply is <len> + 6 bytes
+# long. Most replies carry one value byte (len 03, 9 bytes: power, source, lamp
+# mode, blank, mute, volume). Lamp hours carries four (len 06, 12 bytes), and
+# error status is a 32-byte block of flag bytes. The checksum is the sum of all
+# bytes after the first, modulo 256. A write is answered with `03 14 00 00 00 14`;
+# a read the projector cannot answer right now (warming up, say) with
+# `00 14 00 00 00 14`.
+#
+# Because a reply does not say what it answers, the config asks one question at
+# a time (poll_all, 400ms apart), remembers which one in `pending_query`, and the
+# debugger lambda below files the reply under that question.
 # Replies are not newline-terminated, so reading a "line" cannot work.
 #
 # Question numbers (pending_query):
@@ -73,14 +81,20 @@ uart:
       - lambda: |-
           UARTDebug::log_hex(direction, bytes, ':');
           if (direction != UART_DIRECTION_RX) return;
-          if (bytes.size() != 9 || bytes[0] != 0x05 || bytes[1] != 0x14 || bytes[3] != 0x03) return;
+          if (bytes.size() >= 6 && bytes[0] == 0x00 && bytes[1] == 0x14) {
+            ESP_LOGD("projector", "Projector could not answer that now (warming up or cooling down?)");
+            return;
+          }
+          if (bytes.size() < 9 || bytes[0] != 0x05 || bytes[1] != 0x14 || bytes.size() != (size_t) bytes[3] + 6) return;
           uint8_t sum = 0;
-          for (int i = 1; i <= 7; i++) sum += bytes[i];
-          if (sum != bytes[8]) {
+          for (size_t i = 1; i + 1 < bytes.size(); i++) sum += bytes[i];
+          if (sum != bytes[bytes.size() - 1]) {
             ESP_LOGW("projector", "Reply has a bad checksum, ignoring");
             return;
           }
-          uint32_t value = (uint32_t(bytes[4]) << 24) | (uint32_t(bytes[5]) << 16) | (uint32_t(bytes[6]) << 8) | uint32_t(bytes[7]);
+          // Value bytes sit between the three zero bytes and the checksum, least significant first.
+          uint32_t value = 0;
+          for (size_t i = bytes.size() - 2; i >= 7 && i > bytes.size() - 6; i--) value = (value << 8) | bytes[i];
           int query = id(pending_query);
           id(pending_query) = 0;
           switch (query) {
@@ -131,15 +145,18 @@ uart:
             case 7:  // lamp hours
               id(projector_lamp_hours).publish_state(value);
               break;
-            case 8:  // error status
-              if (value == 0) {
-                id(projector_error_status).publish_state("OK");
-              } else {
-                char text[24];
-                snprintf(text, sizeof(text), "Error 0x%08X", (unsigned) value);
-                id(projector_error_status).publish_state(text);
+            case 8: {  // error status: a block of flag bytes
+              std::string flags;
+              for (size_t i = 7; i + 1 < bytes.size(); i++) {
+                if (bytes[i] != 0) {
+                  char item[12];
+                  snprintf(item, sizeof(item), "%s%u:%02X", flags.empty() ? "" : " ", (unsigned) i, bytes[i]);
+                  flags += item;
+                }
               }
+              id(projector_error_status).publish_state(flags.empty() ? "OK" : "Flags " + flags);
               break;
+            }
             default:
               ESP_LOGW("projector", "Reply %u arrived when no question was pending", (unsigned) value);
           }
@@ -156,8 +173,9 @@ text_sensor:
     id: projector_power_state
     icon: "mdi:projector"
 
-  # 0 means no fault. Any other value is shown as a hex code; the manual does
-  # not say what the bits mean.
+  # "OK" when every flag byte is zero, otherwise "Flags <byte>:<value> ..."
+  # (byte positions within the reply). The manual does not say what they mean:
+  # this projector shows "Flags 23:02" at idle, so a steady value is normal.
   - platform: template
     name: "Error Status"
     id: projector_error_status

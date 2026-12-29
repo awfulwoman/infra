@@ -37,11 +37,11 @@ It exposes these entities to Home Assistant:
 | `Lamp Hours` | sensor (diagnostic) | |
 | `Error Status` | text sensor (diagnostic) | `OK`, or `Error 0x…` (the manual doesn't define the bits). |
 
-Every read reply has the same 9-byte shape (`05 14 00 03 <4-byte big-endian value> <checksum>`) and does not say which question it answers. The config therefore asks one question at a time (`poll_all`, every 10s, 400ms apart), notes it in the `pending_query` global, and files each reply under it. Replies are read with the `uart:` debugger (`dummy_receiver`), because they are raw bytes, not newline-terminated lines; a reply with a bad checksum is ignored. Settings (source, lamp mode, blank, mute, volume) are only asked while the projector is on, since in standby they can't be read. The ESP32's 3.3V TTL pins (TX 22, RX 23) go through an RS-232 level shifter to the projector, and the projector's RS-232 port stays live in standby.
+Read replies are `05 14 00 <len> 00 00 00 <value, little-endian> <checksum>` and are `<len> + 6` bytes long. They do not say which question they answer, so the config asks one question at a time (`poll_all`, every 10s, 400ms apart), notes it in the `pending_query` global, and files each reply under it. Replies are read with the `uart:` debugger (`dummy_receiver`), because they are raw bytes, not newline-terminated lines; a reply with a bad checksum is ignored. A read the projector can't answer yet (for instance during warm-up) gets `00 14 00 00 00 14` and is skipped. Settings (source, lamp mode, blank, mute, volume) are only asked while the projector is on. The ESP32's 3.3V TTL pins (TX 22, RX 23) go through an RS-232 level shifter to the projector, and the projector's RS-232 port stays live in standby.
 
 All three template switches (`Power`, `Blank`, `Mute`) set `restore_mode: DISABLED`. ESPHome's default, `ALWAYS_OFF`, runs the switch's off action at boot, which turned the projector off whenever the ESP32 restarted.
 
-Power on/off is confirmed on the hardware. The other entities were built from the manual and are not yet confirmed: in particular the read-reply layout for source, lamp mode, blank, mute, volume, lamp hours and error status, and whether each is readable at all. Watch the `RX` lines in the device log (`05:14:00:03:…`) when checking one.
+Confirmed on the hardware (device log): power, source (HDMI = 3), lamp mode (Normal = 0), blank, mute, and lamp hours (`05 14 00 06 00 00 00 B3 02 00 00 CF` = 691 hours, little-endian). Volume reads `0` so far, and `Error Status` is the raw flag block, where this projector shows `Flags 23:02` at idle; the manual doesn't say what the flags mean. Compare with the device log (`RX` lines, `05:14:00:…`) when checking one.
 
 ### Authoring a new device
 
