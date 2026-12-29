@@ -1,0 +1,57 @@
+# Managed by Ansible (composition-homeassistant). Edit the file in infra, not in the HA UI.
+#
+# The counterpart of projector-power-on.yaml. When the projector is turned off (by the ESPHome
+# controller, or with the remote: the controller reports it either way), it spends a while
+# cooling down with the fan running. Once the plug's power draw has stayed below the limit for
+# the delay (composition_homeassistant_projector_off_*), the projector is in standby, so cut
+# its mains.
+#
+# Entity ids and the limits are variables in the role defaults (composition_homeassistant_projector_*).
+- id: projector_mains_off_when_idle
+  alias: Projector mains off when it has stopped drawing power
+  description: When the projector turns off, wait until its plug draws under {{ composition_homeassistant_projector_off_below_watts }} W for {{ composition_homeassistant_projector_off_delay }}, then switch the plug off. Edit the file in infra, not here.
+  # A new "turned off" restarts the wait, so the delay always counts from the latest one.
+  mode: restart
+  triggers:
+    # Only a real On -> Off. A restart of the controller or of HA (unavailable -> Off) does not
+    # count, so a projector left in standby is not cut by a reboot.
+    - trigger: state
+      entity_id: {{ composition_homeassistant_projector_power_state }}
+      from: "On"
+      to: "Off"
+  actions:
+    - if:
+        - condition: numeric_state
+          entity_id: {{ composition_homeassistant_projector_plug_power }}
+          below: {{ composition_homeassistant_projector_off_below_watts }}
+      then:
+        # Already under the limit: a numeric_state trigger below would never fire, because the
+        # value does not cross it. Instead make sure it stays under for the whole delay.
+        - wait_for_trigger:
+            - trigger: numeric_state
+              entity_id: {{ composition_homeassistant_projector_plug_power }}
+              above: {{ composition_homeassistant_projector_off_below_watts }}
+          timeout: "{{ composition_homeassistant_projector_off_delay }}"
+          continue_on_timeout: true
+        # A trigger means the draw rose again, so it was not under the limit for the whole delay.
+        - condition: template
+          value_template: "{% raw %}{{ wait.trigger is none }}{% endraw %}"
+      else:
+        # Still drawing power (cooling down): wait for it to drop and stay under for the delay.
+        # The delay restarts if it goes back over the limit.
+        - wait_for_trigger:
+            - trigger: numeric_state
+              entity_id: {{ composition_homeassistant_projector_plug_power }}
+              below: {{ composition_homeassistant_projector_off_below_watts }}
+              for: "{{ composition_homeassistant_projector_off_delay }}"
+          timeout: "04:00:00"
+          continue_on_timeout: false
+    # Turned back on while waiting (remote, or the ESPHome switch).
+    - condition: not
+      conditions:
+        - condition: state
+          entity_id: {{ composition_homeassistant_projector_power_state }}
+          state: "On"
+    - action: switch.turn_off
+      target:
+        entity_id: {{ composition_homeassistant_projector_plug }}

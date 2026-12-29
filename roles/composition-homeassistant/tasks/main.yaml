@@ -66,6 +66,7 @@
   loop:
     - webmention
     - projector-power-on
+    - projector-power-off
   notify:
     - Restart HA
 
