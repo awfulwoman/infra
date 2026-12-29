@@ -1,0 +1,59 @@
+---
+# One-off teardown of the deployer on camina, which Playrunner replaced
+# (awfulwoman/meta#41). Its role is gone, but removing a role leaves its
+# container running.
+#
+# Removes the container and image, and the three files that held secrets. The
+# SSH key is the deployer's copy only: the key pair in `Global - Ansible` is
+# still the fleet's automation key, and Playrunner has its own copy. Keeps the
+# rest of the composition directory, which has the run history; deleting that is
+# a separate decision. The deployer had no DNS record. Idempotent; safe to rerun.
+#
+#   path: utility/retire-deployer
+- name: Retire the deployer
+  hosts: minipc-8gb-camina
+  gather_facts: false
+  vars:
+    # composition-common's default; not set in this host's inventory.
+    compositions_dataset: fastpool/compositions
+    deployer_root: "/{{ compositions_dataset }}/deployer"
+  tasks:
+    - name: Check for the compose project
+      ansible.builtin.stat:
+        path: "{{ deployer_root }}/docker-compose.yaml"
+      register: _deployer_compose
+
+    - name: Check for its environment file
+      ansible.builtin.stat:
+        path: "{{ deployer_root }}/.environment_vars"
+      register: _deployer_env
+
+    # Compose cannot parse the project without its env_file, so a rerun after
+    # the file is gone skips this.
+    - name: Stop and remove the container and its image
+      community.docker.docker_compose_v2:
+        project_src: "{{ deployer_root }}"
+        state: absent
+        remove_orphans: true
+        remove_images: all
+      when: _deployer_compose.stat.exists and _deployer_env.stat.exists
+
+    - name: Look for the container
+      community.docker.docker_container_info:
+        name: deployer
+      register: _deployer_container
+
+    - name: Confirm the container is gone
+      ansible.builtin.assert:
+        that: not _deployer_container.exists
+        fail_msg: The deployer container still exists.
+
+    - name: Remove the files that held secrets
+      become: true
+      ansible.builtin.file:
+        path: "{{ deployer_root }}/{{ item }}"
+        state: absent
+      loop:
+        - .environment_vars
+        - config/vaultpassword
+        - config/ssh/id_ed25519
