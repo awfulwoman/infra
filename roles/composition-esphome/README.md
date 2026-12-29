@@ -35,13 +35,13 @@ It exposes these entities to Home Assistant:
 | `Volume Up` / `Volume Down` | buttons | The projector has no absolute volume command. |
 | `Volume` | sensor (diagnostic) | Level the projector reports. |
 | `Lamp Hours` | sensor (diagnostic) | |
-| `Error Status` | text sensor (diagnostic) | `OK`, or `Error 0x…` (the manual doesn't define the bits). |
+| `Error Status` | text sensor (diagnostic) | `OK`, or `Flags <byte>:<value> …` for any flag byte that isn't at its normal value. What each flag means isn't known. |
 
 Read replies are `05 14 00 <len> 00 00 00 <value, little-endian> <checksum>` and are `<len> + 6` bytes long. They do not say which question they answer, so the config asks one question at a time (`poll_all`, every 10s, 400ms apart), notes it in the `pending_query` global, and files each reply under it. Replies are read with the `uart:` debugger (`dummy_receiver`), because they are raw bytes, not newline-terminated lines; a reply with a bad checksum is ignored. A read the projector can't answer yet (for instance during warm-up) gets `00 14 00 00 00 14` and is skipped. Settings (source, lamp mode, blank, mute, volume) are only asked while the projector is on. The ESP32's 3.3V TTL pins (TX 22, RX 23) go through an RS-232 level shifter to the projector, and the projector's RS-232 port stays live in standby.
 
 All three template switches (`Power`, `Blank`, `Mute`) set `restore_mode: DISABLED`. ESPHome's default, `ALWAYS_OFF`, runs the switch's off action at boot, which turned the projector off whenever the ESP32 restarted.
 
-Confirmed on the hardware (device log): power, source (HDMI = 3), lamp mode (Normal = 0), blank, mute, volume (`Volume Up` and `Volume Down` change the value reported, which stopped at 0 and 3 in testing), and lamp hours (`05 14 00 06 00 00 00 B3 02 00 00 CF` = 691 hours, little-endian). `Error Status` is the raw flag block, where this projector shows `Flags 23:02` at idle; the manual doesn't say what the flags mean. Compare with the device log (`RX` lines, `05:14:00:…`) when checking one. Setting `Source` (VGA `00`, VGA 2 `08`, Composite `05`, HDMI `03`) and `Lamp Mode` (Normal `00`, Eco `01`, Dynamic Eco `02`, SuperEco `03`) from Home Assistant is confirmed too: each write was followed by a read returning the same value. The log shows harmless `Script 'ask' is already running` warnings when a button press interrupts a poll.
+Confirmed on the hardware (device log): power, source (HDMI = 3), lamp mode (Normal = 0), blank, mute, volume (`Volume Up` and `Volume Down` change the value reported, which stopped at 0 and 3 in testing), and lamp hours (`05 14 00 06 00 00 00 B3 02 00 00 CF` = 691 hours, little-endian). `Error Status` reads the 32-byte flag block (ViewSonic's protocol describes it as 1-byte items from byte 7, with 2-byte items at the end, but the item list wasn't reachable). Byte 23 reads `02` in every state seen (standby, warm-up, on, every source and lamp mode), so the config treats `02` there as normal and reports anything else; a change is also logged as `Error flags changed`. Setting `Source` (VGA `00`, VGA 2 `08`, Composite `05`, HDMI `03`) and `Lamp Mode` (Normal `00`, Eco `01`, Dynamic Eco `02`, SuperEco `03`) from Home Assistant is confirmed too: each write was followed by a read returning the same value. A button press during a poll queues its questions behind it (`ask` is a queued script), so replies are never filed under the wrong question.
 
 ### Authoring a new device
 
@@ -107,3 +107,7 @@ Runs on homebrain.
 ```bash
 ansible-playbook playbooks/hosts/minipc-8gb-homebrain/core.yaml --tags composition -e target_composition=esphome
 ```
+
+## Updating the bootloader (optional)
+
+The projector controller logs `Bootloader too old for OTA rollback and SRAM1 as IRAM (+40KB). Flash via USB once to update the bootloader`. Wireless updates work without it. A USB flash of the full (factory) image installs the newer bootloader, which adds OTA rollback: a firmware that fails to boot is replaced by the previous one, instead of leaving the board stuck behind the projector. In the ESPHome dashboard choose **Install** → **Plug into this computer** (or **Manual download** and flash `firmware.factory.bin`). The ESP32 must go through USB once; it can't be done over the air.

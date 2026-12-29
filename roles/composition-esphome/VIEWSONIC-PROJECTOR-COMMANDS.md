@@ -441,7 +441,7 @@ Read replies, as seen on the device (`device-controller-projector`):
 |---|---|
 | `05 14 00 03 00 00 00 <v> <sum>` | One-byte value: power (`00` off, `01` on), source (HDMI `03`), lamp mode, blank, mute, volume. Same values as the write parameters above. |
 | `05 14 00 06 00 00 00 <lo> <hi> 00 00 <sum>` | Lamp hours, 32-bit little-endian (`B3 02 00 00` = 691). |
-| `05 14 00 1A <27 bytes> <sum>` | Error status: 32 bytes in all, all zero except one flag (`02` at byte 23 at idle). Meaning not documented. |
+| `05 14 00 1A <27 bytes> <sum>` | Error status, 32 bytes in all. ViewSonic's protocol describes 1-byte items from byte 7 and 2-byte items at the end (the last is the lamp error status), but the item list could not be fetched. This projector returns all zero except `02` at byte 23, in every state seen. |
 | `03 14 00 00 00 14` | Acknowledges a write. |
 | `00 14 00 00 00 14` | Cannot answer now (seen for reads during warm-up). |
 
