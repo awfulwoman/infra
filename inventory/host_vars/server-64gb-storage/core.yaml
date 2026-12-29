@@ -564,7 +564,7 @@ composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - 
 # The coding profile also gets named root servers verbatim (full tool
 # surface) - the deploy tools, web search and the stealth browser. devops
 # stays launch-profile-only: its issue-write surface is the one grant not
-# wanted here (read-only Semaphore tools included, write side not).
+# wanted here.
 # Their tokens already ride the generic routed-profile .env delivery.
 composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofox-browser]
 

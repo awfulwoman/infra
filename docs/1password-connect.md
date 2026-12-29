@@ -65,7 +65,7 @@ The first authenticated request starts the sync. Once the initial sync completes
 
 ## Using Secrets in Ansible
 
-The `onepassword_connect` lookup (`plugins/lookup/`) reads one field of one item by its **title**. It talks to Connect over HTTPS with Python's standard library, so it needs no `op` CLI and no extra packages, and it runs the same on camina, in the Semaphore container and on malcolm.
+The `onepassword_connect` lookup (`plugins/lookup/`) reads one field of one item by its **title**. It talks to Connect over HTTPS with Python's standard library, so it needs no `op` CLI and no extra packages, and it runs the same on camina, in the Playrunner containers and on malcolm.
 
 ```yaml
 github_stars_token: "{{ lookup('onepassword_connect', 'External - GitHub', 'stars token') }}"

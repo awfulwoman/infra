@@ -1,7 +1,7 @@
 # Fail at the start of a run, with a clear message, when Connect cannot serve
 # secrets: so a missing token or a stopped Connect stops here, not halfway
 # through a deploy at the first lookup. Checked once per play, from the
-# controller (localhost: camina, the Semaphore container, or malcolm).
+# controller (localhost: camina, a Playrunner container, or malcolm).
 - name: Check the 1Password Connect token is set
   ansible.builtin.assert:
     that:

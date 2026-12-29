@@ -75,8 +75,6 @@ zfs:
           # composition itself.
           onepassword-connect:
             policy: critical
-          semaphore:
-            policy: high
           reverseproxy:
             policy: low
           # A replica of the AgentMemory folder; storage holds the backed-up
@@ -106,8 +104,7 @@ zfs:
           # trail of what ran when. The mirror re-clones; the runs do not.
           playrunner:
             policy: high
-      # Working checkouts on the control node, including the one Semaphore
-      # mounts as its "infra (local)" repository.
+      # Working checkouts on the control node.
       repos:
         policy: critical
 
@@ -117,8 +114,8 @@ zfs:
 # ACME: camina is not reachable from the internet, so an HTTP-01 challenge
 # here cannot complete. Same arrangement as randolph (#270).
 #
-# Routes Connect and Semaphore. Camina publishes no other host ports, so 80
-# and 443 are free.
+# Routes Connect and the other compositions here. Camina publishes no other
+# host ports, so 80 and 443 are free.
 # -------------------------------------------------------------------
 reverseproxy_use_letsencrypt: false
 reverseproxy_wildcard_cert: true
@@ -153,26 +150,11 @@ traefik_providers:
 # volume on the OS drive.
 # -------------------------------------------------------------------
 onepassword_connect_data_bind_mount: true
-composition_semaphore_local_repo_path: /home/awful/Code/awfulwoman/infra
 
-# Inactive during the Playrunner cutover. Keep the entries for rollback:
-# Semaphore's project deploy does not delete schedules removed from this list.
-composition_semaphore_schedules:
-  - {template: "minipc-8gb-camina: galaxy refresh", cron: "30 1 * * *", active: false}
-  - {template: "minipc-8gb-camina: core", cron: "0 2 * * *", active: false}
-  - {template: "server-64gb-storage: core", cron: "20 2 * * *", active: false}
-  - {template: "minipc-8gb-homebrain: core", cron: "40 2 * * *", active: false}
-  - {template: "minipc-8gb-agatha: core", cron: "0 3 * * *", active: false}
-  - {template: "vps-hetzner-public01: core", cron: "20 3 * * *", active: false}
-  - {template: "router-4gb-bertha: core", cron: "40 3 * * *", active: false}
-  - {template: "server-8gb-backups: core", cron: "0 4 * * *", active: false}
-  - {template: "raspberry-pi4-2gb-deedee: core", cron: "20 4 * * *", active: false}
-  - {template: "semaphore heartbeat", cron: "50 4 * * *", active: false}
 compositions:
   # camina is in the zfs group, so victoriametrics scrapes zfs-api-{host}.
   - zfs-api
   - 1password-connect
-  - semaphore
   - syncthing
   # Persistent memory for coding agents; REST + viewer behind Traefik.
   - agentmemory
@@ -226,6 +208,8 @@ composition_playrunner_actors:
 # Playrunner's checks stay on the hosted healthchecks.io account (see
 # composition_playrunner_healthchecks_api_url). Reuse the old heartbeat until
 # the hosted account has free slots; then clear the name and turn alerts on.
+# The check is still named after Semaphore, which it used to watch. It is live:
+# do not delete it, and rename it here and in Healthchecks.io together.
 composition_playrunner_monitor_clock: true
 composition_playrunner_clock_existing_check: "Semaphore scheduled runs (camina)"
 composition_playrunner_monitor_alerts: false

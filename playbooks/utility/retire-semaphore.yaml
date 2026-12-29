@@ -1,0 +1,79 @@
+---
+# One-off teardown of Ansible Semaphore on camina, which Playrunner replaced
+# (awfulwoman/meta#71). Its role is gone, so nothing else removes what it left.
+#
+# Removes the container and image, the two files that held secrets, the public
+# DNS record (infra-named only adds records) and the Galaxy collection only its
+# role used. Keeps the rest of the composition directory, which has the run
+# history; deleting that is a separate decision. Idempotent; safe to rerun.
+- name: Retire Semaphore
+  hosts: minipc-8gb-camina
+  gather_facts: false
+  vars:
+    # composition-common's default; not set in this host's inventory.
+    compositions_dataset: fastpool/compositions
+    semaphore_root: "/{{ compositions_dataset }}/semaphore"
+  tasks:
+    - name: Check for the compose project
+      ansible.builtin.stat:
+        path: "{{ semaphore_root }}/docker-compose.yaml"
+      register: _semaphore_compose
+
+    - name: Check for its environment file
+      ansible.builtin.stat:
+        path: "{{ semaphore_root }}/.environment_vars"
+      register: _semaphore_env
+
+    # Compose cannot parse the project without its env_file, so a rerun after
+    # the file is gone skips this.
+    - name: Stop and remove the container and its image
+      community.docker.docker_compose_v2:
+        project_src: "{{ semaphore_root }}"
+        state: absent
+        remove_orphans: true
+        remove_images: all
+      when: _semaphore_compose.stat.exists and _semaphore_env.stat.exists
+
+    - name: Look for the container
+      community.docker.docker_container_info:
+        name: semaphore
+      register: _semaphore_container
+
+    - name: Confirm the container is gone
+      ansible.builtin.assert:
+        that: not _semaphore_container.exists
+        fail_msg: The semaphore container still exists.
+
+    - name: Remove the files that held secrets
+      become: true
+      ansible.builtin.file:
+        path: "{{ semaphore_root }}/{{ item }}"
+        state: absent
+      loop:
+        - .environment_vars
+        - config/vaultpassword
+
+# On bertha, like infra-named, which has the Python libraries the module needs.
+- name: Remove Semaphore's public DNS record
+  hosts: router-4gb-bertha
+  gather_facts: false
+  tasks:
+    - name: Remove the CNAME
+      hetzner.hcloud.zone_rrset:
+        api_token: "{{ vault_hetzner_api_key_rw }}"
+        zone: "{{ domainname_infra }}"
+        name: semaphore
+        type: CNAME
+        state: absent
+      no_log: true
+
+- name: Remove the Semaphore collection from the controllers
+  hosts: minipc-8gb-camina:apple-macmini-m4-16gb-malcolm
+  tasks:
+    - name: Remove the installed collection
+      ansible.builtin.file:
+        path: "{{ ansible_collections_path }}/ansible_collections/{{ item }}"
+        state: absent
+      loop:
+        - ebdruplab/semaphoreui
+        - ebdruplab.semaphoreui-4.0.4.info

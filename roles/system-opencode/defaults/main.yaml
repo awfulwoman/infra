@@ -316,7 +316,7 @@ system_opencode_agentmemory_files:
     sha256: 8e27caf25ba2d2f1fd7944f0454c90cf9b4b5ff24054a91c5baeb242025fa6a9
 
 # --- mcp-devops ------------------------------------------------------------
-# The dev-ops MCP (https://mcp-devops.<domain>/mcp: Semaphore inspection, repos
+# The dev-ops MCP (https://mcp-devops.<domain>/mcp: repos
 # overview, meta issues) split out of gateway (meta#74). Same pattern as the
 # gateway entry above: this client's own token, exported by the wrapper from a
 # 0600 file. Needs the `App - MCP Devops` item to exist (provision-secrets
