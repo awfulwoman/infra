@@ -2,11 +2,6 @@
 # Run with: -e @roles/system-opencode/vars/main.yaml  (that role keeps its password in role vars)
 # The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
 provision_items:
-  - title: "App - Semaphore"
-    category: secure_note
-    tags: [app, ansible]
-    fields:
-      - { label: gateway api token, type: concealed, value: "{{ vault_composition_gateway_semaphore_api_token }}" }
   - title: "App - HA MCP"
     category: secure_note
     tags: [app, ansible]
