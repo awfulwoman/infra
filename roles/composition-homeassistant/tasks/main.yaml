@@ -65,6 +65,7 @@
     loop_var: ha_automation
   loop:
     - webmention
+    - projector-power-on
   notify:
     - Restart HA
 

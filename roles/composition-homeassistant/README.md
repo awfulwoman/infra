@@ -40,6 +40,15 @@ loaded with `automation manual: !include_dir_merge_list automations/`, next to
   `https://hooks.nabu.casa/...` URL in 1Password `App - Home Assistant` › `webmention webhook url`, and set
   `composition_homeassistant_webmention_notify` to the phone's notify entity. A change to any
   of these files restarts HA.
+- `projector-power-on.yaml`: when the projector's mains plug (a Zigbee2MQTT metered switch) goes from
+  off to on, waits for the ESPHome controller to be reachable, waits 3 seconds, then turns on the
+  controller's `Power` switch so it sends the projector its RS-232 power-on command (see
+  [composition-esphome](../composition-esphome/README.md)). Skipped if the projector already reports
+  `On`. It ignores `unavailable` to `on`, so a Home Assistant or Zigbee restart doesn't power the
+  projector up, and runs in `single` mode so a flapping plug can't stack runs. The entity ids are the
+  `composition_homeassistant_projector_*` variables. They were derived from Zigbee2MQTT discovery and
+  ESPHome naming, not read from the HA registry: check them once in Settings > Devices, and fix the
+  variable if one is wrong (Home Assistant also warns about an unknown entity in the automation).
 
 ## Variables
 
@@ -47,6 +56,10 @@ loaded with `automation manual: !include_dir_merge_list automations/`, next to
 |----------|---------|---------|
 | `composition_homeassistant_webmention_webhook_id` | 1Password `App - Home Assistant` › `webmention webhook id` | Secret path of the Nabu Casa cloud webhook used by the webmention automation |
 | `composition_homeassistant_webmention_notify` | `notify.charlies_iphone` | Notify entities that receive webmention notices; empty = persistent notification only |
+| `composition_homeassistant_projector_plug` | `switch.livingrm_projector_meteredswitch` | Mains plug that feeds the projector (trigger of the projector power-on automation) |
+| `composition_homeassistant_projector_plug_power` | `sensor.livingrm_projector_meteredswitch_power` | The plug's power reading in W (not used yet) |
+| `composition_homeassistant_projector_esphome_switch` | `switch.projector_controller_power` | The ESPHome controller's `Power` switch (the action) |
+| `composition_homeassistant_projector_power_state` | `sensor.projector_controller_power_state` | The controller's `Power State` text sensor, `On` / `Off` |
 
 ## Notes
 

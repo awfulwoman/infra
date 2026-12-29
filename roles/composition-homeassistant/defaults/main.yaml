@@ -12,3 +12,14 @@ composition_homeassistant_webmention_webhook_id: "{{ lookup('onepassword_connect
 # States, search "notify."). Empty: a persistent notification inside HA only.
 composition_homeassistant_webmention_notify:
   - notify.charlies_iphone
+
+# Projector power-on automation (templates/ha/automations/projector-power-on.yaml). Entity ids as
+# Home Assistant shows them (Settings > Devices, or Developer tools > States).
+# The mains plug that feeds the projector: a Zigbee2MQTT metered switch.
+composition_homeassistant_projector_plug: switch.livingrm_projector_meteredswitch
+# Its power reading (W). Not used by the automation yet; kept so the id lives in one place.
+composition_homeassistant_projector_plug_power: sensor.livingrm_projector_meteredswitch_power
+# The Power switch on the ESPHome controller (device-controller-projector, "Projector Controller").
+composition_homeassistant_projector_esphome_switch: switch.projector_controller_power
+# That controller's "Power State" text sensor ("On" / "Off"). ESPHome text sensors are `sensor.` in HA.
+composition_homeassistant_projector_power_state: sensor.projector_controller_power_state
