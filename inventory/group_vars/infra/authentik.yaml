@@ -94,3 +94,13 @@ authentik_oidc_apps:
     # created by the owner. Silo's admin_groups stays empty too: its roles are
     # managed in Silo, and the 'admin' break-glass account keeps password
     # sign-in for when Authentik is down.
+  musicassistant:
+    name: Music Assistant
+    # Music Assistant's sign-in returns to <base or External URL>/auth/callback
+    # (2.12.0 OpenID Connect provider, setup flow lists the URIs to register).
+    # Set the External URL in Music Assistant to https://music.<domain> so the
+    # sign-in uses this one.
+    redirect_uris:
+      - "https://music.{{ domainname_infra }}/auth/callback"
+    client_secret: "{{ lookup('onepassword_connect', 'App - Authentik', 'musicassistant client secret') }}"
+    # Household app, owner-created accounts only (same as Silo).
