@@ -435,6 +435,16 @@ All commands are byte sequences, MSB-first, e.g. `0x06 0x14 0x00 0x04 0x00 0x34 
 
 `device-controller-projector.yaml` implements power, source, lamp mode, blank, mute, volume up/down, and reads of power, source, lamp mode, blank, mute, volume, lamp hours and error status, using the commands from the tables above (every frame in the YAML appears in this file with a valid checksum). The rest is unused reference for extending it.
 
-Read replies are assumed to be `05 14 00 03 <4-byte big-endian value> <checksum>` for every read, as the power reply is. The values assumed are the same as the write parameters in the tables above (for example HDMI = 3, Eco = 1). The manual doesn't document the replies, so check against the device log.
+Read replies, as seen on the device (`device-controller-projector`):
+
+| Reply | Meaning |
+|---|---|
+| `05 14 00 03 00 00 00 <v> <sum>` | One-byte value: power (`00` off, `01` on), source (HDMI `03`), lamp mode, blank, mute, volume. Same values as the write parameters above. |
+| `05 14 00 06 00 00 00 <lo> <hi> 00 00 <sum>` | Lamp hours, 32-bit little-endian (`B3 02 00 00` = 691). |
+| `05 14 00 1A <27 bytes> <sum>` | Error status: 32 bytes in all, all zero except one flag (`02` at byte 23 at idle). Meaning not documented. |
+| `03 14 00 00 00 14` | Acknowledges a write. |
+| `00 14 00 00 00 14` | Cannot answer now (seen for reads during warm-up). |
+
+A reply is `<len> + 6` bytes long (`<len>` is the fourth byte) and its last byte is the checksum, the sum of all bytes after the first, modulo 256.
 
 The earlier config sent `0x06 0x14 0x00 0x04 0x00 0x34 0x11 0x00 0x00 0x5E` for off. That is the "on" command with the "off" checksum, which no projector should accept; the manual's off command sets the parameter byte to `0x01`.
