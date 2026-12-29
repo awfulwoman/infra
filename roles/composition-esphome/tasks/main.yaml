@@ -72,15 +72,6 @@
     - pixelmix.ttf
     - pixelmix_bold.ttf
 
-- name: Template C++ includes
-  ansible.builtin.template:
-    src: "esphome/{{ item }}"
-    dest: "{{ composition_config }}/esphome/{{ item }}"
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-  loop:
-    - uart_read_line_sensor.h
-
 # ----------------------------
 # Start composition
 # ----------------------------
