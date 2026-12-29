@@ -1,0 +1,5 @@
+# Composition name (used by composition-common dependency)
+composition_name: musicassistant
+
+composition_dns_subdomains:
+  - music

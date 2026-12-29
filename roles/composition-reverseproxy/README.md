@@ -34,7 +34,7 @@ No host uses ACME any more — every host serves the internal wildcard, and publ
 
 ## Providers
 
-`traefik_providers` copies pre-built provider files from `templates/providers/` into `{{ composition_config }}/providers/`: `esphome`, `gateway`, `gotosocial`, `homeassistant`, `immich`, `ollama`, `personalsite`, `watchyourlan` and `wildcard-cert`.
+`traefik_providers` copies pre-built provider files from `templates/providers/` into `{{ composition_config }}/providers/`: `esphome`, `gateway`, `gotosocial`, `homeassistant`, `immich`, `musicassistant`, `ollama`, `personalsite`, `watchyourlan` and `wildcard-cert`.
 
 The `ollama` provider serves `ollama.{{ domainname_infra }}` over TLS and proxies to Ollama on malcolm (`llm_default_ollama_backend_url`). It is enabled on camina, which also claims the `ollama` DNS label. Consumers use `llm_default_ollama_base_url` / `llm_default_openai_uri`, which point at that name.
 

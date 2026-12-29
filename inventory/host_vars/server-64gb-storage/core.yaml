@@ -383,6 +383,9 @@ reverseproxy_use_letsencrypt: false
 reverseproxy_wildcard_cert: true
 traefik_providers:
   - wildcard-cert
+  # Music Assistant runs with host networking, so Traefik reaches it by
+  # file provider (music.<domain> -> host_ipv4:8095), not by labels.
+  - musicassistant
 # composition-hermes lives on its own bridge (hermes-net) instead of the
 # shared default network; Traefik joins it so the Webapp/API routes work.
 reverseproxy_extra_networks:
@@ -794,6 +797,7 @@ compositions:
   # through the Silo migration, so the composition run re-creates the
   # container against the existing volumes and keeps its admin state.
   - audiobookshelf
+  - musicassistant
   - downloads
   - syncthing
   - karakeep
