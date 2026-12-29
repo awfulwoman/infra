@@ -10,20 +10,32 @@ roles:
     version: v3.3.0
 
 collections:
+  # Exact pins, each compared with its publisher's source. Review a new version
+  # before moving a pin.
   - name: ansible.netcommon
+    version: 8.8.1
   - name: ansible.posix
+    version: 2.2.2
   - name: artis3n.tailscale
+    version: 1.3.0
   - name: community.crypto
+    version: 3.7.0
   - name: community.digitalocean
+    version: 1.27.0
   - name: community.dns
+    version: 4.3.2
   - name: community.docker
+    version: 5.4.2
   - name: community.general
+    version: 14.1.0
   # >= 1.5.4: the modules take management_api_base_url / ping_api_base_url,
   # which is how the roles reach the self-hosted instance.
   - name: community.healthchecksio
-    version: ">=1.5.4"
+    version: 2.0.0
   # Pinned: young, single-maintainer collection. Used by composition-semaphore.
   - name: ebdruplab.semaphoreui
     version: 4.0.4
   - name: hetzner.hcloud
+    version: 7.3.0
   - name: onepassword.connect
+    version: 2.4.0

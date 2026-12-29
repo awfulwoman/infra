@@ -44,7 +44,9 @@
 # that sees only this path — playrunner mounts it into its container — cannot
 # resolve them.
 - name: Install Ansible Galaxy roles
-  when: ansible_path is defined
+  when:
+    - ansible_path is defined
+    - ansible_core_galaxy_install | bool
   ansible.builtin.command:
     cmd: ansible-galaxy install -r {{ ansible_path }}/requirements.yaml
   environment:
@@ -67,7 +69,9 @@
 # changed_when is false for the same reason as the roles task above:
 # ansible-galaxy always reports a change.
 - name: Install Ansible Galaxy collections
-  when: ansible_path is defined
+  when:
+    - ansible_path is defined
+    - ansible_core_galaxy_install | bool
   ansible.builtin.command:
     cmd: ansible-galaxy collection install --force -r {{ ansible_path }}/requirements.yaml
   environment:

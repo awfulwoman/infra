@@ -4,7 +4,7 @@ This directory holds scripts for infrastructure tasks.
 
 ## Ansible playbooks and roles
 
-* [Run all core playbooks](run-core.sh) — runs every host's core playbook in sequence. It updates Galaxy dependencies first.
+* [Run all core playbooks](run-core.sh) — runs every host's core playbook in sequence. It uses the Galaxy content already installed.
 * [Fix playbook tags](fix-playbook-tags.py) — adds missing type and role-name tags to custom roles in every playbook.
 * [Refactor compositions to composition-common](refactor-compositions.py) — converts composition-* roles to use the composition-common dependency.
 * [Convert playbooks to direct composition roles](update-playbooks-compositions.py) — replaces the compositions role with individual composition-* role entries.
