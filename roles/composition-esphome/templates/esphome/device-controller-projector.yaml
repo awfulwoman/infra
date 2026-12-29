@@ -146,13 +146,21 @@ uart:
               id(projector_lamp_hours).publish_state(value);
               break;
             case 8: {  // error status: a block of flag bytes
+              // Byte 23 reads 02 on this projector in every state seen (standby,
+              // warm-up, on, every source and lamp mode), so 02 there is its
+              // normal value; anything else non-zero is reported.
               std::string flags;
               for (size_t i = 7; i + 1 < bytes.size(); i++) {
-                if (bytes[i] != 0) {
-                  char item[12];
+                uint8_t normal = (i == 23) ? 0x02 : 0x00;
+                if (bytes[i] != normal) {
+                  char item[16];
                   snprintf(item, sizeof(item), "%s%u:%02X", flags.empty() ? "" : " ", (unsigned) i, bytes[i]);
                   flags += item;
                 }
+              }
+              if (flags != id(last_error_flags)) {
+                ESP_LOGI("projector", "Error flags changed: %s", flags.empty() ? "none" : flags.c_str());
+                id(last_error_flags) = flags;
               }
               id(projector_error_status).publish_state(flags.empty() ? "OK" : "Flags " + flags);
               break;
@@ -167,15 +175,21 @@ globals:
     type: int
     initial_value: "0"
 
+  # The last error flag set, so a change is logged once rather than every poll.
+  - id: last_error_flags
+    type: std::string
+
 text_sensor:
   - platform: template
     name: "Power State"
     id: projector_power_state
     icon: "mdi:projector"
 
-  # "OK" when every flag byte is zero, otherwise "Flags <byte>:<value> ..."
-  # (byte positions within the reply). The manual does not say what they mean:
-  # this projector shows "Flags 23:02" at idle, so a steady value is normal.
+  # "OK" when every flag byte has its normal value, otherwise "Flags <byte>:<value> ..."
+  # (byte positions within the reply). ViewSonic's protocol says the reply is
+  # 1-byte items from byte 7, then 2-byte items for the last few, but its item
+  # list could not be fetched, so what each flag means is unknown. Byte 23 is
+  # 02 at idle on this projector and is treated as normal (see the lambda).
   - platform: template
     name: "Error Status"
     id: projector_error_status
@@ -203,7 +217,10 @@ script:
   # Send one read request and note which question it is, so the reply can be
   # filed correctly. Question numbers are listed above the uart block.
   - id: ask
-    mode: single
+    # Queue, don't drop or restart: a restart would change `pending_query`
+    # while the previous question's reply is still on its way.
+    mode: queued
+    max_runs: 8
     parameters:
       query: int
     then:
