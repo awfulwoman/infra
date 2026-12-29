@@ -24,6 +24,7 @@ composition_homeassistant_projector_plug_power: sensor.livingrm_projector_metere
 composition_homeassistant_projector_off_below_watts: 10
 composition_homeassistant_projector_off_delay: "00:02:00"
 # The Power switch on the ESPHome controller (device-controller-projector, "Projector Controller").
-composition_homeassistant_projector_esphome_switch: switch.projector_controller_power
+# HA prefixes the entity id with the device's area (living_room), so it is not projector_controller_*.
+composition_homeassistant_projector_esphome_switch: switch.living_room_projector_controller_power
 # That controller's "Power State" text sensor ("On" / "Off"). ESPHome text sensors are `sensor.` in HA.
-composition_homeassistant_projector_power_state: sensor.projector_controller_power_state
+composition_homeassistant_projector_power_state: sensor.living_room_projector_controller_power_state
