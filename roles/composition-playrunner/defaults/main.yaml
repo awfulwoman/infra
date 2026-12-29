@@ -26,8 +26,12 @@ composition_playrunner_monitor_clock: false
 composition_playrunner_healthchecks_api_key: "{{ healthchecks_hosted_api_key }}"
 composition_playrunner_healthchecks_api_url: https://healthchecks.io/api/v3
 composition_playrunner_healthchecks_ping_url: https://hc-ping.com
-# Convert an existing check in place. Leave empty to provision a new check.
-composition_playrunner_clock_existing_check: ""
+composition_playrunner_clock_check_name: "{{ inventory_hostname }} - Playrunner clock"
+# Take over an existing check, by its unique_key, and give it the name above.
+# Leave empty to provision a new check. Not the uuid: that is also the ping
+# address, so it must stay out of this repo. `utility/healthchecks-hosted-inspect`
+# lists the keys.
+composition_playrunner_clock_check_key: ""
 composition_playrunner_monitor_alerts: false
 # Override the Playrunner application-error check with an existing ping URL.
 composition_playrunner_alert_ping_url: ""
