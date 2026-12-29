@@ -8,7 +8,7 @@ name: "{{ composition_name }}"
 services:
   agent:
     container_name: beszel-agent
-    image: henrygd/beszel-agent:0.21.2-alpine
+    image: henrygd/beszel-agent:0.22.0-alpine
     restart: unless-stopped
     # Host networking is required for the host's interface statistics. It also
     # opens the agent's listener on the LAN. The agent accepts only the hub's
