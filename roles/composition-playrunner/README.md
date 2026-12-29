@@ -92,7 +92,7 @@ shared Compose configuration change can also replace the runners.
 ## Deploy and recover
 
 For the first split deployment, wait until Playrunner has no queued or active runs.
-Use a shell or the Semaphore local template. Target Playrunner explicitly:
+Use a shell. Target Playrunner explicitly:
 
 ```bash
 ansible-playbook playbooks/hosts/minipc-8gb-camina/core.yaml \
@@ -112,8 +112,7 @@ The playbook uses the installed image and removes stranded `Created` containers
 only for that project and service. It waits for the service to become healthy.
 
 The role validates schedules in the Playrunner image before it installs them.
-Schedule times use `Europe/Berlin`. The nine nightly schedules on camina are
-disabled. The clock check is separate from the per-schedule checks. Set
+Schedule times use `Europe/Berlin`. The clock check is separate from the per-schedule checks. Set
 `healthcheck: true` on an enabled schedule to provision its check. The
 application error check accepts explicit failure pings and has a one-year
 period. The clock check monitors availability. The role can use an existing
@@ -133,7 +132,7 @@ curl -fsS -X POST -H "Authorization: Bearer $PLAYRUNNER_TOKEN" \
 For a recovery test, submit a non-check smoke run with the tag
 `playrunner-smoke-hold`. The run waits for two minutes on its target host.
 
-Semaphore keeps the nightly runs until its own replacement phase. The deployer
+The deployer
 is retired: the meta#41 cutover removed the role and its catalog, and its old
 key pair lives on as the fleet's automation key in `Global - Ansible`
 (`automation-key-updater` installs it on every host it manages).

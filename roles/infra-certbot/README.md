@@ -27,7 +27,7 @@ All paths (ACME account, CSRs, certificates, distribution) live under the host's
 
 ## Deploy
 
-bertha runs this role in its `core.yaml`, which the nightly Semaphore run applies. That nightly run is what renews certificates: the role checks each existing certificate's ACME renewal window (ARI) and issues a new one only once Let's Encrypt suggests it.
+bertha runs this role in its `core.yaml`, which the nightly Playrunner run applies. That nightly run is what renews certificates: the role checks each existing certificate's ACME renewal window (ARI) and issues a new one only once Let's Encrypt suggests it.
 
 The defaults alone never mint a real certificate — they point at the staging directory and declare test subdomains. bertha's host_vars switch to production and declare the real certificates.
 

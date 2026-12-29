@@ -8,10 +8,10 @@ The two hostnames do not change: `jellyfin.<domain>` and
 `audiobookshelf.<domain>` keep their DNS records and move to Silo's compatible
 endpoints. `silo.<domain>` is added for the web app.
 
-> **Push this before the next nightly run.** Semaphore deploys GitHub `main`,
+> **Push this before the next nightly run.** Playrunner deploys GitHub `main`,
 > not the local checkout. A cutover applied by hand and left unpushed is
 > reverted that night. Either push/merge the change first, or pause storage's
-> schedule (`active: false`) and deploy the semaphore composition until it is.
+> schedule (`enabled: false`) and deploy the playrunner composition until it is.
 
 ## What moves, and what does not
 
@@ -47,7 +47,7 @@ only removes containers, so their bind-mounted data survives either way.
 
 The old containers own ports 8096 and 13378 and the same Traefik Hosts, so they
 must be removed before Silo starts. Do the whole sequence in one window; the
-nightly Semaphore run deploys whatever is in `compositions:` and can otherwise
+nightly Playrunner run deploys whatever is in `compositions:` and can otherwise
 land between two steps.
 
 1. Deploy Silo. The role stops the old Jellyfin and Audiobookshelf containers

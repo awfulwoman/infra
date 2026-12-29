@@ -63,9 +63,9 @@ project's `mise.toml`.
    ```
 
    `system-opencode` rewrites the wrapper and the nono profile, and the wrapper
-   change restarts `opencode-serve`. Run this from Semaphore (the
-   `<host>: core (local)` template runs the working checkout) rather than from
-   inside an agent session, because the restart ends that session.
+   change restarts `opencode-serve`. Run this from Playrunner or a
+   shell rather than from inside an agent session, because the restart ends
+   that session.
 
 2. Verify the tools resolve without activation:
 

@@ -54,7 +54,7 @@ The primary configuration management tool. Structure:
   - `client-*`: Client half of client-server pairs (nfs, nut)
   - `virtual-*`: Virtualisation roles (qemu-host, qemu-guest, hetzner)
   - `hardware-*`: Hardware-specific configs (raspberry-pi, zigbee-conbee, rtl-sdr)
-  - `automation-*`: Scheduled automation on a host (e.g., `automation-key-updater` refreshes authorized SSH keys from GitHub). Scheduled playbook runs live in Semaphore on camina (`composition-semaphore`)
+  - `automation-*`: Scheduled automation on a host (e.g., `automation-key-updater` refreshes authorized SSH keys from GitHub). Scheduled playbook runs live in Playrunner on camina (`composition-playrunner`)
   - `monitoring-*`: Monitoring integrations (healthchecksio, linux2mqtt)
   - `network-*`: Network configuration
     - `network-netplan`: Netplan-based network configuration for primary interface (supports static IP and DHCP)
@@ -107,12 +107,12 @@ Templates are rendered by Ansible during playbook runs.
 
 ### Nightly Playrunner runs
 
-Playrunner on camina runs the nightly schedules from 01:30 to 04:20 Europe/Berlin. The list is `composition_playrunner_schedules` in `inventory/host_vars/minipc-8gb-camina/core.yaml`. Semaphore's schedules are kept inactive during the fallback period. See [the cutover and rollback runbook](docs/playrunner-cutover.md).
+Playrunner on camina runs the nightly schedules from 01:30 to 04:20 Europe/Berlin. The list is `composition_playrunner_schedules` in `inventory/host_vars/minipc-8gb-camina/core.yaml`.
 
 - **Runs deploy GitHub `main`, not the local checkout.** A change applied by hand and left unpushed can be reverted by that night's run. Push it, or pause the host's schedule with `enabled: false` and deploy the Playrunner composition.
 - **Anything in a host's `core.yaml` happens unattended.** That includes Terraform on deedee (`infra-public-resources` applies whenever the plan differs) and certificate issuing on bertha (`infra-certbot`).
 - **Certificates renew this way.** bertha issues them; each host's `client-cert-distribution` collects them on its own run. bertha runs after most hosts, so a renewed certificate reaches them the following night.
-- **Runs take host locks.** Scheduled runs wait for overlapping Playrunner jobs; separate hosts can run in parallel. Semaphore and shell runs do not take these locks.
+- **Runs take host locks.** Scheduled runs wait for overlapping Playrunner jobs; separate hosts can run in parallel. Shell runs do not take these locks.
 - **The clock pings Healthchecks.io.** It monitors the scheduler, while `/api/v1/schedules` reports each job's outcome.
 
 ### Scripts (`scripts/`)
@@ -225,7 +225,7 @@ Existing `vault_*` secrets stay in Ansible Vault until their migration (infra#28
 
 ### Project skills
 
-Project-scoped skills live in `.agents/skills/` — the cross-client convention: `ansible-deploy` (Semaphore deploys) and `infra-health` (host reachability, composition health, orphaned cnames). OpenCode reads them natively; Hermes loads them after `hermes skills trust`.
+Project-scoped skills live in `.agents/skills/` — the cross-client convention: `ansible-deploy` (Playrunner deploys) and `infra-health` (host reachability, composition health, orphaned cnames). OpenCode reads them natively; Hermes loads them after `hermes skills trust`.
 
 ### Issue tracker
 

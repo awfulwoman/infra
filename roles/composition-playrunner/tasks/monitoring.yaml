@@ -73,7 +73,7 @@
         body_format: json
         body: >-
           {{ {'timeout': 300, 'grace': 600,
-              'desc': 'Monitors the Playrunner schedule clock. The name is retained for rollback to Semaphore.'}
+              'desc': 'Monitors the Playrunner schedule clock. The name predates Playrunner.'}
              | combine({'channels': _playrunner_clock_email_id} if _playrunner_clock_email_id else {}) }}
       vars:
         _playrunner_existing_check: "{{ _playrunner_matching_clock_checks[0] }}"

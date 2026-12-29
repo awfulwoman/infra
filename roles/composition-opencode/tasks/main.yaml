@@ -117,7 +117,7 @@
 
 # The MCP credentials live in files written by system-opencode. Check them on
 # this host rather than through a lookup: the Ansible controller is the
-# Semaphore container, where those paths do not exist. Compose reads them
+# Playrunner container, where those paths do not exist. Compose reads them
 # directly, so their contents never pass through the controller.
 - name: Check which MCP credential files exist
   ansible.builtin.stat:

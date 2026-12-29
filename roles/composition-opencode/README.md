@@ -65,7 +65,7 @@ the first entry is the working directory a new session starts in.
 
 The image ships a Docker client and no daemon. `docker compose config` works;
 `build`, `run`, `ps` and `logs` do not. Application images are built and tested
-by GitHub Actions, and privileged work goes through Semaphore. That is the
+by GitHub Actions, and privileged work goes through Playrunner. That is the
 trade for keeping the container a real boundary: a socket, DinD or a remote
 builder is root on the host.
 

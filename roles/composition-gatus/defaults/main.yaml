@@ -27,9 +27,6 @@ composition_gatus_service_overrides:
   connect:
     path: /health
     conditions: ["[STATUS] == 200"]
-  semaphore:
-    path: /api/ping
-    conditions: ["[STATUS] == 200", "[BODY] == pong"]
   playrunner:
     path: /healthz
     conditions: ["[STATUS] == 200"]

@@ -2,12 +2,10 @@
 name: ansible-deploy
 description: Use when deploying Ansible playbooks to hosts or groups, selecting
   the right playbook file, targeting specific roles or role types with tags,
-  running a deploy through Semaphore on camina, or reading the result of one.
+  running a deploy through Playrunner on camina, or reading the result of one.
 ---
 
-Deploys run on **camina**, as Ansible Semaphore tasks (`composition-semaphore`).
-There is no `aw-deploy` any more: it was removed along with Semaphore being the
-only wrapper worth keeping.
+Deploys run on **camina**, through Playrunner (`composition-playrunner`).
 
 - `core.yaml` (if present) is the default playbook for a host or group
 - Read the `name` key of a playbook to determine relevancy to the task at hand
@@ -16,73 +14,42 @@ only wrapper worth keeping.
 - Roles listed statically in a playbook carry their own name as a tag, allowing fine-grained deployment
 - **Exception: most composition-* roles have no tag of their own** — see "Deploying a single composition" below
 
-## Which template
+## What a run deploys
 
-Every template pins its playbook. What can be chosen at run time is the host,
-the arguments (`--tags`, `--limit`, `-e`) and, for the local pair, nothing else.
-
-| Template | Repository | Use for |
-|----------|------------|---------|
-| `<host>: core` | GitHub `main` | What the nightly runs do. Deploying what is pushed. |
-| `<host>: core (local)` | the checkout on camina | Trying a change before pushing: uncommitted work, no push round-trip. |
-| `group: <path>` | GitHub `main` | Group playbooks (`groups/ubuntu/bootstrap.yaml`, etc.) |
-| `semaphore heartbeat` | GitHub `main` | Checking scheduled runs still happen. Harmless. |
-
-**There is deliberately no template that takes the playbook as an override.** A
-deploy runs with the vault unlocked, so an arbitrary playbook is a way to print
-any secret into a run log, and run logs are readable over the gateway API. Do
-not add one; see `roles/composition-semaphore/README.md`.
-
-Consequences worth remembering:
-
-- **A scheduled run is `main`.** Anything applied by hand and left unpushed is
-  reverted that night. Push it, or pause that host's schedule with
-  `active: false` in `composition_semaphore_schedules` and deploy the semaphore
-  composition.
-- **`(local)` templates are never scheduled.** An assert in `tasks/project.yaml`
-  fails the role deploy if a schedule names one.
-- **One run at a time** (`max_parallel_tasks: 1`). An ad-hoc run queues behind
-  the nightly ones rather than colliding with them.
+- **Every run is GitHub `main`.** Uncommitted work and branches cannot be
+  deployed through Playrunner: merge first. Anything applied by hand and left
+  unpushed is reverted that night. Push it, or pause that host's schedule with
+  `enabled: false` in `composition_playrunner_schedules` and deploy the
+  playrunner composition.
+- **Playbooks are named by path** under `playbooks/`, without the extension:
+  `hosts/<host>/core`, `groups/ubuntu/bootstrap`, `utility/<name>`.
+- **Runs take host locks.** Runs that touch different hosts can go in parallel.
 
 ## Running a deploy
 
-From an agent session, use the gateway's Semaphore tools — they are the only
-route that works from the sandbox, which cannot read `/opt/ansible/.vaultpassword`:
+From an agent session, use the Playrunner MCP tools, or its REST API with your
+actor token (`roles/composition-playrunner/README.md`):
 
-1. `workflows_search(project_id=1, query="<host>")` — find the template id.
-2. `workflows_run(project_id=1, workflow_id=<id>, arguments='["--tags","composition","-e","target_composition=<name>"]')`
-   `arguments` is a **JSON array string**, not a shell string. `limit` is a
-   separate parameter.
-3. `pipelines_list(project_id, workflow_id)` → newest run id.
-4. `jobs_logs(project_id, job_id)` to read it; `jobs_describe` for status and
-   arguments. Repeat until the status leaves `running`.
+1. `service_info` — `git_sha` is the commit a run would deploy. Check that it
+   includes your merge.
+2. `run_playbook(path="hosts/<host>/core", tags=["composition"], extra_vars={"target_composition": "<name>"})`
+   — `tags` must exist in the playbook, and only allowlisted extra vars are
+   accepted. It returns a run id, not the outcome.
+3. `run_details(run_id)` for state and recap, `run_log(run_id)` for output.
+   `list_locks` shows what a waiting run is waiting for.
 
 Do not poll on a fixed short sleep for a composition deploy: Docker Compose
 builds and health checks take 3–5 minutes, sometimes much longer on a first
-build. Read the log when the status changes, and in the meantime check the host
-directly if you need to see something mid-run:
+build.
 
-```ssh
-ssh <host> 'docker ps --filter name=<service> --format "table {{.Names}}\t{{.Status}}"'
-ssh <host> 'docker logs <container> --tail 20 2>&1'
-```
+`cancel_run` stops a run. The most common cause of a run that never ends is a
+container whose healthcheck never passes while a dependent service waits on it:
+fix the healthcheck, then redeploy.
 
-`jobs_logs` masks secrets (vault/PEM blobs, and `key: value` pairs whose key
-names a secret). That is best-effort: do not rely on it to make a playbook that
-prints secrets safe.
+## Running a playbook from a shell
 
-### Stopping a run
-
-`pipelines_stop(project_id=1, pipeline_id=<task id>, force=true)`. The most
-common cause of a run that never ends is a container whose healthcheck never
-passes while a dependent service waits on it — fix the healthcheck, then
-redeploy. There is no lock file to clear; Semaphore tracks the task.
-
-## Running a playbook with no template
-
-Utility playbooks, one-offs and tests have no template by design. Run them from
-a **shell on camina**, as the `awful` user — not from an agent sandbox, which
-cannot read the vault password:
+To try uncommitted work, use a **shell on camina** as the `awful` user, not an
+agent sandbox, which cannot read the vault password:
 
 ```bash
 cd ~/Code/awfulwoman/infra
@@ -94,17 +61,6 @@ ansible-playbook playbooks/utility/<name>.yaml [--tags <tags>] [--limit <host>] 
 (`/opt/ansible/.vaultpassword`), so no flags are needed for those. `-e` short
 form works here, unlike the old `aw-deploy run`.
 
-### Deploying Semaphore itself
-
-Do **not** run camina's own `core` template from Semaphore to change this role:
-recreating the container kills the task that is running the play. From a shell
-on camina instead:
-
-```bash
-ansible-playbook playbooks/hosts/minipc-8gb-camina/core.yaml \
-  --tags composition -e target_composition=semaphore
-```
-
 ## Deploying a single composition
 
 Most hosts deploy compositions data-driven: `system-compositions` loops over the host's
@@ -113,7 +69,7 @@ inherit only the `composition` tag from the playbook entry — **there is no `co
 tag**. Target one composition with `target_composition` instead:
 
 ```
-arguments: ["--tags", "composition", "-e", "target_composition=<name>"]
+tags: ["composition"], extra_vars: {"target_composition": "<name>"}
 ```
 
 `target_composition` also accepts a comma-separated list. It reads `compositions:` directly,
@@ -132,10 +88,10 @@ mode, and the facts parsed from them are then missing.
 
 ## DNS registration for new compositions
 
-Public DNS (`*.<domain>` CNAMEs) is managed by the `infra-named` role on `router-4gb-bertha`, which writes records to Hetzner DNS. CNAMEs are derived automatically from the `compositions:` list in each host's `host_vars`. After adding a new composition to that list, register its subdomain by running the `router-4gb-bertha: core` template restricted to that tag — `infra-named` is a statically listed role, so it carries its own tag:
+Public DNS (`*.<domain>` CNAMEs) is managed by the `infra-named` role on `router-4gb-bertha`, which writes records to Hetzner DNS. CNAMEs are derived automatically from the `compositions:` list in each host's `host_vars`. After adding a new composition to that list, register its subdomain by running `hosts/router-4gb-bertha/core` restricted to that tag — `infra-named` is a statically listed role, so it carries its own tag:
 
 ```
-arguments: ["--tags", "infra-named"]
+tags: ["infra-named"]
 ```
 
 This is needed whenever a composition is first added — deploying the composition itself does not register DNS.

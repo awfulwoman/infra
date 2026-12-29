@@ -32,9 +32,6 @@ collections:
   # which is how the roles reach the self-hosted instance.
   - name: community.healthchecksio
     version: 2.0.0
-  # Pinned: young, single-maintainer collection. Used by composition-semaphore.
-  - name: ebdruplab.semaphoreui
-    version: 4.0.4
   - name: hetzner.hcloud
     version: 7.3.0
   - name: onepassword.connect

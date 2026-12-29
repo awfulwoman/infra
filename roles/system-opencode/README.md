@@ -292,7 +292,7 @@ Registers the personal MCP servers split out of the retired gateway (meta#72) as
 
 | Entry | Server | Flag |
 |---|---|---|
-| `devops` | `mcp-devops` — Semaphore inspection, repos, meta issues | `system_opencode_mcp_devops` |
+| `devops` | `mcp-devops` — repos, meta issues | `system_opencode_mcp_devops` |
 | `email` | `mcp-email` — mail via mail-archive-server | `system_opencode_mcp_email` |
 | `pim` | `mcp-pim` — calendar, reminders, contacts | `system_opencode_mcp_pim` |
 | `karakeep` | `mcp-karakeep` — Karakeep bookmarks, tags, lists | `system_opencode_mcp_karakeep` |

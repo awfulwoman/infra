@@ -2,7 +2,7 @@
 
 This role registers a check with the self-hosted [Healthchecks](../composition-healthchecks) and pings it, which gives dead-man's-switch monitoring for infrastructure automation.
 
-Host playbooks no longer include it: Semaphore on camina runs and records scheduled playbooks. It is used by `playbooks/utility/semaphore-heartbeat.yaml`, the last scheduled Semaphore job each night, so that a Semaphore scheduler that stops running still raises an alert.
+No playbook includes it at present: Playrunner runs and records the scheduled playbooks, and has its own clock check.
 
 The role creates the check, or confirms that it exists, through the Healthchecks.io API. It tags the check with the host type and inventory name, for easy filtering. The role then sends a success ping to confirm that the playbook ran. If the check stops receiving pings, for example because a host is down or Ansible stops running, Healthchecks.io sends an alert.
 
