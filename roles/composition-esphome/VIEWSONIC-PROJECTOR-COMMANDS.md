@@ -433,6 +433,8 @@ All commands are byte sequences, MSB-first, e.g. `0x06 0x14 0x00 0x04 0x00 0x34 
 
 ## Note on the deployed config
 
-`device-controller-projector.yaml` implements power on/off and a 10s power-status poll, using the on, off and power-read commands from the table above. Everything else in this file is unused reference for extending it (volume, lamp mode, source switching and so on).
+`device-controller-projector.yaml` implements power, source, lamp mode, blank, mute, volume up/down, and reads of power, source, lamp mode, blank, mute, volume, lamp hours and error status, using the commands from the tables above (every frame in the YAML appears in this file with a valid checksum). The rest is unused reference for extending it.
+
+Read replies are assumed to be `05 14 00 03 <4-byte big-endian value> <checksum>` for every read, as the power reply is. The values assumed are the same as the write parameters in the tables above (for example HDMI = 3, Eco = 1). The manual doesn't document the replies, so check against the device log.
 
 The earlier config sent `0x06 0x14 0x00 0x04 0x00 0x34 0x11 0x00 0x00 0x5E` for off. That is the "on" command with the "off" checksum, which no projector should accept; the manual's off command sets the parameter byte to `0x01`.

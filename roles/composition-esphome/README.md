@@ -22,7 +22,24 @@ These packages live in `templates/esphome/packages/` and deploy alongside the de
 
 `device-controller-projector.yaml` is fully self-contained, with no shared packages. It was written directly in the ESPHome dashboard and carries its own inline `api`/`ota` credentials, still vaulted here (1Password `App - ESPHome` › `projector api key`, 1Password `App - ESPHome` › `projector ota password`). Its RS-232 protocol is documented in [`VIEWSONIC-PROJECTOR-COMMANDS.md`](VIEWSONIC-PROJECTOR-COMMANDS.md).
 
-It exposes a `Power` switch and a `Power State` text sensor (`On`/`Off`) to Home Assistant. The ESP32 sends the on/off commands from the manual and polls the power state every 10s; replies are read with the `uart:` debugger (`dummy_receiver`), since they are 9 raw bytes, not newline-terminated lines. A reply with a bad checksum is ignored. The ESP32's 3.3V TTL pins (TX 22, RX 23) must go through an RS-232 level shifter to reach the projector. The projector's RS-232 port must also be live in standby, or it can't be woken; check its menu.
+It exposes these entities to Home Assistant:
+
+| Entity | Type | Notes |
+|---|---|---|
+| `Power` | switch | Follows the projector's own reply, so it also reflects the remote. |
+| `Power State` | text sensor | `On` or `Off`. |
+| `Source` | select | VGA, VGA 2, HDMI, Composite. |
+| `Lamp Mode` | select | Normal, Eco, Dynamic Eco, SuperEco. |
+| `Blank` | switch | Hides the picture, lamp stays on. |
+| `Mute` | switch | |
+| `Volume Up` / `Volume Down` | buttons | The projector has no absolute volume command. |
+| `Volume` | sensor (diagnostic) | Level the projector reports. |
+| `Lamp Hours` | sensor (diagnostic) | |
+| `Error Status` | text sensor (diagnostic) | `OK`, or `Error 0x…` (the manual doesn't define the bits). |
+
+Every read reply has the same 9-byte shape (`05 14 00 03 <4-byte big-endian value> <checksum>`) and does not say which question it answers. The config therefore asks one question at a time (`poll_all`, every 10s, 400ms apart), notes it in the `pending_query` global, and files each reply under it. Replies are read with the `uart:` debugger (`dummy_receiver`), because they are raw bytes, not newline-terminated lines; a reply with a bad checksum is ignored. Settings (source, lamp mode, blank, mute, volume) are only asked while the projector is on, since in standby they can't be read. The ESP32's 3.3V TTL pins (TX 22, RX 23) go through an RS-232 level shifter to the projector, and the projector's RS-232 port stays live in standby.
+
+Power on/off is confirmed on the hardware. The other entities were built from the manual and are not yet confirmed: in particular the read-reply layout for source, lamp mode, blank, mute, volume, lamp hours and error status, and whether each is readable at all. Watch the `RX` lines in the device log (`05:14:00:03:…`) when checking one.
 
 ### Authoring a new device
 
