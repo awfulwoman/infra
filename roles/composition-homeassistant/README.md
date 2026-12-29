@@ -46,9 +46,10 @@ loaded with `automation manual: !include_dir_merge_list automations/`, next to
   [composition-esphome](../composition-esphome/README.md)). Skipped if the projector already reports
   `On`. It ignores `unavailable` to `on`, so a Home Assistant or Zigbee restart doesn't power the
   projector up, and runs in `single` mode so a flapping plug can't stack runs. The entity ids are the
-  `composition_homeassistant_projector_*` variables. They were derived from Zigbee2MQTT discovery and
-  ESPHome naming, not read from the HA registry: check them once in Settings > Devices, and fix the
-  variable if one is wrong (Home Assistant also warns about an unknown entity in the automation).
+  `composition_homeassistant_projector_*` variables, checked against the HA registry. HA puts the device's
+  area in front of ESPHome entity ids (`switch.living_room_projector_controller_power`), so don't derive
+  them from the ESPHome name. A wrong id doesn't fail loudly: the run aborts at the first condition
+  that names it, with only an "unknown entity" warning in the log and an automation trace.
 - `projector-power-off.yaml`: the counterpart. When the controller reports the projector going from `On`
   to `Off` (whoever turned it off, the remote included), waits until the plug's power reading has stayed
   below `composition_homeassistant_projector_off_below_watts` (10 W) for `composition_homeassistant_projector_off_delay`
@@ -58,7 +59,9 @@ loaded with `automation manual: !include_dir_merge_list automations/`, next to
   the whole delay, and gives up (leaving the plug on) if the draw rises again, until the next turn-off.
   If the projector comes back on while it waits, the plug is left on. A new turn-off restarts the wait,
   and `unavailable` to `Off` is ignored, so a controller or HA restart doesn't cut a projector left in standby.
-  Standby draw hasn't been measured (it reads 236 W when on), so check it sits well under 10 W.
+  Measured: about 235 W when on, 14 to 24 W for roughly 3 minutes while it shuts down, then a steady
+  8 W standby. That is only 2 W under the 10 W limit; raise
+  `composition_homeassistant_projector_off_below_watts` if a bad reading ever stops the plug being cut.
 
 ## Variables
 
@@ -70,8 +73,8 @@ loaded with `automation manual: !include_dir_merge_list automations/`, next to
 | `composition_homeassistant_projector_plug_power` | `sensor.livingrm_projector_meteredswitch_power` | The plug's power reading in W (read by the power-off automation) |
 | `composition_homeassistant_projector_off_below_watts` | `10` | Watts the reading must stay under before the plug is switched off |
 | `composition_homeassistant_projector_off_delay` | `00:02:00` | How long it must stay under the limit |
-| `composition_homeassistant_projector_esphome_switch` | `switch.projector_controller_power` | The ESPHome controller's `Power` switch (the action) |
-| `composition_homeassistant_projector_power_state` | `sensor.projector_controller_power_state` | The controller's `Power State` text sensor, `On` / `Off` |
+| `composition_homeassistant_projector_esphome_switch` | `switch.living_room_projector_controller_power` | The ESPHome controller's `Power` switch (the action) |
+| `composition_homeassistant_projector_power_state` | `sensor.living_room_projector_controller_power_state` | The controller's `Power State` text sensor, `On` / `Off` |
 
 ## Notes
 
