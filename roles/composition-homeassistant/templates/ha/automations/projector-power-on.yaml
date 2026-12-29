@@ -1,0 +1,46 @@
+# Managed by Ansible (composition-homeassistant). Edit the file in infra, not in the HA UI.
+#
+# The projector's mains plug is normally left on. When it is switched on after being off,
+# the projector comes up in standby and does not start by itself, so ask the ESPHome
+# controller (device-controller-projector) to send it the RS-232 power-on command.
+#
+# "Power is supplied" = the plug is on and the controller is reachable. The controller may
+# be fed from the same supply and still booting, so wait for it to come back from
+# `unavailable` (up to two minutes) before the 3 second pause.
+#
+# Entity ids are variables in the role defaults (composition_homeassistant_projector_*).
+- id: projector_power_on_with_mains
+  alias: Projector power on when mains is switched on
+  description: When the projector plug turns on, wait for the ESPHome controller, wait 3 seconds, then have it turn the projector on. Edit the file in infra, not here.
+  # A flapping plug must not stack runs.
+  mode: single
+  max_exceeded: silent
+  triggers:
+    # Only an off -> on change. Going from unavailable to on (an HA or Zigbee restart) does
+    # not count, so the projector is not switched on whenever Home Assistant restarts.
+    - trigger: state
+      entity_id: {{ composition_homeassistant_projector_plug }}
+      from: "off"
+      to: "on"
+  actions:
+    - if:
+        - condition: state
+          entity_id: {{ composition_homeassistant_projector_esphome_switch }}
+          state: unavailable
+      then:
+        - wait_for_trigger:
+            - trigger: state
+              entity_id: {{ composition_homeassistant_projector_esphome_switch }}
+              from: unavailable
+          timeout: "00:02:00"
+          continue_on_timeout: false
+    - delay: "00:00:03"
+    # Already on (someone used the remote, or the plug was cycled with the projector running).
+    - condition: not
+      conditions:
+        - condition: state
+          entity_id: {{ composition_homeassistant_projector_power_state }}
+          state: "On"
+    - action: switch.turn_on
+      target:
+        entity_id: {{ composition_homeassistant_projector_esphome_switch }}
