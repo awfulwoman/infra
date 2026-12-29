@@ -32,10 +32,26 @@ wifi:
 
 captive_portal:
 
-# ViewSonic RS-232 control. See VIEWSONIC-PROJECTOR-COMMANDS.md for the protocol.
+# ViewSonic RS-232 control. See VIEWSONIC-PROJECTOR-COMMANDS.md for the protocol
+# and every command byte used below.
 #
 # The ESP32 is 3.3V TTL; the projector speaks RS-232 levels, so a level shifter
 # (e.g. MAX3232) must sit between them.
+#
+# How replies are matched to questions
+# ------------------------------------
+# Every read reply has the same shape and does not say what it answers:
+#
+#   05 14 00 03 <4-byte big-endian value> <checksum>
+#
+# so the config asks one question at a time (poll_all, 400ms apart), remembers
+# which one in `pending_query`, and the debugger lambda below files the reply
+# under that question. The checksum is the sum of bytes 1..7 modulo 256.
+# Replies are not newline-terminated, so reading a "line" cannot work.
+#
+# Question numbers (pending_query):
+#   1 power      2 source      3 lamp mode   4 blank
+#   5 mute       6 volume      7 lamp hours  8 error status
 uart:
   id: external_uart
   tx_pin: 22
@@ -47,12 +63,7 @@ uart:
 
   # Nothing else reads the UART, so the debugger doubles as the receiver
   # (dummy_receiver). It hands each reply to the lambda once the line has been
-  # quiet for 100ms. Power replies are 9 bytes:
-  #
-  #   05 14 00 03 00 00 00 <state> <checksum>
-  #
-  # state: 00 = off, 01 = on. The checksum is the sum of bytes 1..7 modulo 256.
-  # Replies are not newline-terminated, so reading a "line" cannot work.
+  # quiet for 100ms.
   debug:
     direction: BOTH
     dummy_receiver: true
@@ -66,16 +77,78 @@ uart:
           uint8_t sum = 0;
           for (int i = 1; i <= 7; i++) sum += bytes[i];
           if (sum != bytes[8]) {
-            ESP_LOGW("projector", "Power reply has a bad checksum, ignoring");
+            ESP_LOGW("projector", "Reply has a bad checksum, ignoring");
             return;
           }
-          if (bytes[7] == 0x01) {
-            id(projector_power_state).publish_state("On");
-          } else if (bytes[7] == 0x00) {
-            id(projector_power_state).publish_state("Off");
-          } else {
-            ESP_LOGW("projector", "Unknown power state byte 0x%02X", bytes[7]);
+          uint32_t value = (uint32_t(bytes[4]) << 24) | (uint32_t(bytes[5]) << 16) | (uint32_t(bytes[6]) << 8) | uint32_t(bytes[7]);
+          int query = id(pending_query);
+          id(pending_query) = 0;
+          switch (query) {
+            case 1:  // power
+              if (value == 1) {
+                id(projector_power_state).publish_state("On");
+              } else if (value == 0) {
+                id(projector_power_state).publish_state("Off");
+              } else {
+                ESP_LOGW("projector", "Unknown power state %u", (unsigned) value);
+              }
+              break;
+            case 2:  // source
+              if (value == 0) {
+                id(projector_source).publish_state("VGA");
+              } else if (value == 8) {
+                id(projector_source).publish_state("VGA 2");
+              } else if (value == 3) {
+                id(projector_source).publish_state("HDMI");
+              } else if (value == 5) {
+                id(projector_source).publish_state("Composite");
+              } else {
+                ESP_LOGW("projector", "Unknown source value %u", (unsigned) value);
+              }
+              break;
+            case 3:  // lamp mode
+              if (value == 0) {
+                id(projector_lamp_mode).publish_state("Normal");
+              } else if (value == 1) {
+                id(projector_lamp_mode).publish_state("Eco");
+              } else if (value == 2) {
+                id(projector_lamp_mode).publish_state("Dynamic Eco");
+              } else if (value == 3) {
+                id(projector_lamp_mode).publish_state("SuperEco");
+              } else {
+                ESP_LOGW("projector", "Unknown lamp mode value %u", (unsigned) value);
+              }
+              break;
+            case 4:  // blank
+              id(projector_blank).publish_state(value == 1);
+              break;
+            case 5:  // mute
+              id(projector_mute).publish_state(value == 1);
+              break;
+            case 6:  // volume
+              id(projector_volume).publish_state(value);
+              break;
+            case 7:  // lamp hours
+              id(projector_lamp_hours).publish_state(value);
+              break;
+            case 8:  // error status
+              if (value == 0) {
+                id(projector_error_status).publish_state("OK");
+              } else {
+                char text[24];
+                snprintf(text, sizeof(text), "Error 0x%08X", (unsigned) value);
+                id(projector_error_status).publish_state(text);
+              }
+              break;
+            default:
+              ESP_LOGW("projector", "Reply %u arrived when no question was pending", (unsigned) value);
           }
+
+globals:
+  # Which question the next reply answers (see the table above). 0 = none.
+  - id: pending_query
+    type: int
+    initial_value: "0"
 
 text_sensor:
   - platform: template
@@ -83,13 +156,97 @@ text_sensor:
     id: projector_power_state
     icon: "mdi:projector"
 
+  # 0 means no fault. Any other value is shown as a hex code; the manual does
+  # not say what the bits mean.
+  - platform: template
+    name: "Error Status"
+    id: projector_error_status
+    icon: "mdi:alert-circle-outline"
+    entity_category: diagnostic
+
+sensor:
+  - platform: template
+    name: "Lamp Hours"
+    id: projector_lamp_hours
+    unit_of_measurement: "h"
+    icon: "mdi:lightbulb-on-outline"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
+  - platform: template
+    name: "Volume"
+    id: projector_volume
+    icon: "mdi:volume-high"
+    accuracy_decimals: 0
+    entity_category: diagnostic
+
 script:
-  # Ask the projector for its power state.
-  - id: read_power_state
+  # Send one read request and note which question it is, so the reply can be
+  # filed correctly. Question numbers are listed above the uart block.
+  - id: ask
+    mode: single
+    parameters:
+      query: int
     then:
+      - lambda: |-
+          id(pending_query) = query;
       - uart.write:
           id: external_uart
-          data: [0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x11, 0x00, 0x5E]
+          data: !lambda |-
+            switch (query) {
+              case 1: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x11, 0x00, 0x5E};  // power
+              case 2: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x13, 0x01, 0x61};  // source
+              case 3: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x11, 0x10, 0x6E};  // lamp mode
+              case 4: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x12, 0x09, 0x68};  // blank
+              case 5: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x14, 0x00, 0x61};  // mute
+              case 6: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x14, 0x03, 0x64};  // volume
+              case 7: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x15, 0x01, 0x63};  // lamp hours
+              default: return std::vector<uint8_t>{0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x0C, 0x0D, 0x66};  // error status
+            }
+      - delay: 400ms
+
+  # Ask everything, one question at a time. Settings are only asked while the
+  # projector is on: in standby most of them cannot be read.
+  - id: poll_all
+    mode: restart
+    then:
+      - script.execute:
+          id: ask
+          query: 1
+      - script.wait: ask
+      - if:
+          condition:
+            lambda: 'return id(projector_power_state).state == "On";'
+          then:
+            - script.execute:
+                id: ask
+                query: 2
+            - script.wait: ask
+            - script.execute:
+                id: ask
+                query: 3
+            - script.wait: ask
+            - script.execute:
+                id: ask
+                query: 4
+            - script.wait: ask
+            - script.execute:
+                id: ask
+                query: 5
+            - script.wait: ask
+            - script.execute:
+                id: ask
+                query: 6
+            - script.wait: ask
+      - script.execute:
+          id: ask
+          query: 7
+      - script.wait: ask
+      - script.execute:
+          id: ask
+          query: 8
+      - script.wait: ask
 
 switch:
   - platform: template
@@ -110,15 +267,117 @@ switch:
           id: external_uart
           data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5D]
       - delay: 2s
-      - script.execute: read_power_state
+      - script.execute: poll_all
     turn_off_action:
       - uart.write:
           id: external_uart
           data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x01, 0x00, 0x5E]
       - delay: 2s
-      - script.execute: read_power_state
+      - script.execute: poll_all
+
+  # Blank hides the picture without turning the lamp off. The next poll
+  # corrects the state if the projector refused the command.
+  - platform: template
+    name: "Blank"
+    id: projector_blank
+    icon: "mdi:projector-screen-off-outline"
+    optimistic: true
+    turn_on_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x12, 0x09, 0x01, 0x68]
+      - delay: 1s
+      - script.execute: poll_all
+    turn_off_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x12, 0x09, 0x00, 0x67]
+      - delay: 1s
+      - script.execute: poll_all
+
+  - platform: template
+    name: "Mute"
+    id: projector_mute
+    icon: "mdi:volume-off"
+    optimistic: true
+    turn_on_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x14, 0x00, 0x01, 0x61]
+      - delay: 1s
+      - script.execute: poll_all
+    turn_off_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x14, 0x00, 0x00, 0x60]
+      - delay: 1s
+      - script.execute: poll_all
+
+select:
+  - platform: template
+    name: "Source"
+    id: projector_source
+    icon: "mdi:video-input-hdmi"
+    options:
+      - "VGA"
+      - "VGA 2"
+      - "HDMI"
+      - "Composite"
+    optimistic: true
+    set_action:
+      - uart.write:
+          id: external_uart
+          data: !lambda |-
+            if (x == "VGA") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x13, 0x01, 0x00, 0x60};
+            if (x == "VGA 2") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x13, 0x01, 0x08, 0x68};
+            if (x == "HDMI") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x13, 0x01, 0x03, 0x63};
+            return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x13, 0x01, 0x05, 0x65};
+      - delay: 1s
+      - script.execute: poll_all
+
+  - platform: template
+    name: "Lamp Mode"
+    id: projector_lamp_mode
+    icon: "mdi:lightbulb-cfl"
+    options:
+      - "Normal"
+      - "Eco"
+      - "Dynamic Eco"
+      - "SuperEco"
+    optimistic: true
+    set_action:
+      - uart.write:
+          id: external_uart
+          data: !lambda |-
+            if (x == "Normal") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x10, 0x00, 0x6D};
+            if (x == "Eco") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x10, 0x01, 0x6E};
+            if (x == "Dynamic Eco") return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x10, 0x02, 0x6F};
+            return std::vector<uint8_t>{0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x10, 0x03, 0x70};
+      - delay: 1s
+      - script.execute: poll_all
+
+button:
+  - platform: template
+    name: "Volume Up"
+    icon: "mdi:volume-plus"
+    on_press:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x14, 0x01, 0x00, 0x61]
+      - delay: 1s
+      - script.execute: poll_all
+
+  - platform: template
+    name: "Volume Down"
+    icon: "mdi:volume-minus"
+    on_press:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x14, 0x02, 0x00, 0x62]
+      - delay: 1s
+      - script.execute: poll_all
 
 interval:
   - interval: 10s
     then:
-      - script.execute: read_power_state
+      - script.execute: poll_all
