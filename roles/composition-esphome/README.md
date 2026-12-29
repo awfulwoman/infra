@@ -1,6 +1,6 @@
 # ESPHome
 
-ESPHome manages the ESP-based embedded devices around the home: IR blasters, sensors, displays, and a projector controller. It was previously bundled into `composition-homeassistant`, because it is tightly coupled to HA. It now runs as its own composition, so its device configs, secrets, and static assets (fonts, C++ includes) can be managed on their own.
+ESPHome manages the ESP-based embedded devices around the home: IR blasters, sensors, displays, and a projector controller. It was previously bundled into `composition-homeassistant`, because it is tightly coupled to HA. It now runs as its own composition, so its device configs, secrets, and static assets (fonts) can be managed on their own.
 
 The role runs with `network_mode: host` and `privileged: true`, for mDNS discovery and direct hardware access during compilation and flashing.
 
@@ -21,6 +21,8 @@ These packages live in `templates/esphome/packages/` and deploy alongside the de
 `packages/buzzer.yaml`, the RTTTL tunes, is specific to the device fleet, not shared ESPHome boilerplate, but it deploys the same way.
 
 `device-controller-projector.yaml` is fully self-contained, with no shared packages. It was written directly in the ESPHome dashboard and carries its own inline `api`/`ota` credentials, still vaulted here (1Password `App - ESPHome` › `projector api key`, 1Password `App - ESPHome` › `projector ota password`). Its RS-232 protocol is documented in [`VIEWSONIC-PROJECTOR-COMMANDS.md`](VIEWSONIC-PROJECTOR-COMMANDS.md).
+
+It exposes a `Power` switch and a `Power State` text sensor (`On`/`Off`) to Home Assistant. The ESP32 sends the on/off commands from the manual and polls the power state every 10s; replies are read with the `uart:` debugger (`dummy_receiver`), since they are 9 raw bytes, not newline-terminated lines. A reply with a bad checksum is ignored. The ESP32's 3.3V TTL pins (TX 22, RX 23) must go through an RS-232 level shifter to reach the projector. The projector's RS-232 port must also be live in standby, or it can't be woken; check its menu.
 
 ### Authoring a new device
 
@@ -64,10 +66,9 @@ Packages cannot see Ansible substitutions directly. They can see only `!secret`,
 
 ## Static assets
 
-Every deployed file is an Ansible template (`ansible.builtin.template`), except the two `.ttf` fonts, which use plain `ansible.builtin.copy`. Ansible's `template` module decodes files as UTF-8 and runs them through Jinja2. This is fine for the YAML and C++ files here, because none contain `{{`/`{%`, but it is unsafe for binary content, and upstream Ansible deprecated this use and will remove it in ansible-core 2.23.
+Every deployed file is an Ansible template (`ansible.builtin.template`), except the two `.ttf` fonts, which use plain `ansible.builtin.copy`. Ansible's `template` module decodes files as UTF-8 and runs them through Jinja2. This is fine for the YAML files here, because none contain `{{`/`{%`, but it is unsafe for binary content, and upstream Ansible deprecated this use and will remove it in ansible-core 2.23.
 
 - `fonts/pixelmix.ttf` and `fonts/pixelmix_bold.ttf` — used by the LED matrix display on `device-display-charlie-work`
-- `uart_read_line_sensor.h` — a custom UART line-reader component, included by `device-controller-projector`
 
 ## Ports
 

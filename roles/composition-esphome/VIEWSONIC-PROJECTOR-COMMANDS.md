@@ -431,6 +431,8 @@ All commands are byte sequences, MSB-first, e.g. `0x06 0x14 0x00 0x04 0x00 0x34 
 | Enter | `0x02 0x14 0x00 0x04 0x00 0x34 0x02 0x04 0x15 0x67` |
 | Auto | `0x02 0x14 0x00 0x04 0x00 0x34 0x02 0x04 0x08 0x5A` |
 
-## Note on the deployed config vs. this manual
+## Note on the deployed config
 
-`device-controller-projector.yaml`'s power on/off and status-read comments were reverse-engineered independently (before this manual was on hand) and don't byte-for-byte match the table above — e.g. its `turn_off_action` sends `...0x11 0x00 0x00 0x5E` where this manual's official "Turn off" is `...0x11 0x01 0x00 0x5E`. Since the deployed config is what's actually working against the real hardware, it hasn't been changed to match this reference - treat this file as documentation for extending the config (e.g. adding volume, lamp mode, or source-switching controls), not as ground truth to reconcile the existing power logic against.
+`device-controller-projector.yaml` implements power on/off and a 10s power-status poll, using the on, off and power-read commands from the table above. Everything else in this file is unused reference for extending it (volume, lamp mode, source switching and so on).
+
+The earlier config sent `0x06 0x14 0x00 0x04 0x00 0x34 0x11 0x00 0x00 0x5E` for off. That is the "on" command with the "off" checksum, which no projector should accept; the manual's off command sets the parameter byte to `0x01`.

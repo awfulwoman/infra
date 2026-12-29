@@ -4,26 +4,26 @@ substitutions:
 
 esphome:
   name: ${name}
-  includes:
-    - uart_read_line_sensor.h
+  friendly_name: ${friendly_name}
 
 esp32:
   board: nodemcu-32s
   framework:
     type: arduino
 
-# Enable logging
+# UART traffic is logged at DEBUG (see uart.debug below), which is the easiest
+# way to see what the projector actually answers.
 logger:
-  level: VERBOSE # makes uart stream available in esphome logstream
-  baud_rate: 0 # disable logging over uart
+  level: DEBUG
+  baud_rate: 0 # disable logging over uart, it is used for the projector
 
-# Enable Home Assistant API
 api:
   encryption:
     key: "{{ lookup('onepassword_connect', 'App - ESPHome', 'projector api key') }}"
 
 ota:
-  password: "{{ lookup('onepassword_connect', 'App - ESPHome', 'projector ota password') }}"
+  - platform: esphome
+    password: "{{ lookup('onepassword_connect', 'App - ESPHome', 'projector ota password') }}"
 
 wifi:
   ssid: !secret wifi_ssid
@@ -32,99 +32,93 @@ wifi:
 
 captive_portal:
 
+# ViewSonic RS-232 control. See VIEWSONIC-PROJECTOR-COMMANDS.md for the protocol.
+#
+# The ESP32 is 3.3V TTL; the projector speaks RS-232 levels, so a level shifter
+# (e.g. MAX3232) must sit between them.
 uart:
+  id: external_uart
   tx_pin: 22
   rx_pin: 23
-  # tx_pin: 21
-  # rx_pin: 22
   baud_rate: 115200
-  # baud_rate: 9600
   data_bits: 8
   parity: NONE
-  id: external_uart
   stop_bits: 1
 
+  # Nothing else reads the UART, so the debugger doubles as the receiver
+  # (dummy_receiver). It hands each reply to the lambda once the line has been
+  # quiet for 100ms. Power replies are 9 bytes:
+  #
+  #   05 14 00 03 00 00 00 <state> <checksum>
+  #
+  # state: 00 = off, 01 = on. The checksum is the sum of bytes 1..7 modulo 256.
+  # Replies are not newline-terminated, so reading a "line" cannot work.
   debug:
     direction: BOTH
-    dummy_receiver: false
+    dummy_receiver: true
     after:
-        bytes: 4
+      timeout: 100ms
     sequence:
       - lambda: |-
-          UARTDebug::log_int(direction, bytes, ',');
-    # UARTDebug::log_hex(direction, bytes, ':');
-
-
-# switch:
-#   - platform: uart
-#     uart_id: external_uart
-#     name: "Power"
-#     data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5D]
-#     icon: "mdi:power"
-
-# Get Projector Status
-# GET: 0x07 0x14 0x00 0x05 0x00 0x34 0x00 0x00 0x11 0x26 0x84
-
-# Returned Projector status
-# Warm up :0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x01 0x18
-# Cool down :0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x03 0x1A
-# Power On :0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x02 0x19
-# Power Down :0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x00 0x17
-
-# Power status
-# GET: 0x06 0x14 0x00 0x04 0x00 0x34 0x11 0x00 0x00 0x5D
-
-# Returned
-# ON: 0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x01 0x18
-# OFF: 0x05 0x14 0x00 0x03 0x00 0x00 0x00 0x00 0x17
+          UARTDebug::log_hex(direction, bytes, ':');
+          if (direction != UART_DIRECTION_RX) return;
+          if (bytes.size() != 9 || bytes[0] != 0x05 || bytes[1] != 0x14 || bytes[3] != 0x03) return;
+          uint8_t sum = 0;
+          for (int i = 1; i <= 7; i++) sum += bytes[i];
+          if (sum != bytes[8]) {
+            ESP_LOGW("projector", "Power reply has a bad checksum, ignoring");
+            return;
+          }
+          if (bytes[7] == 0x01) {
+            id(projector_power_state).publish_state("On");
+          } else if (bytes[7] == 0x00) {
+            id(projector_power_state).publish_state("Off");
+          } else {
+            ESP_LOGW("projector", "Unknown power state byte 0x%02X", bytes[7]);
+          }
 
 text_sensor:
-  - platform: custom
-    lambda: |-
-      auto my_custom_sensor = new UartReadLineSensor(id(external_uart));
-      App.register_component(my_custom_sensor);
-      return {my_custom_sensor};
-    text_sensors:
-      name: "Uart Readline"
-      internal: False
-      id: "uart_readline"
-      on_value:
-        then:
-          - lambda: |-
-              ESP_LOGD("main", "VALUE: %s", x.c_str());
-
-
-switch:
   - platform: template
-    name: "Power"
-    lambda: |-
-      if (id(uart_readline).state == "[0x05, 0x14, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x18]") {
-        return true;
-      } else if(id(uart_readline).state == "0x051400030000000017") {
-        return false;
-      } else {
-        return {};
-      }
-    turn_on_action:
-      - uart.write: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5D]
-    turn_off_action:
-      - uart.write: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5E]
+    name: "Power State"
+    id: projector_power_state
+    icon: "mdi:projector"
 
-interval:
-  - interval: 10s
+script:
+  # Ask the projector for its power state.
+  - id: read_power_state
     then:
-      # Power status
-      # 0x07 0x14 0x00 0x05 0x00 0x34 0x00 0x00 0x11 0x00 0x5E
       - uart.write:
           id: external_uart
           data: [0x07, 0x14, 0x00, 0x05, 0x00, 0x34, 0x00, 0x00, 0x11, 0x00, 0x5E]
 
+switch:
+  - platform: template
+    name: "Power"
+    id: projector_power
+    icon: "mdi:power"
+    # Follow the projector's own reply, so the switch also reflects power
+    # changes made with the remote. Unknown until the first reply arrives.
+    lambda: |-
+      if (id(projector_power_state).state == "On") {
+        return true;
+      } else if (id(projector_power_state).state == "Off") {
+        return false;
+      }
+      return {};
+    turn_on_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5D]
+      - delay: 2s
+      - script.execute: read_power_state
+    turn_off_action:
+      - uart.write:
+          id: external_uart
+          data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x01, 0x00, 0x5E]
+      - delay: 2s
+      - script.execute: read_power_state
 
-
-
-# switch:
-#   - platform: uart
-#     uart_id: external_uart
-#     name: "Power"
-#     data: [0x06, 0x14, 0x00, 0x04, 0x00, 0x34, 0x11, 0x00, 0x00, 0x5D]
-#     icon: "mdi:power"
+interval:
+  - interval: 10s
+    then:
+      - script.execute: read_power_state
