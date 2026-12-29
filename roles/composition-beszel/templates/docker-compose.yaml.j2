@@ -3,7 +3,7 @@ name: "{{ composition_name }}"
 services:
   hub:
     container_name: beszel-hub
-    image: henrygd/beszel:0.21.2
+    image: henrygd/beszel:0.22.0
     restart: unless-stopped
     env_file: .environment_vars_hub
     ports:
