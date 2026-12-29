@@ -253,6 +253,9 @@ switch:
     name: "Power"
     id: projector_power
     icon: "mdi:power"
+    # Never act on boot. The default (ALWAYS_OFF) runs turn_off_action at
+    # startup, which switched the projector off on every restart.
+    restore_mode: DISABLED
     # Follow the projector's own reply, so the switch also reflects power
     # changes made with the remote. Unknown until the first reply arrives.
     lambda: |-
@@ -281,6 +284,7 @@ switch:
     name: "Blank"
     id: projector_blank
     icon: "mdi:projector-screen-off-outline"
+    restore_mode: DISABLED
     optimistic: true
     turn_on_action:
       - uart.write:
@@ -299,6 +303,7 @@ switch:
     name: "Mute"
     id: projector_mute
     icon: "mdi:volume-off"
+    restore_mode: DISABLED
     optimistic: true
     turn_on_action:
       - uart.write:
