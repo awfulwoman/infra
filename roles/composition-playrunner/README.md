@@ -115,7 +115,9 @@ The role validates schedules in the Playrunner image before it installs them.
 Schedule times use `Europe/Berlin`. The clock check is separate from the per-schedule checks. Set
 `healthcheck: true` on an enabled schedule to provision its check. The
 application error check accepts explicit failure pings and has a one-year
-period. The clock check monitors availability. The role can use an existing
+period. The clock check monitors availability. To use an existing check for it,
+set `composition_playrunner_clock_check_key` to that check's unique key; the role
+then names it `composition_playrunner_clock_check_name`. The role can use an existing
 application error check through `composition_playrunner_alert_ping_url`.
 
 ## The smoke playbook

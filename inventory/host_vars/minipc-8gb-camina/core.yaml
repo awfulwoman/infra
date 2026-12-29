@@ -206,12 +206,10 @@ composition_playrunner_actors:
     token: "{{ lookup('onepassword_connect', 'Global - Ansible', 'token deployer') }}"
 
 # Playrunner's checks stay on the hosted healthchecks.io account (see
-# composition_playrunner_healthchecks_api_url). Reuse the old heartbeat until
-# the hosted account has free slots; then clear the name and turn alerts on.
-# The check is still named after Semaphore, which it used to watch. It is live:
-# do not delete it, and rename it here and in Healthchecks.io together.
+# composition_playrunner_healthchecks_api_url). The clock reuses an older check,
+# found by its unique_key; the role sets the check's name.
 composition_playrunner_monitor_clock: true
-composition_playrunner_clock_existing_check: "Semaphore scheduled runs (camina)"
+composition_playrunner_clock_check_key: 1654e35b36dd6483ca34f621722eb7e188f65df8
 composition_playrunner_monitor_alerts: false
 # Nightly runs use reviewed main. Pause a host with enabled: false and deploy Playrunner.
 composition_playrunner_schedules:
