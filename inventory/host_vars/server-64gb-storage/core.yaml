@@ -689,7 +689,11 @@ composition_hermes_mcp_servers:
       AGENTMEMORY_URL: "${AGENTMEMORY_URL}"
       AGENTMEMORY_SECRET: "${AGENTMEMORY_SECRET}"
 
-composition_hermes_mcp_env_extra_deliveries: [MCP_KARAKEEP_BUBBLES_TOKEN, MCP_OBSIDIAN_BUBBLES_TOKEN]
+# MCP_HOMEASSISTANT_PATH is also referenced by the root homeassistant entry, so
+# it is delivered anyway. It is listed here because Kryten (profile
+# `homeassistant`, app-made, config not rendered by this role) names it in her
+# own config.yaml: removing the root entry must not strand her.
+composition_hermes_mcp_env_extra_deliveries: [MCP_KARAKEEP_BUBBLES_TOKEN, MCP_OBSIDIAN_BUBBLES_TOKEN, MCP_HOMEASSISTANT_PATH]
 
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
