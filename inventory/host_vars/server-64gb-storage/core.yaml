@@ -571,10 +571,12 @@ composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofo
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).
 # Excluded: knuspr (loopback proxy inside agatha's container;
-# knuspr_proxy: false here), homeassistant (its URL embeds a vaulted
-# secret path - a per-agent grant decision, not made for this agent) and
-# n8n (removed 2026-12-22; re-add the server entry and the vault key
-# lookup to give this agent workflow access again).
+# knuspr_proxy: false here) and n8n (removed 2026-12-22; re-add the
+# server entry and the vault key lookup to give this agent workflow
+# access again). homeassistant is granted to the launch profile only
+# (Jeeves): its URL embeds a vaulted secret path, so the grant is
+# deliberate - it is not in composition_hermes_agentmemory_profile_mcp_servers
+# and Bubbles' own config does not name it.
 # SearXNG is served by this host's mcp-searxng; its token field
 # (`App - MCP SearXNG` > `auth token`) already exists - the service's own
 # bearer - so no new vault field is minted (merge-gate rule).
@@ -624,6 +626,14 @@ composition_hermes_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_EBAY_TOKEN}"
+  homeassistant:
+    # composition-ha-mcp on homebrain (ha-mcp-web, streamable HTTP). The
+    # endpoint has no auth of its own: the secret path is the credential, so
+    # the path rides ${MCP_HOMEASSISTANT_PATH} (leading slash included) and
+    # never lands in config.yaml. Full tool surface, backed by the admin
+    # long-lived token the server holds.
+    url: "https://ha-mcp.{{ domainname_infra }}${MCP_HOMEASSISTANT_PATH}"
+    enabled: true
   weather:
     # Tailscale-scoped, no auth (per its README; same as agatha's entry).
     url: "https://weathermcp.{{ domainname_infra }}/mcp"
@@ -695,6 +705,9 @@ composition_hermes_mcp_env:
   MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"
   MCP_EBAY_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Ebay', 'mcp token hermes') }}"
   MCP_SEARXNG_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP SearXNG', 'auth token') }}"
+  # ha-mcp's secret path (see homeassistant above): the same existing vault
+  # field composition-ha-mcp and opencode read, no new field minted.
+  MCP_HOMEASSISTANT_PATH: "{{ lookup('onepassword_connect', 'App - HA MCP', 'secret path') }}"
   # Sent to the mcp servers' ${VAR} placeholders - here the camofox
   # stdio adapter's env (see composition_hermes_mcp_servers above). The URL
   # is not a secret; it rides the same delivery so the adapter gets both
