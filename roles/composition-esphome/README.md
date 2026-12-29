@@ -41,7 +41,7 @@ Read replies are `05 14 00 <len> 00 00 00 <value, little-endian> <checksum>` and
 
 All three template switches (`Power`, `Blank`, `Mute`) set `restore_mode: DISABLED`. ESPHome's default, `ALWAYS_OFF`, runs the switch's off action at boot, which turned the projector off whenever the ESP32 restarted.
 
-Confirmed on the hardware (device log): power, source (HDMI = 3), lamp mode (Normal = 0), blank, mute, and lamp hours (`05 14 00 06 00 00 00 B3 02 00 00 CF` = 691 hours, little-endian). Volume reads `0` so far, and `Error Status` is the raw flag block, where this projector shows `Flags 23:02` at idle; the manual doesn't say what the flags mean. Compare with the device log (`RX` lines, `05:14:00:…`) when checking one.
+Confirmed on the hardware (device log): power, source (HDMI = 3), lamp mode (Normal = 0), blank, mute, volume (`Volume Up` and `Volume Down` change the value reported, which stopped at 0 and 3 in testing), and lamp hours (`05 14 00 06 00 00 00 B3 02 00 00 CF` = 691 hours, little-endian). `Error Status` is the raw flag block, where this projector shows `Flags 23:02` at idle; the manual doesn't say what the flags mean. Compare with the device log (`RX` lines, `05:14:00:…`) when checking one. Not exercised: writing source or lamp mode from Home Assistant.
 
 ### Authoring a new device
 
