@@ -1,0 +1,35 @@
+---
+- name: Assert a Debian-family host
+  ansible.builtin.assert:
+    that: ansible_facts['os_family'] == 'Debian'
+    fail_msg: system-obsidian-headless runs on Ubuntu/Debian only
+
+- name: Install Node.js and obsidian-headless
+  ansible.builtin.include_tasks: install.yaml
+
+# `ob login` needs the account password and 2FA, so a person does it once on
+# the host. The role installs `ob` first, then stops here until that is done.
+- name: Check Obsidian login
+  ansible.builtin.command: "{{ _ob_bin }} sync-list-remote"
+  environment:
+    PATH: "{{ _ob_node_bin }}:{{ ansible_env.PATH }}"
+  register: _ob_remote
+  changed_when: false
+  check_mode: false
+  failed_when: false
+
+- name: Assert logged in to Obsidian
+  ansible.builtin.assert:
+    that: _ob_remote.rc == 0
+    fail_msg: >-
+      Not logged in to Obsidian on {{ inventory_hostname }}. Log in once, as
+      {{ ansible_user }}: `PATH={{ _ob_node_bin }}:$PATH {{ _ob_bin }} login`,
+      then run this role again. The sign-in needs your Obsidian password and
+      2FA, so it cannot be automated.
+
+- name: Set up and run each vault
+  ansible.builtin.include_tasks: vault.yaml
+  loop: "{{ system_obsidian_headless_vaults }}"
+  loop_control:
+    loop_var: _ob_vault
+    label: "{{ _ob_vault.slug }}"

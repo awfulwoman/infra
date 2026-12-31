@@ -1,0 +1,70 @@
+---
+- name: "Ensure the vault directory exists for {{ _ob_vault.slug }}"
+  become: true
+  ansible.builtin.file:
+    path: "{{ _ob_path }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0750"
+  vars:
+    _ob_path: "{{ system_obsidian_headless_root }}/{{ _ob_vault.slug }}"
+
+- name: "Assert the remote vault exists in Obsidian Sync for {{ _ob_vault.name }}"
+  ansible.builtin.assert:
+    that: _ob_vault.name in _ob_remote.stdout
+    fail_msg: >-
+      No remote vault named {{ _ob_vault.name }}. `ob sync-list-remote` shows
+      the exact names; set `name` to match.
+
+- name: "List locally configured vaults"
+  ansible.builtin.command: "{{ _ob_bin }} sync-list-local"
+  environment:
+    PATH: "{{ _ob_node_bin }}:{{ ansible_env.PATH }}"
+  register: _ob_local
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# The end-to-end key goes on the command line for this one call, so no_log
+# keeps it out of the run log. A configured vault is left alone.
+- name: "Link the vault to Obsidian Sync for {{ _ob_vault.slug }}"
+  ansible.builtin.command:
+    argv:
+      - "{{ _ob_bin }}"
+      - sync-setup
+      - --vault
+      - "{{ _ob_vault.name }}"
+      - --path
+      - "{{ _ob_path }}"
+      - --device-name
+      - "{{ system_obsidian_headless_device_name }}"
+      - --password
+      - "{{ lookup('onepassword_connect', system_obsidian_headless_key_item, 'e2e key - ' ~ _ob_vault.slug) }}"
+  environment:
+    PATH: "{{ _ob_node_bin }}:{{ ansible_env.PATH }}"
+  when: _ob_path not in _ob_local.stdout
+  changed_when: true
+  no_log: true
+  vars:
+    _ob_path: "{{ system_obsidian_headless_root }}/{{ _ob_vault.slug }}"
+
+- name: "Deploy the sync unit for {{ _ob_vault.slug }}"
+  become: true
+  ansible.builtin.template:
+    src: obsidian-headless.service.j2
+    dest: "/etc/systemd/system/obsidian-headless-{{ _ob_vault.slug }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: _ob_unit
+  vars:
+    _ob_path: "{{ system_obsidian_headless_root }}/{{ _ob_vault.slug }}"
+
+- name: "Run the sync for {{ _ob_vault.slug }}"
+  become: true
+  ansible.builtin.systemd_service:
+    name: "obsidian-headless-{{ _ob_vault.slug }}"
+    enabled: true
+    state: "{{ 'restarted' if _ob_unit is changed else 'started' }}"
+    daemon_reload: true

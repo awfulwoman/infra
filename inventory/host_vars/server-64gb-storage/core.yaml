@@ -314,6 +314,16 @@ zfs:
             policy: critical
           syncthing:
             policy: critical
+          # One dataset per Obsidian vault, synced with Obsidian Sync by
+          # system-obsidian-headless. Each vault is its own dataset so it is
+          # snapshotted, replicated and restored alone; add a child here for
+          # every new vault. The sync history in Obsidian's cloud is not a
+          # backup: a bad edit syncs everywhere.
+          obsidian:
+            policy: critical
+            datasets:
+              charlie:
+                policy: critical
           photos:
             policy: critical
           financial:
@@ -398,6 +408,17 @@ reverseproxy_extra_networks:
 # included.
 # -------------------------------------------------------------------
 composition_syncthing_data_path: /slowpool/charlie/syncthing
+
+# -------------------------------------------------------------------
+# OBSIDIAN SYNC
+# One vault per ZFS dataset under system_obsidian_headless_root. The
+# end-to-end key for each vault is the 1Password field
+# `e2e key - <slug>` on `External - Obsidian`.
+# -------------------------------------------------------------------
+system_obsidian_headless_root: /slowpool/charlie/obsidian
+system_obsidian_headless_vaults:
+  - name: Charlie
+    slug: charlie
 
 # -------------------------------------------------------------------
 # MCP KNOWLEDGE

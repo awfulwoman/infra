@@ -1,0 +1,56 @@
+---
+# One-off: copy the Charlie vault from its Syncthing folder into its own
+# dataset (slowpool/charlie/obsidian/charlie), ready for obsidian-headless to
+# link. Run it after `ob login` and before the first successful
+# system-obsidian-headless run, so the first sync merges your current notes.
+# Run it again just before cutting the MCP servers over to the new path: it
+# only copies files that are newer or missing at the destination and never
+# deletes anything. The Syncthing folder is left as it is.
+#
+#   Playrunner: utility/migrate-obsidian-vault, limit server-64gb-storage
+#   (check first: rsync's itemised changes show in the log).
+- name: Copy the Charlie vault to its dataset
+  hosts: server-64gb-storage
+  vars:
+    migrate_source: /slowpool/charlie/syncthing/Obsidian/Charlie/
+    migrate_dest: "{{ system_obsidian_headless_root }}/charlie/"
+  tasks:
+    - name: Assert the source vault is there
+      ansible.builtin.stat:
+        path: "{{ migrate_source }}"
+      register: _src
+      failed_when: not _src.stat.exists or not _src.stat.isdir
+
+    - name: Assert the destination dataset is mounted
+      ansible.builtin.command: findmnt --noheadings --target {{ migrate_dest }} --output TARGET
+      register: _mount
+      changed_when: false
+      check_mode: false
+      failed_when: _mount.stdout | trim != (migrate_dest | regex_replace('/$', ''))
+
+    - name: Copy newer and missing files
+      become: true
+      ansible.builtin.command:
+        argv:
+          - rsync
+          - --archive
+          - --update
+          - --itemize-changes
+          - "--chown={{ ansible_user }}:{{ ansible_user }}"
+          - --exclude=.stfolder
+          - --exclude=.stignore
+          - --exclude=.stversions
+          - --exclude=~syncthing~*
+          - --exclude=.syncthing.*.tmp
+          - --exclude=.DS_Store
+          - --exclude=.trash
+          - --exclude=.obsidian/workspace*.json
+          - "{{ migrate_source }}"
+          - "{{ migrate_dest }}"
+      register: _rsync
+      changed_when: _rsync.stdout_lines | length > 0
+      check_mode: false
+
+    - name: Report what was copied
+      ansible.builtin.debug:
+        msg: "{{ _rsync.stdout_lines | length }} item(s) copied or updated"

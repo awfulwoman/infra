@@ -1,0 +1,44 @@
+---
+- name: Install Node.js via nvm
+  ansible.builtin.shell: |
+    . "$NVM_DIR/nvm.sh"
+    nvm install {{ system_obsidian_headless_node_version }}
+  args:
+    executable: /bin/bash
+  environment:
+    NVM_DIR: "{{ ansible_facts['user_dir'] }}/.nvm"
+  register: _ob_node_install
+  changed_when: "'Downloading' in _ob_node_install.stdout"
+
+- name: Find the Node.js bin directory
+  ansible.builtin.shell: |
+    . "$NVM_DIR/nvm.sh"
+    dirname "$(nvm which {{ system_obsidian_headless_node_version }})"
+  args:
+    executable: /bin/bash
+  environment:
+    NVM_DIR: "{{ ansible_facts['user_dir'] }}/.nvm"
+  register: _ob_node_dir
+  changed_when: false
+  check_mode: false
+
+- name: Set the Node.js and ob paths
+  ansible.builtin.set_fact:
+    _ob_node_bin: "{{ _ob_node_dir.stdout | trim }}"
+    _ob_bin: "{{ _ob_node_dir.stdout | trim }}/ob"
+
+- name: Check the installed obsidian-headless version
+  ansible.builtin.command: "{{ _ob_bin }} --version"
+  environment:
+    PATH: "{{ _ob_node_bin }}:{{ ansible_env.PATH }}"
+  register: _ob_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install obsidian-headless
+  ansible.builtin.command: "{{ _ob_node_bin }}/npm install -g obsidian-headless@{{ system_obsidian_headless_version }}"
+  environment:
+    PATH: "{{ _ob_node_bin }}:{{ ansible_env.PATH }}"
+  when: _ob_installed.rc != 0 or (system_obsidian_headless_version != 'latest' and system_obsidian_headless_version not in _ob_installed.stdout)
+  changed_when: true
