@@ -1130,14 +1130,16 @@
       or not (_hermes_memory_wiki_pinned | default(false) | bool)
   notify: Restart Hermes
 
-# Enable the plugin in the other profiles. The install above lands it in
-# the shared /opt/data/plugins and enables it for the launch profile; a
-# request scoped to another served profile runs that profile's own plugin
+# Install the plugin into the other profiles. The install above lands it in
+# the shared /opt/data/plugins and enables it for the launch profile only.
+# A request scoped to another served profile runs that profile's own plugin
 # set (hermes_cli/web_server_plugin_profiles.py), gated by its own
-# plugins.enabled. `hermes plugins enable` edits only that list, so it
-# coexists with the Hermes-owned profile configs (the agentmemory profile's
-# merge above keeps whatever is already enabled) and prints "already
-# enabled" when there is nothing to do.
+# plugins.enabled, and `hermes -p <name> plugins enable` only knows plugins
+# in that profile's own plugins/ directory. So each profile gets its own
+# pinned copy, the way the agentmemory provider plugin is installed into
+# its profile. The install only adds the plugin to that profile's
+# plugins.enabled, so it works for profiles the role does not manage and
+# the agentmemory profile's config merge keeps it.
 - name: Check the memory wiki profile homes
   ansible.builtin.stat:
     path: "{{ composition_config }}/data/profiles/{{ memory_wiki_profile }}"
@@ -1147,16 +1149,49 @@
   register: _hermes_memory_wiki_profile_homes
   when: state | default('present') == 'present' and composition_hermes_memory_wiki
 
-- name: Enable the memory wiki plugin in the other profiles
-  community.docker.docker_container_exec:
-    container: "{{ composition_name }}"
-    command: "hermes -p {{ memory_wiki_profile }} plugins enable memory-wiki"
+- name: Read the memory wiki install metadata of the other profiles
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/profiles/{{ memory_wiki_profile }}/plugins/.install-metadata.json"
   loop: >-
     {{ _hermes_memory_wiki_profile_homes.results | default([])
        | selectattr('stat.exists', 'defined') | selectattr('stat.exists')
        | map(attribute='memory_wiki_profile') | list }}
   loop_control:
     loop_var: memory_wiki_profile
-  register: _hermes_memory_wiki_enable
-  changed_when: "'already enabled' not in _hermes_memory_wiki_enable.stdout"
+  register: _hermes_memory_wiki_profile_metadata
+  failed_when: false
   when: state | default('present') == 'present' and composition_hermes_memory_wiki
+
+# A profile needs the install when it has no record under memory-wiki, the
+# record is not pinned, or its revision differs. --force is safe on a fresh
+# profile too.
+- name: Work out which profiles need the memory wiki install
+  ansible.builtin.set_fact:
+    _hermes_memory_wiki_stale_profiles: >-
+      {%- set stale = [] -%}
+      {%- for r in _hermes_memory_wiki_profile_metadata.results | default([]) -%}
+      {%- if r.memory_wiki_profile is defined -%}
+      {%- set rec = (r.content | b64decode | from_json).get('memory-wiki', {}) if r.content is defined else {} -%}
+      {%- if rec.get('revision', '') != composition_hermes_memory_wiki_version or not rec.get('pinned', false) -%}
+      {%- set _ = stale.append(r.memory_wiki_profile) -%}
+      {%- endif -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ stale | to_json }}
+  when: state | default('present') == 'present' and composition_hermes_memory_wiki
+
+- name: Install the memory wiki plugin into the other profiles
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes -p {{ memory_wiki_profile }} plugins install {{ composition_hermes_memory_wiki_repo }}
+      --ref {{ composition_hermes_memory_wiki_version }} --force --yes-deps --enable
+  loop: >-
+    {{ (_hermes_memory_wiki_stale_profiles | default('[]'))
+       if _hermes_memory_wiki_stale_profiles | default('[]') is not string
+       else (_hermes_memory_wiki_stale_profiles | default('[]') | from_json) }}
+  loop_control:
+    loop_var: memory_wiki_profile
+  changed_when: true
+  when: state | default('present') == 'present' and composition_hermes_memory_wiki
+  notify: Restart Hermes

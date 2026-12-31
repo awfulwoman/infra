@@ -4,7 +4,7 @@ The gateway runs a request scoped to another served profile against that
 profile's own plugins.enabled (hermes_cli/web_server_plugin_profiles.py), so
 installing the plugin once shows only the launch profile. The hermes host
 therefore lists every other profile in composition_hermes_memory_wiki_profiles
-and the role enables the plugin there.
+and the role installs the pinned plugin into each of them.
 """
 
 import re
@@ -61,4 +61,6 @@ def test_hermes_host_opts_in_for_every_other_profile():
 
 def test_tasks_install_pinned_and_enable_per_profile():
     assert "--ref {{ composition_hermes_memory_wiki_version }}" in TASKS
-    assert "hermes -p {{ memory_wiki_profile }} plugins enable memory-wiki" in TASKS
+    assert "hermes -p {{ memory_wiki_profile }} plugins install" in TASKS
+    # `plugins enable` only knows a profile's own plugins/, so it cannot be used for the root copy.
+    assert "plugins enable memory-wiki" not in TASKS
