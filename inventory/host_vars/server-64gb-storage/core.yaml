@@ -124,6 +124,10 @@ zfs:
             policy: high
           mcp-obsidian:
             policy: high
+          # Only each vault's link and sync state (the vaults are datasets of
+          # their own under obsidian/). Re-linking merges the vault again.
+          obsidian-headless:
+            policy: high
           mcp-pim:
             policy: high
           mcp-indieweb:
@@ -314,6 +318,16 @@ zfs:
             policy: critical
           syncthing:
             policy: critical
+          # One dataset per Obsidian vault, synced with Obsidian Sync by
+          # composition-obsidian-headless. Each vault is its own dataset so it is
+          # snapshotted, replicated and restored alone; add a child here for
+          # every new vault. The sync history in Obsidian's cloud is not a
+          # backup: a bad edit syncs everywhere.
+          obsidian:
+            policy: critical
+            datasets:
+              charlie:
+                policy: critical
           photos:
             policy: critical
           financial:
@@ -398,6 +412,18 @@ reverseproxy_extra_networks:
 # included.
 # -------------------------------------------------------------------
 composition_syncthing_data_path: /slowpool/charlie/syncthing
+
+# -------------------------------------------------------------------
+# OBSIDIAN SYNC
+# One container per vault (composition-obsidian-headless), one ZFS dataset per
+# vault under composition_obsidian_headless_vault_root. The login token is the
+# 1Password field `auth token` and each vault's end-to-end key the field
+# `e2e key - <slug>`, both on `External - Obsidian`.
+# -------------------------------------------------------------------
+composition_obsidian_headless_vault_root: /slowpool/charlie/obsidian
+composition_obsidian_headless_vaults:
+  - name: Charlie
+    slug: charlie
 
 # -------------------------------------------------------------------
 # MCP KNOWLEDGE
@@ -817,6 +843,7 @@ compositions:
   - mcp-knowledge
   - mcp-karakeep
   - mcp-obsidian
+  - obsidian-headless
   - mcp-pim
   - mcp-indieweb
   - mcp-location

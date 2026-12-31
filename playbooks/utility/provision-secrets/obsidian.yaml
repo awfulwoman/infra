@@ -1,8 +1,20 @@
-# Migration scaffolding (infra#335): copies vault values into 1Password.
-# The vault variables are removed afterwards, so this spec can no longer run. Delete with the other provision-secrets specs once infra#285 closes.
+# The end-to-end encryption keys for the Obsidian Sync vaults, one field per
+# vault, named `e2e key - <slug>` (the slug in
+# composition_obsidian_headless_vaults). composition-obsidian-headless reads
+# them, and the login token in the field `auth token`, which is created by hand
+# (see that role's README).
+#
+# The first run adds `e2e key - charlie` by copying the existing
+# `sync vault key` field (nothing is printed). Nothing reads `sync vault key`
+# any more; once the new field is checked, remove the old one in 1Password.
+# For a new vault, add its `e2e key - <slug>` field in 1Password by hand: the
+# key is the one chosen when the vault was created in Obsidian, so it cannot
+# be generated.
 provision_items:
   - title: "External - Obsidian"
     category: secure_note
     tags: [external, ansible]
     fields:
-      - { label: sync vault key, type: concealed, value: "{{ vault_obsidian_vault_key }}" }
+      - label: e2e key - charlie
+        type: concealed
+        value: "{{ lookup('onepassword_connect', 'External - Obsidian', 'sync vault key') }}"

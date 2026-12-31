@@ -1,0 +1,16 @@
+# code: language=ansible-jinja
+name: "{{ composition_name }}"
+services:
+{% for vault in composition_obsidian_headless_vaults %}
+  {{ vault.slug }}:
+    container_name: "{{ composition_name }}-{{ vault.slug }}"
+    image: "{{ composition_obsidian_headless_image }}"
+    # `ob` is PID 1's child: init reaps it and forwards SIGTERM.
+    init: true
+    restart: unless-stopped
+    env_file: .environment_vars-{{ vault.slug }}
+    volumes:
+      - "{{ composition_obsidian_headless_vault_root }}/{{ vault.slug }}:/vault"
+      - "{{ composition_config }}/{{ vault.slug }}:/config"
+      - /etc/localtime:/etc/localtime:ro
+{% endfor %}

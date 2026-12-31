@@ -1,0 +1,6 @@
+# Managed by Ansible - do not edit manually
+# roles/composition-obsidian-headless
+OBSIDIAN_AUTH_TOKEN='{{ composition_obsidian_headless_token }}'
+VAULT_NAME='{{ item.name }}'
+VAULT_PASSWORD='{{ lookup('onepassword_connect', composition_obsidian_headless_key_item, 'e2e key - ' ~ item.slug) }}'
+DEVICE_NAME='{{ composition_obsidian_headless_device_name }}'

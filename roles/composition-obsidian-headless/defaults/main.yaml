@@ -1,0 +1,31 @@
+# code: language=ansible
+# Composition name (used by composition-common dependency)
+composition_name: obsidian-headless
+
+# No web UI, so no CNAME. Declared as an empty list rather than omitted:
+# dns_records looks the key up unconditionally.
+composition_dns_subdomains: []
+
+# Built from github.com/awfulwoman/obsidian-headless; our own :latest image, so
+# the deploy pulls it every time.
+composition_obsidian_headless_image: ghcr.io/awfulwoman/obsidian-headless:latest
+
+# Vaults to keep in sync, one container each. Each entry:
+#   name: Charlie     # the remote vault's exact name in Obsidian Sync
+#   slug: charlie     # lower case; names the directory, the container and the
+#                     # 1Password field `e2e key - <slug>`
+composition_obsidian_headless_vaults: []
+
+# Parent directory of the vault directories. One ZFS dataset per vault sits
+# under it (zfs: slowpool/charlie/obsidian/<slug>), so each vault is
+# snapshotted and replicated on its own. Each vault directory must already be
+# a mounted dataset; the role refuses to sync into a plain directory.
+composition_obsidian_headless_vault_root: /slowpool/charlie/obsidian
+
+# 1Password item holding the login token (field `auth token`) and each vault's
+# end-to-end key (field `e2e key - <slug>`).
+composition_obsidian_headless_key_item: "External - Obsidian"
+composition_obsidian_headless_token: "{{ lookup('onepassword_connect', composition_obsidian_headless_key_item, 'auth token') }}"
+
+# Name shown in Obsidian Sync's version history.
+composition_obsidian_headless_device_name: "{{ inventory_hostname }}"

@@ -1,0 +1,86 @@
+# code: language=ansible
+---
+- name: Assert at least one vault is configured
+  ansible.builtin.assert:
+    that: composition_obsidian_headless_vaults | length > 0
+    fail_msg: composition_obsidian_headless_vaults is empty
+    quiet: true
+
+# A missing dataset would leave a plain directory on the parent filesystem,
+# and the sync would quietly fill the wrong place.
+- name: Check each vault directory is a mounted dataset
+  ansible.builtin.command: mountpoint -q {{ composition_obsidian_headless_vault_root }}/{{ item.slug }}
+  changed_when: false
+  check_mode: false
+  loop: "{{ composition_obsidian_headless_vaults }}"
+  loop_control:
+    label: "{{ item.slug }}"
+
+# The mount is root-owned on a fresh dataset; the container runs as uid 1000,
+# which is ansible_user on this host.
+- name: Hand each vault directory to the deploy user
+  become: true
+  ansible.builtin.file:
+    path: "{{ composition_obsidian_headless_vault_root }}/{{ item.slug }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0750"
+  loop: "{{ composition_obsidian_headless_vaults }}"
+  loop_control:
+    label: "{{ item.slug }}"
+
+- name: Create each vault's state directory
+  ansible.builtin.file:
+    path: "{{ composition_config }}/{{ item.slug }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+  loop: "{{ composition_obsidian_headless_vaults }}"
+  loop_control:
+    label: "{{ item.slug }}"
+
+# The values go into single-quoted env_file lines, which compose reads
+# literally. A quote or a newline would break out of them.
+- name: Assert the secrets are safe to write
+  ansible.builtin.assert:
+    that:
+      - _secret | length > 0
+      - "\"'\" not in _secret"
+      - "'\\n' not in _secret"
+    fail_msg: "The 1Password field '{{ item }}' is empty or contains a quote or a newline."
+    quiet: true
+  vars:
+    _secret: "{{ lookup('onepassword_connect', composition_obsidian_headless_key_item, item) }}"
+  loop: >-
+    {{ ['auth token']
+       + (composition_obsidian_headless_vaults | map(attribute='slug')
+          | map('regex_replace', '^', 'e2e key - ') | list) }}
+
+- name: Create each vault's environment file
+  ansible.builtin.template:
+    src: environment_vars.j2
+    dest: "{{ composition_root }}/.environment_vars-{{ item.slug }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  no_log: true
+  loop: "{{ composition_obsidian_headless_vaults }}"
+  loop_control:
+    label: "{{ item.slug }}"
+
+- name: Create compose file
+  ansible.builtin.template:
+    src: docker-compose.yaml.j2
+    dest: "{{ composition_root }}/docker-compose.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Start Docker Compose project
+  community.docker.docker_compose_v2:
+    project_src: "{{ composition_root }}"
+    state: present
+    pull: always        # our own :latest image: pull on every deploy
+    remove_orphans: true
