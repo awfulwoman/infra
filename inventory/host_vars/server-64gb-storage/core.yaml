@@ -118,8 +118,6 @@ zfs:
             policy: high
           mcp-email:
             policy: high
-          mcp-knowledge:
-            policy: high
           mcp-karakeep:
             policy: high
           mcp-obsidian:
@@ -426,12 +424,10 @@ composition_obsidian_headless_vaults:
     slug: charlie
 
 # -------------------------------------------------------------------
-# MCP KNOWLEDGE
+# MCP OBSIDIAN
 # The Charlie vault's dataset, which composition-obsidian-headless keeps in sync
 # with Obsidian Sync.
 # -------------------------------------------------------------------
-composition_mcp_knowledge_vault_path: "{{ composition_obsidian_headless_vault_root }}/charlie"
-# The Obsidian half of the split (composition-mcp-obsidian): same vault.
 composition_mcp_obsidian_vault_path: "{{ composition_obsidian_headless_vault_root }}/charlie"
 
 # -------------------------------------------------------------------
@@ -841,7 +837,6 @@ compositions:
   - mail-archive-server
   - mcp-devops
   - mcp-email
-  - mcp-knowledge
   - mcp-karakeep
   - mcp-obsidian
   - obsidian-headless
