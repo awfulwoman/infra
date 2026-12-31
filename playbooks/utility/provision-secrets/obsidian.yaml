@@ -1,6 +1,8 @@
 # The end-to-end encryption keys for the Obsidian Sync vaults, one field per
-# vault, named `e2e key - <slug>` (the slug in system_obsidian_headless_vaults).
-# system-obsidian-headless reads them.
+# vault, named `e2e key - <slug>` (the slug in
+# composition_obsidian_headless_vaults). composition-obsidian-headless reads
+# them, and the login token in the field `auth token`, which is created by hand
+# (see that role's README).
 #
 # The first run adds `e2e key - charlie` by copying the existing
 # `sync vault key` field (nothing is printed). Nothing reads `sync vault key`

@@ -1,8 +1,8 @@
 ---
 # One-off: copy the Charlie vault from its Syncthing folder into its own
 # dataset (slowpool/charlie/obsidian/charlie), ready for obsidian-headless to
-# link. Run it after `ob login` and before the first successful
-# system-obsidian-headless run, so the first sync merges your current notes.
+# link. Run it before the first deploy of composition-obsidian-headless, so
+# the first sync merges your current notes.
 # Run it again just before cutting the MCP servers over to the new path: it
 # only copies files that are newer or missing at the destination and never
 # deletes anything. The Syncthing folder is left as it is.
@@ -13,7 +13,7 @@
   hosts: server-64gb-storage
   vars:
     migrate_source: /slowpool/charlie/syncthing/Obsidian/Charlie/
-    migrate_dest: "{{ system_obsidian_headless_root }}/charlie/"
+    migrate_dest: "{{ composition_obsidian_headless_vault_root }}/charlie/"
   tasks:
     - name: Assert the source vault is there
       ansible.builtin.stat:

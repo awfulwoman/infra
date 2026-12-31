@@ -34,11 +34,6 @@
     tags: [backups, zfs, backups-zfs-client]
   - role: system-nvm
     tags: [system, system-nvm]
-  # Keeps the Obsidian vaults under slowpool/charlie/obsidian in sync with
-  # Obsidian Sync. The first run stops at an assertion until `ob login` has
-  # been done by hand on this host (see the role README).
-  - role: system-obsidian-headless
-    tags: [system, system-obsidian-headless]
   - role: client-cert-distribution
     tags: [infra, client-cert-distribution]
   - role: system-compositions
