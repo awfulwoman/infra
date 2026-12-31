@@ -1,0 +1,45 @@
+---
+# Write a small note into the Charlie vault on storage, to check that
+# composition-obsidian-headless carries it to Obsidian Sync (and so to every
+# device). It writes into the vault dataset, not the old Syncthing folder.
+#
+#   Playrunner: utility/obsidian-sync-test-note, limit server-64gb-storage
+#     (no tags)         writes `_sync-test/Sync test <UTC time>.md`
+#     tags: [remove]    deletes the `_sync-test` folder again; Obsidian Sync
+#                       then removes it from the other devices too
+- name: Obsidian sync test note
+  hosts: server-64gb-storage
+  vars:
+    sync_test_dir: "{{ composition_obsidian_headless_vault_root }}/charlie/_sync-test"
+  tasks:
+    - name: Create the test folder
+      ansible.builtin.file:
+        path: "{{ sync_test_dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0750"
+      tags: [write]
+
+    - name: Write the test note
+      ansible.builtin.copy:
+        dest: "{{ sync_test_dir }}/Sync test {{ ansible_facts['date_time']['iso8601_basic_short'] }}.md"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0640"
+        content: |
+          # Sync test
+
+          Written on storage at {{ ansible_facts['date_time']['iso8601'] }} into
+          `{{ sync_test_dir }}`, to check that storage reaches Obsidian Sync.
+
+          If you can read this on another device, the sync works. Delete the
+          `_sync-test` folder when you are done.
+      tags: [write]
+
+    # `never` keeps this out of a default run; ask for it with tags: [remove].
+    - name: Remove the test folder
+      ansible.builtin.file:
+        path: "{{ sync_test_dir }}"
+        state: absent
+      tags: [never, remove]
