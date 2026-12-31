@@ -363,6 +363,30 @@ composition_hermes_mobile_app_connector_repo: "https://github.com/NousResearch/h
 composition_hermes_mobile_app_connector_version: "104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060"
 
 # -------------------------------------------------------------------
+# MEMORY WIKI
+# https://github.com/NousResearch/hermes-official-plugins/tree/main/memory-wiki
+# - the official memory-wiki plugin: a read-only Memory Wiki tab (Desktop
+# page and dashboard) with subject pages and daily logs derived from each
+# profile's session history, plus an audit panel for MEMORY.md / USER.md.
+# No LLM calls and no writes to state.db. Installed into /opt/data/plugins
+# at the pinned commit, like the mobile connector above.
+#
+# A request scoped to another served profile (?profile=<name>) runs that
+# profile's own plugin set, gated by its own plugins.enabled, so the plugin
+# must also be enabled in every profile whose history should show up. List
+# the profiles besides the launch profile in _profiles; each must exist.
+# -------------------------------------------------------------------
+composition_hermes_memory_wiki: false
+# Same identifier shape as the mobile connector: Git URL + #subdir, so the
+# install stays on the --ref pin path.
+composition_hermes_memory_wiki_repo: "https://github.com/NousResearch/hermes-official-plugins#memory-wiki"
+# Full 40-char commit SHA (plugin version 1.1.8). Bumps are manual: read the
+# plugin's changelog, pick the commit, change this.
+composition_hermes_memory_wiki_version: "74185f308f771f060af21c6de97edceb40803f43"
+# Profiles besides the launch profile that get the plugin enabled.
+composition_hermes_memory_wiki_profiles: []
+
+# -------------------------------------------------------------------
 # SHARED WORK
 # Optional bidirectional syncthing folder, mounted into the container at
 # /opt/share. The folder itself is declared inventory-wide

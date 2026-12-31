@@ -531,6 +531,12 @@ composition_hermes_webapp: true
 composition_hermes_oidc: true
 composition_hermes_mobile_app_connector: true
 
+# Memory Wiki: read-only browser for session history and the built-in memory
+# files. Enabled in every profile so the Desktop page has data whichever
+# profile is active.
+composition_hermes_memory_wiki: true
+composition_hermes_memory_wiki_profiles: [coding, homeassistant, researcher, secretary]
+
 # Profiles besides the default one live in this home, so v1.0.8 is
 # multiplex-only here: at boot the gateway settles the mode itself and
 # persists gateway.multiplex_profiles: true into config.yaml

@@ -147,6 +147,9 @@ agent:
 {% if composition_hermes_mobile_app_connector %}
 {% set _enabled_plugins = _enabled_plugins + ['hermes-mobile-app-connector'] %}
 {% endif %}
+{% if composition_hermes_memory_wiki %}
+{% set _enabled_plugins = _enabled_plugins + ['memory-wiki'] %}
+{% endif %}
 {% if _enabled_plugins | length > 0 or composition_hermes_oidc %}
 
 # Plugins. enabled keeps the role-installed plugin loaded across config.yaml

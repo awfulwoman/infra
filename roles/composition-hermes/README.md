@@ -456,6 +456,34 @@ enables push (approvals, questions, cron deliveries). Push previews are
 end-to-end encrypted (AES-256-GCM); the relay and the push providers cannot
 read them.
 
+## Memory Wiki
+
+`composition_hermes_memory_wiki: true` installs the official
+[memory-wiki](https://github.com/NousResearch/hermes-official-plugins/tree/main/memory-wiki)
+plugin from a pinned commit into `/opt/data/plugins`, the same shape as the
+mobile connector above (`--ref` install, pin recorded in `.install-metadata.json`
+under the manifest name `memory-wiki`, re-pinned when the installed revision
+differs). The plugin is read-only: it builds subject pages and daily logs from
+each profile's `state.db` with no LLM calls, and shows `MEMORY.md` / `USER.md` in
+an audit panel. It overlaps with the agentmemory viewer for session search but
+covers the profiles that do not use agentmemory, and it is the only view of the
+built-in memory files.
+
+The gateway serves one profile's plugin code and runs any other served profile's
+requests (`?profile=<name>`, which Desktop sends for the active profile) against
+that profile's own `plugins.enabled`. So the install alone shows only the launch
+profile. `composition_hermes_memory_wiki_profiles` lists the other profiles; the
+role runs `hermes -p <name> plugins enable memory-wiki` for each one whose home
+exists under `data/profiles/`, and skips the rest. That command only edits the
+profile's plugin list, so it works for profiles the role does not manage
+(created by hand) and does not fight the agentmemory profile's config merge.
+Expect one extra Restart Hermes the first time, when the merge re-renders the
+agentmemory profile's config after Hermes rewrote it.
+
+Desktop needs the other half separately: the backend installs on the gateway, but
+`desktop/plugin.js` must be present on the client (Capabilities -> Plugins ->
+Rescan, then enable Memory Wiki; or Install from Git). Nothing here installs it.
+
 ## Shared work (syncthing)
 
 `composition_hermes_share_dir` names the host path of a syncthing
@@ -623,6 +651,10 @@ choices:
 | `composition_hermes_mobile_app_connector` | `false` | Install the official Hermes mobile connector plugin (pairing + E2EE push) - see Hermes mobile app section |
 | `composition_hermes_mobile_app_connector_repo` | `https://github.com/NousResearch/hermes-official-plugins#hermes-mobile-app-connector` | Plugin install source, the catalogue's own `install_identifier` (Git URL + `#subdir`) |
 | `composition_hermes_mobile_app_connector_version` | catalogue pin SHA | Commit the role installs and re-pins the plugin to - see Hermes mobile app section |
+| `composition_hermes_memory_wiki` | `false` | Install the official Memory Wiki plugin (read-only session and memory browser) - see Memory Wiki section |
+| `composition_hermes_memory_wiki_repo` | `https://github.com/NousResearch/hermes-official-plugins#memory-wiki` | Plugin install source (Git URL + `#subdir`) |
+| `composition_hermes_memory_wiki_version` | pinned SHA | Commit the role installs and re-pins the plugin to |
+| `composition_hermes_memory_wiki_profiles` | `[]` | Profiles besides the launch profile that get the plugin enabled; entries without a home under `data/profiles/` are skipped |
 | `composition_hermes_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-api.{{ domainname_infra }}` |
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts: the byte-stability pin for the boot's own persist write. In v1.0.8 the mode is multiplex-only once 2+ profiles are registered (the boot settles it and persists the key; an explicit false is rewritten), so this is not a switch that turns multiplexing off - `${ENVVAR}` in `mcp_servers` resolves only from the profile env files, which the role populates. See config.yaml ownership |
