@@ -1,5 +1,13 @@
 # code: language=ansible
 ---
+- name: Assert no folder is both declared and retired
+  ansible.builtin.assert:
+    that: >-
+      syncthing_folders | map(attribute='id') | list
+      | intersect(syncthing_retired_folders | default([]) | map(attribute='id') | list) | length == 0
+    fail_msg: A Syncthing folder id is in both syncthing_folders and syncthing_retired_folders.
+    quiet: true
+
 - name: Reset peer map
   ansible.builtin.set_fact:
     _syncthing_peers: {}
@@ -10,7 +18,7 @@
 # declared in syncthing_unmanaged_peers instead.
 - name: Discover instances
   ansible.builtin.include_tasks: discover.yaml
-  loop: "{{ syncthing_folders | map(attribute='hosts') | flatten | unique
+  loop: "{{ (syncthing_folders + syncthing_retired_folders | default([])) | map(attribute='hosts') | flatten | unique
            | difference(syncthing_unmanaged_peers.keys() | list) }}"
   loop_control:
     loop_var: _syncthing_host

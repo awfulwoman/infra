@@ -144,8 +144,8 @@ system_claude_profile_file: ".zshrc"
 # -------------------------------------------------------------------
 # SYNCTHING
 # Native (system-syncthing-macos), outside ~/Documents so the launchd agent
-# isn't blocked by TCC. Desktop Obsidian opens the vaults from here and
-# bridges them to Obsidian Sync for the iPhone (system-obsidian-desktop).
+# isn't blocked by TCC. No Obsidian vaults sync here any more: storage syncs
+# them with Obsidian Sync itself (system-obsidian-headless).
 # camina reaches the API directly; Syncthing serves a self-signed cert.
 # -------------------------------------------------------------------
 syncthing_folder_root: "/Users/{{ vault_server_username }}/Syncthing"

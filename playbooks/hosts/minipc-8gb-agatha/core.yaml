@@ -1,4 +1,4 @@
-- name: Agatha — Syncthing vault replica
+- name: Agatha — Healthchecks host
   hosts: minipc-8gb-agatha
   roles:
   - role: preflight-onepassword

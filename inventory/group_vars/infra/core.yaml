@@ -180,42 +180,31 @@ environment_config_absent:
   - TF_VAR_digitalocean_token
   - TF_VAR_hcloud_token
 
-# Syncthing folders, applied to every member by system-syncthing-config (run
-# from camina). `path` is relative to each host's syncthing_folder_root.
-# Malcolm also bridges the Obsidian vaults to Obsidian Sync for the iPhone
-# (system-obsidian-desktop).
-syncthing_obsidian_ignores:
-  - ".obsidian/workspace*.json"
-  - ".trash"
-  # Finder litter on malcolm. (?d) lets Syncthing delete it when it would
-  # otherwise block removing a directory.
-  - "(?d).DS_Store"
-
-# malcolm's filesystem watcher misses some changes (a burst of new files, a
-# deletion), leaving them for the default hourly rescan. These folders are
-# tiny, so a 5-minute rescan costs nothing and bounds the delay.
-syncthing_obsidian_rescan_interval: 300
-
-syncthing_folders:
+# Folders that were synced and no longer are. system-syncthing-config removes
+# each one from the Syncthing config of every host listed. The files stay on
+# disk: Syncthing never deletes a folder's contents when the folder is
+# removed. Once every host has been through a run, an entry can be deleted.
+#
+# The Obsidian vaults left Syncthing: storage syncs them with Obsidian Sync
+# (system-obsidian-headless) into slowpool/charlie/obsidian/<vault>. The old
+# copies stay under syncthing/Obsidian/ on storage and, as replicas, on the
+# other hosts below.
+syncthing_retired_folders:
   - id: obsidian-charlie
-    label: "Obsidian: Charlie"
-    path: Obsidian/Charlie
     hosts:
       - server-64gb-storage
       - apple-macmini-m4-16gb-malcolm
       - minipc-8gb-agatha
-    ignores: "{{ syncthing_obsidian_ignores }}"
-    rescan_interval: "{{ syncthing_obsidian_rescan_interval }}"
   - id: obsidian-agentmemory
-    label: "Obsidian: AgentMemory"
-    path: Obsidian/AgentMemory
     hosts:
       - server-64gb-storage
       - apple-macmini-m4-16gb-malcolm
       - minipc-8gb-agatha
       - minipc-8gb-camina
-    ignores: "{{ syncthing_obsidian_ignores }}"
-    rescan_interval: "{{ syncthing_obsidian_rescan_interval }}"
+
+# Syncthing folders, applied to every member by system-syncthing-config (run
+# from camina). `path` is relative to each host's syncthing_folder_root.
+syncthing_folders:
   # Work the agent produces for Charlie - PDFs, markdown, images,
   # spreadsheets - and files she drops in for it. The hermes containers
   # bind-mount the host path (composition_hermes_share_dir in agatha's

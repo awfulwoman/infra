@@ -11,7 +11,7 @@ host_region: ber
 host_site: xberg
 host_pfqdn: "{{ host_name }}.{{ host_site }}.{{ host_region }}"
 host_fqdn: "{{ host_pfqdn }}.{{ domainname_infra }}"
-host_description: "Syncthing replica of the Obsidian vaults"
+host_description: "Self-hosted Healthchecks"
 
 # -------------------------------------------------------------------
 # NETWORK
@@ -81,7 +81,7 @@ zfs:
           # snapshot is enough to recover from a bad deploy.
           reverseproxy:
             policy: low
-          # Copies of the Obsidian vaults; storage holds the backed-up hub.
+          # Holds no folders since the Obsidian vaults left Syncthing.
           syncthing:
             policy: low
           # Agent fingerprint and cache; rebuilt on the next start.
@@ -112,7 +112,8 @@ traefik_providers:
 # infra-named on bertha after a deploy that changes this list.
 # -------------------------------------------------------------------
 compositions:
-  # Replica of the Obsidian vaults (Charlie, AgentMemory). Registers
+  # Holds no folders since the Obsidian vaults left Syncthing; kept until
+  # it is decided whether this host still needs one. Registers
   # `syncthing-{host}`; folders are set from camina (system-syncthing-config).
   - syncthing
   - composition: reverseproxy

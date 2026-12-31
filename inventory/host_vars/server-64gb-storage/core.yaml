@@ -408,8 +408,8 @@ reverseproxy_extra_networks:
 # -------------------------------------------------------------------
 # SYNCTHING
 # Config and folders live on slowpool/charlie/syncthing (critical), which
-# makes this the backed-up hub for every synced folder, the Obsidian vaults
-# included.
+# makes this the backed-up hub for every synced folder. The Obsidian vaults
+# are no longer Syncthing folders: see OBSIDIAN SYNC below.
 # -------------------------------------------------------------------
 composition_syncthing_data_path: /slowpool/charlie/syncthing
 
@@ -427,11 +427,12 @@ composition_obsidian_headless_vaults:
 
 # -------------------------------------------------------------------
 # MCP KNOWLEDGE
-# The Obsidian: Charlie Syncthing folder (see syncthing_folders).
+# The Charlie vault's dataset, which system-obsidian-headless keeps in sync
+# with Obsidian Sync.
 # -------------------------------------------------------------------
-composition_mcp_knowledge_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
-# The Obsidian half of the split (composition-mcp-obsidian): same folder.
-composition_mcp_obsidian_vault_path: "{{ composition_syncthing_data_path }}/Obsidian/Charlie"
+composition_mcp_knowledge_vault_path: "{{ system_obsidian_headless_root }}/charlie"
+# The Obsidian half of the split (composition-mcp-obsidian): same vault.
+composition_mcp_obsidian_vault_path: "{{ system_obsidian_headless_root }}/charlie"
 
 # -------------------------------------------------------------------
 # MISC

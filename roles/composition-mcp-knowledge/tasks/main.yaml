@@ -6,11 +6,11 @@
       - composition_mcp_knowledge_vault_path | length > 0
     fail_msg: >-
       composition_mcp_knowledge_vault_path must point at a synced vault on
-      this host (a Syncthing folder, see system-syncthing-config).
+      this host (a system-obsidian-headless vault directory).
     quiet: true
 
 # Docker would create a missing bind-mount source as root, leaving a folder
-# Syncthing (running as this user) cannot write into.
+# the sync client (running as this user) cannot write into.
 - name: Ensure Obsidian vault directory exists
   ansible.builtin.file:
     path: "{{ composition_mcp_knowledge_vault_path }}"

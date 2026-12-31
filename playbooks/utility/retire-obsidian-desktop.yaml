@@ -1,0 +1,28 @@
+---
+# One-off: stop malcolm acting as the bridge between Syncthing and Obsidian
+# Sync. Storage now syncs the vaults itself (system-obsidian-headless), so a
+# second Obsidian Sync client keeping its own copy of the vault would only
+# upload stale files.
+#
+# Unloads the keep-alive LaunchAgent and removes its plist and log. Leaves the
+# Obsidian app, its Sync login and the vault copies in ~/Syncthing/Obsidian
+# alone: deleting them is a separate decision. If the app is still open, quit
+# it by hand and turn Sync off for the vaults. Idempotent; safe to rerun.
+- name: Retire desktop Obsidian as the Obsidian Sync bridge (malcolm)
+  hosts: apple-macmini-m4-16gb-malcolm
+  vars:
+    obsidian_desktop_label: com.awfulwoman.obsidian-desktop
+  tasks:
+    - name: Unload the LaunchAgent
+      ansible.builtin.command: launchctl bootout gui/{{ ansible_facts['user_uid'] }}/{{ obsidian_desktop_label }}
+      register: _od_bootout
+      changed_when: _od_bootout.rc == 0
+      failed_when: false
+
+    - name: Remove the LaunchAgent plist and log
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ ansible_facts['user_dir'] }}/Library/LaunchAgents/{{ obsidian_desktop_label }}.plist"
+        - "{{ ansible_facts['user_dir'] }}/Library/Logs/obsidian-desktop.log"

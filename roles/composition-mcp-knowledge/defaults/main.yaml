@@ -6,10 +6,11 @@ composition_name: mcp-knowledge
 composition_dns_subdomains:
   - mcp-knowledge
 
-# Absolute path on the host to a synced Obsidian vault (a Syncthing folder),
-# bind-mounted at /vault. Must be set per host; there is no sane default.
-# This role does not sync the vault — see system-syncthing-config. Writes are
-# real: Syncthing carries them to Charlie's devices.
+# Absolute path on the host to a synced Obsidian vault (a directory kept in
+# sync with Obsidian Sync), bind-mounted at /vault. Must be set per host; there
+# is no sane default. This role does not sync the vault — see
+# system-obsidian-headless. Writes are real: Obsidian Sync carries them to
+# Charlie's devices.
 composition_mcp_knowledge_vault_path: ""
 
 # Karakeep — the same API key gateway used for the bookmark tools; mcp-knowledge
