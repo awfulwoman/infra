@@ -40,7 +40,7 @@ composition_silo_config_mode: "0755"
 
 # Silo is pre-1.0 and `latest` moves with every build. Pin an ordered build
 # tag and bump it deliberately, after reading the release notes.
-composition_silo_image: ghcr.io/silo-server/silo-server:build-4028
+composition_silo_image: ghcr.io/silo-server/silo-server:build-4062
 
 # Host ports. 8096 and 13378 are the ports Jellyfin and Audiobookshelf
 # published before the migration, so clients configured against
