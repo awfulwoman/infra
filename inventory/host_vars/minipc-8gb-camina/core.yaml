@@ -77,8 +77,9 @@ zfs:
             policy: critical
           reverseproxy:
             policy: low
-          # A replica of the AgentMemory folder; storage holds the backed-up
-          # hub.
+          # Camina runs Syncthing but holds no folders now (the AgentMemory
+          # Obsidian vault was retired from Syncthing); storage holds the
+          # backed-up hub of whatever else syncs.
           syncthing:
             policy: low
           # Agent memories and sessions; not recreatable.

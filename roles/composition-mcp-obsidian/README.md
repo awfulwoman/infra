@@ -11,10 +11,10 @@ It serves one surface: `/mcp` (streamable HTTP, port 4208) with 8 tools
 (list, read, search, create, update, append, move, delete).
 
 The tools read and write a vault bind-mounted from the host at `/vault`. This
-role does **not** sync that vault. It is a Syncthing folder declared in
-`syncthing_folders` (see [`system-syncthing-config`](../system-syncthing-config));
-point `composition_mcp_obsidian_vault_path` at its path on this host. Writes
-are real: Syncthing carries them to Charlie's devices.
+role does **not** sync that vault. It is a directory that
+[`composition-obsidian-headless`](../composition-obsidian-headless) keeps in sync with
+Obsidian Sync; point `composition_mcp_obsidian_vault_path` at its path on this
+host. Writes are real: Obsidian Sync carries them to Charlie's devices.
 
 Every `/mcp` request is logged one JSON line per call (caller label, tool,
 arguments, status, duration) — to `docker compose logs` prefixed `usage `,

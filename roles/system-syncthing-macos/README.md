@@ -10,8 +10,7 @@ Devices, folders and the web UI login are set centrally from camina by
 
 ## Why native, not colima
 
-Apps on the Mac, such as desktop Obsidian (`system-obsidian-desktop`), work on
-the synced folders directly. They need a real filesystem with working
+Apps on the Mac work on the synced folders directly. They need a real filesystem with working
 file-change events. A bind mount into the colima VM doesn't provide that.
 
 ## Variables

@@ -26,6 +26,32 @@
   loop_control:
     label: "{{ item.id }}"
 
+# Removing a folder from the config leaves its files on disk.
+- name: "Read retired folders on {{ _syncthing_host }}"
+  ansible.builtin.uri:
+    url: "{{ _syncthing_url }}/rest/config/folders/{{ item.id }}"
+    validate_certs: "{{ _syncthing_validate }}"
+    headers:
+      X-API-Key: "{{ syncthing_api_key }}"
+    status_code: [200, 404]
+  register: _syncthing_retired
+  loop: "{{ syncthing_retired_folders | default([]) | selectattr('hosts', 'contains', _syncthing_host) | list }}"
+  loop_control:
+    label: "{{ item.id }}"
+
+- name: "Remove retired folders on {{ _syncthing_host }}"
+  ansible.builtin.uri:
+    url: "{{ _syncthing_url }}/rest/config/folders/{{ item.item.id }}"
+    method: DELETE
+    validate_certs: "{{ _syncthing_validate }}"
+    headers:
+      X-API-Key: "{{ syncthing_api_key }}"
+  changed_when: true
+  when: item.status == 200
+  loop: "{{ _syncthing_retired.results }}"
+  loop_control:
+    label: "{{ item.item.id }}"
+
 - name: "Read ignore patterns on {{ _syncthing_host }}"
   ansible.builtin.uri:
     url: "{{ _syncthing_url }}/rest/db/ignores?folder={{ item.key }}"

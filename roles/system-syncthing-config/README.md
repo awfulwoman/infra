@@ -27,7 +27,8 @@ and `system-syncthing-macos` (native) run the daemons.
 5. **Restart.** It restarts an instance if the API reports that a restart is
    required.
 
-It only touches objects that are declared. Devices and folders added by hand,
+It only touches objects that are declared, plus the folders named in
+`syncthing_retired_folders`, which it removes (the files stay on disk). Devices and folders added by hand,
 such as storage's Misc, Memes and Screenshots shared with a laptop, are left
 alone.
 
@@ -43,6 +44,7 @@ alone.
 | Variable | Where | Description |
 |---|---|---|
 | `syncthing_folders` | `group_vars/infra/core.yaml` | Folder list: `id`, `label`, `path`, `hosts`, `ignores`, optional `rescan_interval` (seconds; omitted = leave Syncthing's own value) |
+| `syncthing_retired_folders` | `group_vars/infra/core.yaml` | Folders to remove from the config of the hosts listed: `id`, `hosts`. Files stay on disk. Delete an entry once every host has been through a run |
 | `syncthing_unmanaged_peers` | `group_vars/infra/core.yaml` | Devices without a reachable API: `device_id` (required), optional `address`; merged into the peer map, never configured themselves |
 | `syncthing_api_key` | 1Password `App - Syncthing` › `api key` | Shared key; each daemon gets it as `STGUIAPIKEY` |
 | `syncthing_gui_user` / `syncthing_gui_password` | defaults / 1Password `Infra - Syncthing` › `password` | Web UI login |

@@ -42,5 +42,3 @@
     tags: [system, system-nvm]
   - role: system-syncthing-macos
     tags: [system, syncthing, system-syncthing-macos]
-  - role: system-obsidian-desktop
-    tags: [system, system-obsidian-desktop]
