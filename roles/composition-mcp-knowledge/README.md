@@ -11,7 +11,7 @@ delete) and 12 for Karakeep bookmarks, tags and lists.
 
 The Obsidian tools read and write a vault bind-mounted from the host at
 `/vault`. This role does **not** sync that vault. It is a directory that
-[`system-obsidian-headless`](../system-obsidian-headless) keeps in sync with
+[`composition-obsidian-headless`](../composition-obsidian-headless) keeps in sync with
 Obsidian Sync; point `composition_mcp_knowledge_vault_path` at its path on
 this host. Writes are real: Obsidian Sync carries them to Charlie's devices.
 

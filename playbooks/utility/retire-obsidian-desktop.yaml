@@ -1,6 +1,6 @@
 ---
 # One-off: stop malcolm acting as the bridge between Syncthing and Obsidian
-# Sync. Storage now syncs the vaults itself (system-obsidian-headless), so a
+# Sync. Storage now syncs the vaults itself (composition-obsidian-headless), so a
 # second Obsidian Sync client keeping its own copy of the vault would only
 # upload stale files.
 #

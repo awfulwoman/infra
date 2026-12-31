@@ -6,7 +6,7 @@
       - composition_mcp_obsidian_vault_path | length > 0
     fail_msg: >-
       composition_mcp_obsidian_vault_path must point at a synced vault on
-      this host (a system-obsidian-headless vault directory).
+      this host (a composition-obsidian-headless vault directory).
     quiet: true
 
 # Docker would create a missing bind-mount source as root, leaving a folder

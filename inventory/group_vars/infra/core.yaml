@@ -186,7 +186,7 @@ environment_config_absent:
 # removed. Once every host has been through a run, an entry can be deleted.
 #
 # The Obsidian vaults left Syncthing: storage syncs them with Obsidian Sync
-# (system-obsidian-headless) into slowpool/charlie/obsidian/<vault>. The old
+# (composition-obsidian-headless) into slowpool/charlie/obsidian/<vault>. The old
 # copies stay under syncthing/Obsidian/ on storage and, as replicas, on the
 # other hosts below.
 syncthing_retired_folders:

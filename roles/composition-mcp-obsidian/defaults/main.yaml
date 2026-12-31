@@ -9,7 +9,7 @@ composition_dns_subdomains:
 # Absolute path on the host to a synced Obsidian vault (a directory kept in
 # sync with Obsidian Sync), bind-mounted at /vault. Must be set per host; there
 # is no sane default. This role does not sync the vault — see
-# system-obsidian-headless. Writes are real: Obsidian Sync carries them to
+# composition-obsidian-headless. Writes are real: Obsidian Sync carries them to
 # Charlie's devices.
 composition_mcp_obsidian_vault_path: ""
 
