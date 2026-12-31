@@ -471,14 +471,18 @@ built-in memory files.
 
 The gateway serves one profile's plugin code and runs any other served profile's
 requests (`?profile=<name>`, which Desktop sends for the active profile) against
-that profile's own `plugins.enabled`. So the install alone shows only the launch
-profile. `composition_hermes_memory_wiki_profiles` lists the other profiles; the
-role runs `hermes -p <name> plugins enable memory-wiki` for each one whose home
-exists under `data/profiles/`, and skips the rest. That command only edits the
-profile's plugin list, so it works for profiles the role does not manage
-(created by hand) and does not fight the agentmemory profile's config merge.
-Expect one extra Restart Hermes the first time, when the merge re-renders the
-agentmemory profile's config after Hermes rewrote it.
+that profile's own `plugins.enabled`, so the install above shows only the launch
+profile. `composition_hermes_memory_wiki_profiles` lists the other profiles. For
+each one whose home exists under `data/profiles/` the role reads
+`plugins/.install-metadata.json` and, when the `memory-wiki` record is missing,
+unpinned or at another revision, runs
+`hermes -p <name> plugins install <repo> --ref <sha> --force --yes-deps --enable`.
+The profile needs its own copy because `hermes -p <name> plugins enable` only
+knows plugins in that profile's own `plugins/` directory. The install only adds the
+plugin to that profile's `plugins.enabled`, so it works for profiles the role does
+not manage (created by hand) and does not fight the agentmemory profile's config
+merge. Expect one extra Restart Hermes the first time, when the merge re-renders
+the agentmemory profile's config after Hermes rewrote it.
 
 Desktop needs the other half separately: the backend installs on the gateway, but
 `desktop/plugin.js` must be present on the client (Capabilities -> Plugins ->
@@ -654,7 +658,7 @@ choices:
 | `composition_hermes_memory_wiki` | `false` | Install the official Memory Wiki plugin (read-only session and memory browser) - see Memory Wiki section |
 | `composition_hermes_memory_wiki_repo` | `https://github.com/NousResearch/hermes-official-plugins#memory-wiki` | Plugin install source (Git URL + `#subdir`) |
 | `composition_hermes_memory_wiki_version` | pinned SHA | Commit the role installs and re-pins the plugin to |
-| `composition_hermes_memory_wiki_profiles` | `[]` | Profiles besides the launch profile that get the plugin enabled; entries without a home under `data/profiles/` are skipped |
+| `composition_hermes_memory_wiki_profiles` | `[]` | Profiles besides the launch profile that get the plugin enabled; entries without a home under `data/profiles/` are skipped; each gets its own pinned copy |
 | `composition_hermes_api_server` | `false` | Expose the OpenAI-compatible API on 8642, and publish it through Traefik at `hermes-api.{{ domainname_infra }}` |
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts: the byte-stability pin for the boot's own persist write. In v1.0.8 the mode is multiplex-only once 2+ profiles are registered (the boot settles it and persists the key; an explicit false is rewritten), so this is not a switch that turns multiplexing off - `${ENVVAR}` in `mcp_servers` resolves only from the profile env files, which the role populates. See config.yaml ownership |
