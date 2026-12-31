@@ -1,0 +1,28 @@
+---
+# One-off: stop and remove the mcp-knowledge container, now that nothing calls
+# it (Hermes and opencode use mcp-karakeep and mcp-obsidian since the split,
+# meta#77). Run it after the Gatus re-render that follows the removal from the
+# host's `compositions:` list, so the cname-derived monitor goes first.
+#
+# `docker compose down` removes the container and its network and keeps
+# {{ compositions_dataset }}/mcp-knowledge (only the request usage log lives
+# there). Destroy that dataset by hand when you no longer want the log.
+# Idempotent; safe to rerun.
+- name: Retire mcp-knowledge
+  hosts: server-64gb-storage
+  gather_facts: false
+  vars:
+    # composition-common's default; not set in this host's inventory.
+    compositions_dataset: fastpool/compositions
+  tasks:
+    - name: Check for the old compose project
+      ansible.builtin.stat:
+        path: "/{{ compositions_dataset }}/mcp-knowledge/docker-compose.yaml"
+      register: _mcp_knowledge_project
+
+    - name: Stop and remove the container, keeping the usage log
+      community.docker.docker_compose_v2:
+        project_src: "/{{ compositions_dataset }}/mcp-knowledge"
+        state: absent
+        remove_orphans: true
+      when: _mcp_knowledge_project.stat.exists
