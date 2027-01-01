@@ -529,6 +529,25 @@ creates the mountpoint owned by the deploy user - the container's
 `HERMES_UID` - on every play, so compose deploys never race the dataset
 into existence as root:root. Empty (the default) mounts nothing.
 
+## Obsidian vault
+
+`composition_hermes_obsidian_vault_dir` mounts a host directory read-write into
+the container at `/opt/obsidian/charlie`, so the `obsidian` skill (file tools,
+no login) can read and edit the vault. On storage it is the
+`slowpool/charlie/obsidian/charlie` dataset that `composition-obsidian-headless`
+keeps in sync with Obsidian Sync: a note written here reaches Charlie's devices
+within seconds, and so does a bad edit (the dataset has `critical` snapshots
+and Obsidian Sync keeps version history). Every profile in the container shares
+the mount.
+
+The skill finds the vault through `OBSIDIAN_VAULT_PATH`. Set it with
+`composition_hermes_mcp_env: {OBSIDIAN_VAULT_PATH: /opt/obsidian/charlie}` and
+list the key in `composition_hermes_mcp_env_extra_deliveries`: that writes it to
+`/opt/data/.env` and each routed profile's `.env` (under multiplex a routed
+profile does not read the container environment). The role refuses to deploy
+if the directory is not a mounted dataset, and the path joins
+`HERMES_WRITE_SAFE_ROOT` behind the same gate as the volume.
+
 ## Write sandbox
 
 The image bakes `HERMES_WRITE_SAFE_ROOT=/opt/data`: the file tools deny
@@ -663,6 +682,7 @@ choices:
 | `composition_hermes_manage_config` | `true` | Let Ansible own `config.yaml` |
 | `composition_hermes_multiplex_profiles` | `false` | Render `gateway.multiplex_profiles: true` on opt-in hosts: the byte-stability pin for the boot's own persist write. In v1.0.8 the mode is multiplex-only once 2+ profiles are registered (the boot settles it and persists the key; an explicit false is rewritten), so this is not a switch that turns multiplexing off - `${ENVVAR}` in `mcp_servers` resolves only from the profile env files, which the role populates. See config.yaml ownership |
 | `composition_hermes_share_dir` | `""` | Host path of the shared-work syncthing folder, mounted at `/opt/share` - see Shared work section |
+| `composition_hermes_obsidian_vault_dir` | `""` | Host path of an Obsidian vault dataset, mounted read-write at `/opt/obsidian/charlie` - see Obsidian vault section |
 | `composition_hermes_agentmemory_profile` | `""` | Name of a second profile wired to agentmemory; empty = none - see the agentmemory section |
 | `composition_hermes_agentmemory_profile_description` | coding-profile text | Passed to `hermes profile create --description` |
 | `composition_hermes_agentmemory_plugin` | `agentmemory` | Catalog identifier installed into the profile's `plugins/` when absent |

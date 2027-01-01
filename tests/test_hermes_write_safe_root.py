@@ -37,6 +37,7 @@ def test_optional_mounts_ride_the_same_gates_as_the_volumes():
     for gate, root in (
         ("composition_hermes_share_dir", "/opt/share"),
         ("composition_hermes_work_dir", "/opt/work"),
+        ("composition_hermes_obsidian_vault_dir", "/opt/obsidian/charlie"),
     ):
         fragment = "{% if " + gate + " | length > 0 %}:" + root + "{% endif %}"
         assert fragment in line, f"the {root} root must ride the {gate} gate"
@@ -48,6 +49,7 @@ def test_mount_paths_match_the_compose_volumes():
     for gate, root in (
         ("composition_hermes_share_dir", "/opt/share"),
         ("composition_hermes_work_dir", "/opt/work"),
+        ("composition_hermes_obsidian_vault_dir", "/opt/obsidian/charlie"),
     ):
         volume = '"{{ ' + gate + ' }}:' + root + '"'
         assert volume in compose, f"compose must bind-mount {gate} at {root}"

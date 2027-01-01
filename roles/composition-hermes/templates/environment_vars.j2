@@ -36,4 +36,4 @@ API_SERVER_KEY={{ composition_hermes_api_server_key }}
 # each optional mount joins exactly when its volume does (the image default
 # /opt/data alone denies /opt/share and /opt/work writes with cron jobs
 # reporting ok regardless). Defense-in-depth, not a security boundary.
-HERMES_WRITE_SAFE_ROOT=/opt/data{% if composition_hermes_share_dir | length > 0 %}:/opt/share{% endif %}{% if composition_hermes_work_dir | length > 0 %}:/opt/work{% endif %}
+HERMES_WRITE_SAFE_ROOT=/opt/data{% if composition_hermes_share_dir | length > 0 %}:/opt/share{% endif %}{% if composition_hermes_work_dir | length > 0 %}:/opt/work{% endif %}{% if composition_hermes_obsidian_vault_dir | length > 0 %}:/opt/obsidian/charlie{% endif %}
