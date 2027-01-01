@@ -236,6 +236,14 @@
     mode: "0755"
   when: state | default('present') == 'present' and composition_hermes_work_dir | length > 0
 
+# A bind mount of a path that is not mounted yet would be created by docker on
+# the parent filesystem, and the agent would write notes that never sync.
+- name: Check the Obsidian vault directory is a mounted dataset
+  ansible.builtin.command: mountpoint -q {{ composition_hermes_obsidian_vault_dir }}
+  changed_when: false
+  check_mode: false
+  when: state | default('present') == 'present' and composition_hermes_obsidian_vault_dir | length > 0
+
 # This container has exactly one Hermes identity: the built-in "default"
 # profile. config.yaml.j2 reads composition_hermes_* directly, so no
 # per-call vars are needed here (unlike composition-hermes-agent, which

@@ -413,6 +413,19 @@ composition_hermes_share_dir: ""
 composition_hermes_work_dir: ""
 
 # -------------------------------------------------------------------
+# OBSIDIAN VAULT
+# Optional host path of an Obsidian vault, bind-mounted read-write at
+# /opt/obsidian/charlie so the `obsidian` skill (filesystem-first) can read and
+# edit notes. Point OBSIDIAN_VAULT_PATH at /opt/obsidian/charlie through
+# composition_hermes_mcp_env plus composition_hermes_mcp_env_extra_deliveries
+# (that is what writes a value to the launch profile's and every routed
+# profile's .env). The directory must already be the mounted vault dataset;
+# this role does not sync it, and refuses to mount a plain directory. Same host
+# user as the container's HERMES_UID, so the agent can write. Empty = no mount.
+# -------------------------------------------------------------------
+composition_hermes_obsidian_vault_dir: ""
+
+# -------------------------------------------------------------------
 # AGENTMEMORY PROFILE (optional)
 # One named Hermes profile wired to the shared agentmemory store
 # (composition-agentmemory on camina) through the upstream native provider

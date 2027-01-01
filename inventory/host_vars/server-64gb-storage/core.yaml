@@ -553,6 +553,10 @@ composition_hermes_share_dir: "{{ composition_syncthing_data_path }}/hermes-shar
 # Dedicated dataset for user-related agent work, snapshotted with the
 # rest of slowpool/charlie. Mounted into the container at /opt/work.
 composition_hermes_work_dir: /slowpool/charlie/hermes
+# The Charlie vault, read-write, for the `obsidian` skill (OBSIDIAN_VAULT_PATH
+# in composition_hermes_mcp_env). Replaces the obsidian MCP entry; every
+# profile in the container shares this mount.
+composition_hermes_obsidian_vault_dir: "{{ composition_obsidian_headless_vault_root }}/charlie"
 composition_hermes_github_app: true
 composition_hermes_gh: true
 composition_hermes_playrunner: true
@@ -623,21 +627,15 @@ composition_hermes_mcp_servers:
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_EMAIL_TOKEN}"
-  # The old mcp-knowledge server, split into these two (meta#77). Each has
-  # its own bearer token, so a caller's access to bookmarks and to the vault
-  # is separate. Bubbles (profile secretary) names MCP_KARAKEEP_BUBBLES_TOKEN
-  # and MCP_OBSIDIAN_BUBBLES_TOKEN in her own config.yaml (see
-  # composition_hermes_mcp_env_extra_deliveries).
+  # Bubbles (profile secretary) names MCP_KARAKEEP_BUBBLES_TOKEN in her own
+  # config.yaml (see composition_hermes_mcp_env_extra_deliveries). The Obsidian
+  # vault is not an MCP server for Hermes: it is mounted (see
+  # composition_hermes_obsidian_vault_dir) and read by the `obsidian` skill.
   karakeep:
     url: "https://mcp-karakeep.{{ domainname_infra }}/mcp"
     enabled: true
     headers:
       Authorization: "Bearer ${MCP_KARAKEEP_TOKEN}"
-  obsidian:
-    url: "https://mcp-obsidian.{{ domainname_infra }}/mcp"
-    enabled: true
-    headers:
-      Authorization: "Bearer ${MCP_OBSIDIAN_TOKEN}"
   pim:
     url: "https://mcp-pim.{{ domainname_infra }}/mcp"
     enabled: true
@@ -725,17 +723,18 @@ composition_hermes_mcp_servers:
 # it is delivered anyway. It is listed here because Kryten (profile
 # `homeassistant`, app-made, config not rendered by this role) names it in her
 # own config.yaml: removing the root entry must not strand her.
-composition_hermes_mcp_env_extra_deliveries: [MCP_KARAKEEP_BUBBLES_TOKEN, MCP_OBSIDIAN_BUBBLES_TOKEN, MCP_HOMEASSISTANT_PATH]
+composition_hermes_mcp_env_extra_deliveries: [MCP_KARAKEEP_BUBBLES_TOKEN, MCP_HOMEASSISTANT_PATH, OBSIDIAN_VAULT_PATH]
 
 composition_hermes_mcp_env:
   MCP_DEVOPS_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Devops', 'mcp token hermes') }}"
   MCP_EMAIL_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Email', 'mcp token hermes') }}"
   MCP_KARAKEEP_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token hermes') }}"
-  MCP_OBSIDIAN_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token hermes') }}"
+  # Where the vault is mounted in the container. Not a credential: it rides
+  # the same env-file delivery so routed profiles see it too.
+  OBSIDIAN_VAULT_PATH: /opt/obsidian/charlie
   # Bubbles' own tokens: same servers, a `bubbles` caller label in the usage
   # log. Delivered through composition_hermes_mcp_env_extra_deliveries.
   MCP_KARAKEEP_BUBBLES_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Karakeep', 'mcp token bubbles') }}"
-  MCP_OBSIDIAN_BUBBLES_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Obsidian', 'mcp token bubbles') }}"
   MCP_PIM_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Pim', 'mcp token hermes') }}"
   MCP_INDIEWEB_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Indieweb', 'mcp token hermes') }}"
   MCP_LOCATION_TOKEN: "{{ lookup('onepassword_connect', 'App - MCP Location', 'mcp token hermes') }}"

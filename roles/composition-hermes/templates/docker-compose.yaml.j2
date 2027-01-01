@@ -36,6 +36,12 @@ services:
       # HERMES_UID, so the agent can write freely.
       - "{{ composition_hermes_work_dir }}:/opt/work"
 {% endif %}
+{% if composition_hermes_obsidian_vault_dir | length > 0 %}
+      # An Obsidian vault (composition_hermes_obsidian_vault_dir), read-write,
+      # for the `obsidian` skill (OBSIDIAN_VAULT_PATH). Something else keeps it
+      # in sync with Obsidian Sync; every write here reaches Charlie's devices.
+      - "{{ composition_hermes_obsidian_vault_dir }}:/opt/obsidian/charlie"
+{% endif %}
       - /etc/localtime:/etc/localtime:ro
 {% if composition_hermes_gh %}
       # Shim on PATH: loads the rotating App token, then runs /opt/data/bin/gh-real.
