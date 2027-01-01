@@ -42,6 +42,12 @@ services:
       # in sync with Obsidian Sync; every write here reaches Charlie's devices.
       - "{{ composition_hermes_obsidian_vault_dir }}:/opt/obsidian/charlie"
 {% endif %}
+{% if composition_hermes_managed_scope %}
+      # Hermes' managed scope (composition_hermes_managed_scope): config every
+      # profile reads and none can edit - providers, the Webapp sign-in and the
+      # MCP server definitions. Read-only: only this role changes it.
+      - "{{ composition_hermes_managed_scope_dir }}:/etc/hermes:ro"
+{% endif %}
       - /etc/localtime:/etc/localtime:ro
 {% if composition_hermes_gh %}
       # Shim on PATH: loads the rotating App token, then runs /opt/data/bin/gh-real.

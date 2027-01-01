@@ -206,6 +206,40 @@
     mode: "0700"
   when: state | default('present') == 'present'
 
+# Hermes' managed scope: the config every profile reads and none can edit
+# (providers, the Webapp sign-in, the MCP server definitions). Created before
+# compose starts, or docker would create the bind path as root:root. See
+# composition_hermes_managed_scope in defaults/main.yaml.
+- name: Validate the managed scope
+  ansible.builtin.assert:
+    that:
+      # The filter refuses a server declared disabled: pinned in the managed
+      # layer it would switch that server on for every profile.
+      - composition_hermes_mcp_servers | hermes_mcp_definitions is mapping
+    fail_msg: composition_hermes_mcp_servers must not declare a server disabled.
+  when: state | default('present') == 'present' and composition_hermes_managed_scope
+
+- name: Ensure the managed scope directory exists
+  ansible.builtin.file:
+    path: "{{ composition_hermes_managed_scope_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: state | default('present') == 'present' and composition_hermes_managed_scope
+
+# No secrets in it (placeholders and a public provider label only), so it is
+# world-readable like the compose file.
+- name: Deploy the managed scope config
+  ansible.builtin.template:
+    src: managed-config.yaml.j2
+    dest: "{{ composition_hermes_managed_scope_dir }}/config.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: state | default('present') == 'present' and composition_hermes_managed_scope
+  notify: Restart Hermes
+
 # Pin the share directory's ownership whichever side created it: the
 # syncthing container creates it when the folder is added, but if this
 # compose deploys first, docker would create the missing bind path as
@@ -860,6 +894,113 @@
   when: >-
     state | default('present') == 'present'
     and composition_hermes_agentmemory_profile | length > 0
+
+# ----------------------------
+# Managed profiles
+# ----------------------------
+
+# Profiles beside the launch profile are created when missing and get a
+# starting on/off entry for every managed MCP server. The servers are defined
+# once, in the managed scope; the entry is the profile's own choice, and only
+# a server with an entry can be flipped by `hermes mcp enable|disable` or the
+# dashboard. An entry that exists is never touched (hermes_mcp_seed), so the
+# choice is Hermes' and the user's from then on. The file is rewritten only
+# when the seed adds something, so Restart Hermes is not fired by Hermes
+# reformatting its own file.
+- name: Validate the managed profiles
+  ansible.builtin.assert:
+    that:
+      - composition_hermes_profiles is mapping
+      - composition_hermes_managed_scope | bool
+      - composition_hermes_multiplex_profiles | bool
+      - composition_hermes_profiles.keys() | reject('match', '^[a-z][a-z0-9_]*$') | list | length == 0
+      # Every server a profile starts on must exist in the root table; a typo
+      # would otherwise leave the server off without a word.
+      - >-
+        composition_hermes_profiles.values()
+        | map(attribute='mcp_enabled', default=[]) | flatten | unique
+        | difference(composition_hermes_mcp_servers.keys()) | length == 0
+    fail_msg: >-
+      composition_hermes_profiles needs lowercase profile names, multiplex
+      mode (composition_hermes_multiplex_profiles: true), the managed scope
+      (composition_hermes_managed_scope: true), and mcp_enabled entries that
+      all name a key of composition_hermes_mcp_servers.
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+
+# Before the MCP env-file delivery below (it discovers profile directories
+# live), so a newly created profile picks its values up in the same run.
+- name: Check the managed profile homes
+  ansible.builtin.stat:
+    path: "{{ composition_config }}/data/profiles/{{ hermes_profile }}"
+  loop: "{{ composition_hermes_profiles.keys() | list }}"
+  loop_control:
+    loop_var: hermes_profile
+  register: _hermes_profile_homes
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+
+- name: Create the managed profiles that do not exist yet
+  community.docker.docker_container_exec:
+    container: "{{ composition_name }}"
+    command: >-
+      hermes profile create {{ hermes_profile }}
+      {{ ('--description ' ~ (composition_hermes_profiles[hermes_profile].description | quote))
+         if composition_hermes_profiles[hermes_profile].description | default('') | length > 0 else '' }}
+  loop: >-
+    {{ _hermes_profile_homes.results | default([])
+       | selectattr('stat.exists', 'equalto', false)
+       | map(attribute='hermes_profile') | list }}
+  loop_control:
+    loop_var: hermes_profile
+  changed_when: true
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+  notify: Restart Hermes
+
+- name: Read the managed profiles' configs
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/profiles/{{ hermes_profile }}/config.yaml"
+  loop: "{{ composition_hermes_profiles.keys() | list }}"
+  loop_control:
+    loop_var: hermes_profile
+  register: _hermes_profile_seeds
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+
+# plugins/filters/hermes_mcp_seed.py: adds `enabled: true|false` for each
+# managed server the profile has no entry for, and nothing else.
+- name: Work out which managed profiles need their MCP toggles seeded
+  ansible.builtin.set_fact:
+    _hermes_profile_seeded: >-
+      {{ _hermes_profile_seeded | default({})
+         | combine({hermes_profile.hermes_profile: _hermes_profile_result}) }}
+    _hermes_profile_dirty: >-
+      {{ (_hermes_profile_dirty | default([]))
+         + ([hermes_profile.hermes_profile] if _hermes_profile_result != _hermes_profile_current else []) }}
+  vars:
+    _hermes_profile_current: "{{ hermes_profile.content | b64decode | from_yaml }}"
+    _hermes_profile_result: >-
+      {{ _hermes_profile_current
+         | hermes_mcp_seed(composition_hermes_mcp_servers.keys() | list,
+                           composition_hermes_profiles[hermes_profile.hermes_profile].mcp_enabled | default(None)) }}
+  loop: "{{ _hermes_profile_seeds.results | default([]) }}"
+  loop_control:
+    loop_var: hermes_profile
+    label: "{{ hermes_profile.hermes_profile }}"
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+
+- name: Seed the managed profiles' MCP toggles
+  ansible.builtin.copy:
+    content: "{{ _hermes_profile_seeded[hermes_profile] | to_nice_yaml(indent=2) }}"
+    dest: "{{ composition_config }}/data/profiles/{{ hermes_profile }}/config.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  loop: "{{ _hermes_profile_dirty | default([]) }}"
+  loop_control:
+    loop_var: hermes_profile
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_profiles | length > 0
+  notify: Restart Hermes
 
 # ----------------------------
 # MCP placeholder env-file delivery

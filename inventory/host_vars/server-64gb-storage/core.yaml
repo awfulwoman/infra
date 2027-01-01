@@ -604,6 +604,33 @@ composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - 
 # Their tokens already ride the generic routed-profile .env delivery.
 composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofox-browser]
 
+# Hermes' managed scope (roles/composition-hermes README, "Managed scope"):
+# the providers, the Webapp sign-in and the MCP server definitions live in one
+# file every profile reads and none can edit, instead of being rendered into
+# the launch profile's config.yaml. Model, toolsets and skills stay with
+# Hermes and the user.
+composition_hermes_managed_scope: true
+
+# Profiles beside the launch profile, created when missing. mcp_enabled is the
+# managed servers that start ON for the profile, written once as its own
+# `enabled` entries; every other server starts OFF. After that the choice is
+# Hermes', the user's and the agents the user directs (`hermes mcp enable|
+# disable`, the dashboard toggle), and the role never changes it. Taken from
+# what each profile runs today, so nothing switches on or off by itself.
+# homeassistant is given to the homeassistant profile (Kryten) deliberately;
+# devops starts off in coding, where the agentmemory block above gives it only
+# what is listed there.
+composition_hermes_profiles:
+  coding:
+    mcp_enabled: [agentmemory, playrunner, searxng, camofox-browser]
+  homeassistant:
+    mcp_enabled: [homeassistant]
+  researcher:
+    mcp_enabled: [camofox-browser, searxng, weather]
+  secretary:
+    mcp_enabled: [email, location, pim, weather]
+
+
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).
 # Excluded: knuspr (loopback proxy inside agatha's container;

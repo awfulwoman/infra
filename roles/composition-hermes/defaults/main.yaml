@@ -487,3 +487,55 @@ composition_hermes_agentmemory_mcp_tools:
 # in the role's assert; the merge below always re-applies the trimmed
 # agentmemory shim entry, so the shim keep winning its key.
 composition_hermes_agentmemory_profile_mcp_servers: []
+
+# -------------------------------------------------------------------
+# MANAGED SCOPE
+# Hermes' managed scope is an administrator config layer that every profile
+# reads and none can edit: a directory holding config.yaml (and optionally
+# .env), at /etc/hermes in the container. Hermes overlays it on each
+# profile's own config.yaml at load time. A key pinned there wins in every
+# profile and `hermes config set` on it is refused with a message naming the
+# file; keys it does not set stay with the profile, Hermes and the user.
+#
+# With this on, the role writes templates/managed-config.yaml.j2 to
+# composition_hermes_managed_scope_dir, mounts it read-only at /etc/hermes,
+# and stops rendering these into the launch profile's config.yaml:
+#   - providers (composition_hermes_provider_*)
+#   - the Gateway Webapp and its sign-in (webapp, dashboard.oauth, trusted
+#     proxies)
+#   - the MCP server definitions (composition_hermes_mcp_servers)
+# They are the same for every profile and are infrastructure, not
+# preference. Each profile keeps its own on/off choice per server (see
+# composition_hermes_profiles). Model, toolsets, skills and the rest stay
+# with Hermes and the user.
+#
+# If the mounted file goes missing Hermes fails open: no sign-in provider
+# means the Webapp refuses to start, which is the safe direction.
+# -------------------------------------------------------------------
+composition_hermes_managed_scope: false
+composition_hermes_managed_scope_dir: "{{ composition_config }}/managed"
+
+# -------------------------------------------------------------------
+# PROFILES
+# Profiles beside the launch profile, created when missing, and their
+# starting choice of MCP servers. Needs composition_hermes_managed_scope.
+#
+#   composition_hermes_profiles:
+#     <name>:                        # lowercase, [a-z][a-z0-9_]*
+#       description: "..."           # used only when the profile is created
+#       mcp_enabled: [searxng, ...]  # optional: the managed servers that
+#                                    #   start ON for this profile; every
+#                                    #   other one starts OFF. Left out =
+#                                    #   all start on.
+#
+# The servers themselves are defined once, in the managed scope. What a
+# profile needs is its own on/off entry per server, because `hermes mcp
+# enable|disable` and the dashboard toggle can only flip a server the
+# profile's config.yaml has an entry for. The role writes a missing entry
+# once (plugins/filters/hermes_mcp_seed.py) and never touches one that
+# exists, so the choice is afterwards Hermes', the user's and the agents the
+# user directs. A server added to the role later gets its entry on the next
+# apply; a profile that has the entry keeps what it has.
+# The agentmemory profile above can be listed too.
+# -------------------------------------------------------------------
+composition_hermes_profiles: {}
