@@ -488,52 +488,79 @@ Desktop needs the other half separately: the backend installs on the gateway, bu
 `desktop/plugin.js` must be present on the client (Capabilities -> Plugins ->
 Rescan, then enable Memory Wiki; or Install from Git). Nothing here installs it.
 
-## Managed profiles
+## Managed scope
 
-Profiles beside the launch profile are independent islands: `hermes profile
-create` seeds the model block and stamps the config, and from then on Hermes
-keeps writing bookkeeping into the profile's `config.yaml` (`_config_version`,
-`known_*` lists, plugin stamps). The role therefore cannot render a profile's
-file whole the way it renders the launch profile's (see config.yaml ownership).
-It declares the keys it owns and merges them into the file's current content,
-as the agentmemory profile above already does.
+Hermes has an administrator config layer, the *managed scope*: a directory
+holding `config.yaml` (and optionally `.env`), at `/etc/hermes` in the
+container. Hermes overlays it on every profile's own `config.yaml` at load
+time. A key set there wins in every profile, and `hermes config set` on it is
+refused with a message naming the file. Keys it does not set stay with the
+profile, with Hermes and with the user. It never writes into the profile's
+file, so it cannot disagree with Hermes' own boot-time writes.
+
+`composition_hermes_managed_scope: true` makes the role write
+`templates/managed-config.yaml.j2` to `composition_hermes_managed_scope_dir`,
+mount it read-only at `/etc/hermes`, and stop rendering the same things into
+the launch profile's `config.yaml`:
+
+| In the managed scope (same everywhere, infrastructure) | Stays with Hermes and the user |
+|---|---|
+| providers | model, auxiliary and delegation models |
+| the Gateway Webapp, its public URL and trusted proxies | toolsets, skills |
+| Authentik sign-in (OIDC) | every profile's own `enabled` choice per MCP server |
+| MCP server definitions (url, headers, tool filters) | anything else in a profile's `config.yaml` |
+
+The launch profile's `config.yaml` is still rendered whole (model, terminal,
+the byte-stable boot pins in `test_hermes_config_immutable_render.py`); the
+managed scope only takes the sections above out of it.
+
+- **Lists are replaced, not merged, and a pinned leaf cannot be overridden.**
+  Put in the managed file only what is meant for every profile. In particular
+  it carries no `enabled` key on an MCP server: the filter
+  `hermes_mcp_definitions` strips it from `composition_hermes_mcp_servers`,
+  and refuses a server declared disabled there.
+- **`${VAR}` placeholders** in the managed servers resolve from each profile's
+  own secret scope - its `.env` under multiplex, never the container
+  environment - so the same definition can carry a different token per
+  profile, and a profile that lacks the value fails closed with the
+  placeholder left in place. The MCP env-file delivery below fills every
+  profile's `.env`.
+- **If the mount goes missing, Hermes fails open**: no sign-in provider, so
+  the Webapp refuses to start.
+- A per-profile header override on a server (an own `Authorization`) no longer
+  applies: the managed definition wins. Give the profile its own value for the
+  placeholder instead.
+
+## Profiles and their MCP servers
 
 ```yaml
 composition_hermes_profiles:
   researcher:
     description: "Used only when the profile is created"
-    mcp_servers:              # optional - exact set of root servers
-      searxng: {}
-      karakeep:               # root definition, deep-merged with this override
-        enabled: false
-    config:                   # optional - deep-merged, lists replaced
-      platform_toolsets:
-        cli: [memory]
+    mcp_enabled: [searxng, weather]   # start ON; every other managed server starts OFF
 ```
 
-- **`mcp_servers`**, when present, is the profile's whole MCP table: each name
-  must exist in `composition_hermes_mcp_servers` (the assert refuses a typo)
-  and is copied verbatim, then deep-merged with the override given. Anything
-  else in the file's `mcp_servers` is removed, which is how a server retired
-  from the role stops lingering in a profile. Leave the key out and the file's
-  table is left alone (the agentmemory profile's own tasks own theirs).
-- **`config`** is deep-merged into the file. A declared list is the whole list.
-  Keys it does not mention are never touched.
-- **Only a difference by value writes the file**, through
-  `plugins/filters/hermes_profile_config.py` (unit tested). A byte comparison
-  would fire `Restart Hermes` every time Hermes reformatted its own file. A
-  profile that does not exist is created first (with the description); one
-  that exists is never recreated.
-- `${VAR}` placeholders in the declared servers resolve from the profile's own
-  `.env`, which the MCP env-file delivery below fills for every profile
-  directory. An override that names a new placeholder (Bubbles' Karakeep token)
-  must be in `composition_hermes_mcp_env_extra_deliveries`.
+Every profile sees every managed server. Whether it uses one is the profile's
+own `mcp_servers.<name>.enabled`, and `hermes mcp enable|disable` and the
+dashboard toggle can only flip a server the profile's `config.yaml` already has
+an entry for (a server defined only in the managed scope reads "not found").
+So the role writes one `enabled: true|false` entry per managed server the
+profile lacks, through `plugins/filters/hermes_mcp_seed.py`, and never touches
+an entry that exists. From then on the choice is Hermes', the user's, and the
+agents the user directs; Ansible does not revert it. A server added to the role
+later is seeded on the next apply. A profile named here that does not exist is
+created; one that exists is never recreated. Leaving `mcp_enabled` out starts
+everything on.
 
-What this means in practice: a declared key changed in the Hermes UI (toolsets,
-disabled skills, a model) is put back on the next apply. Change it in the
-host's `composition_hermes_profiles` instead. Keys nobody declared stay
-Hermes-owned. Not managed yet: `SOUL.md`, the profile's `.env` values beyond
-the MCP placeholders, `profile.yaml` (description and UI metadata) and cron.
+- To turn a server on or off for a profile afterwards, use
+  `hermes -p <profile> config set mcp_servers.<name>.enabled true|false`
+  (works for a server only the managed scope defines; `hermes mcp disable` only
+  after the entry exists, which the seed guarantees). `hermes mcp remove` does
+  not remove a managed server from a profile: the managed definition wins.
+- The file is rewritten only when the seed adds something, so Hermes
+  reformatting its own file does not fire `Restart Hermes`.
+- Not managed: model, toolsets, skills, `SOUL.md`, `profile.yaml`, cron, and
+  the `.env` values beyond the MCP placeholders.
 
 ## Shared work (syncthing)
 
@@ -738,7 +765,8 @@ choices:
 | `composition_hermes_agentmemory_secret` | `""` | Shared bearer, delivered to the profile's `.env`; assert refuses empty |
 | `composition_hermes_agentmemory_project` | `""` | Optional `AGENTMEMORY_PROJECT_NAME` pin; empty = name projects like opencode does |
 | `composition_hermes_agentmemory_mcp_tools` | 3 read tools | Raw MCP names the profile's shim passes through |
-| `composition_hermes_profiles` | `{}` | Declared state for profiles beside the launch profile: exact `mcp_servers` (names from `composition_hermes_mcp_servers`, with overrides) and a deep-merged `config`; created when missing - see the Managed profiles section |
+| `composition_hermes_managed_scope` | `false` | Write the managed scope (providers, Webapp sign-in, MCP server definitions) to `composition_hermes_managed_scope_dir`, mount it at `/etc/hermes` and stop rendering those into the launch profile's `config.yaml` - see Managed scope |
+| `composition_hermes_profiles` | `{}` | Profiles beside the launch profile, created when missing, and the MCP servers that start on for each (`mcp_enabled`); needs the managed scope - see Profiles and their MCP servers |
 | `composition_hermes_agent_skills` | `false` | Sync the agents repo's flagged skills into `composition_hermes_agent_skills_profiles` - see Agent skills section |
 | `composition_hermes_agent_skills_repo` | `awfulwoman/agents` | Skills source repo, the Contents API and install identifiers' prefix |
 | `composition_hermes_agent_skills_profiles` | `[]` | Profiles the sync script targets; empty = install nothing |
