@@ -16,6 +16,15 @@
 # Secrets stay out of it. ${ENVVAR} placeholders resolve from the profile
 # secret scope - each profile's own .env under multiplex - which the role's
 # env-file delivery fills (see composition_hermes_mcp_env).
+
+# Hermes' boot installs its default plugins into a profile unless this is off.
+# With it off the pass refuses before it records anything, so the file Hermes
+# owns is not stamped and nothing is fetched at boot; explicit
+# `hermes plugins install` still works. The boot reads it with this layer
+# applied, so pinning it here reaches every profile, and the UI refuses a
+# change with a message naming this file.
+security:
+  allow_lazy_installs: false
 {% if composition_hermes_provider_key %}
 
 # Named user provider: the model picker labels this endpoint with `name`

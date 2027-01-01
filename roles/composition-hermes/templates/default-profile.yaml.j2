@@ -1,0 +1,98 @@
+# code: language=ansible
+# What the role holds the launch profile's config.yaml to
+# (composition_hermes_default_profile_merge). Read by the
+# hermes_default_config filter, never deployed as a file. Three kinds of key:
+#
+#   enforce  wins on every apply. Only what must be the same every time, and
+#            what Hermes' own boot pins itself.
+#   union    lists the role adds entries to and never removes from, so
+#            plugins the user switched on in the app stay on.
+#   seed     starting values, written only where the file has none, so a
+#            change made in the app is never reverted.
+#
+# Providers, the Webapp, the sign-in and the MCP server definitions are not
+# here: they are Hermes' managed scope (managed-config.yaml.j2). The MCP
+# on/off entries are seeded by the hermes_mcp_seed filter.
+enforce:
+  platforms:
+    api_server:
+      port: {{ composition_hermes_api_server_port }}
+  terminal:
+    backend: "{{ composition_hermes_terminal_backend }}"
+{% if composition_hermes_multiplex_profiles %}
+  # Hermes' boot writes this key itself when the file lacks it (with 2+
+  # profiles registered it is multiplex-only) and leaves a true one alone, so
+  # enforcing it cannot loop. It is not pinned in the managed scope: the
+  # boot reads it raw from this file, and a managed value would also reach
+  # every profile's own gateway process.
+  gateway:
+    multiplex_profiles: true
+{% endif %}
+{% set _plugins = [] %}
+{% if composition_hermes_mobile_app_connector %}
+{% set _plugins = _plugins + ['hermes-mobile-app-connector'] %}
+{% endif %}
+{% if composition_hermes_memory_wiki %}
+{% set _plugins = _plugins + ['memory-wiki'] %}
+{% endif %}
+union:
+{% if _plugins | length > 0 or composition_hermes_oidc %}
+  plugins:
+{% if _plugins | length > 0 %}
+    # The plugins the role installs stay loaded across rewrites of the file.
+    enabled:
+{% for _plugin in _plugins %}
+      - {{ _plugin }}
+{% endfor %}
+{% endif %}
+{% if composition_hermes_oidc %}
+    # Removes the bundled `basic` sign-in from the OIDC gate, so a
+    # `hermes webapp password` inside the container cannot switch sign-in back
+    # to a shared username and password.
+    disabled:
+      - basic
+{% endif %}
+{% endif %}
+{% if composition_hermes_disabled_toolsets | length > 0 %}
+  agent:
+    disabled_toolsets:
+{% for _ts in composition_hermes_disabled_toolsets %}
+      - {{ _ts }}
+{% endfor %}
+{% endif %}
+{% if _plugins | length == 0 and not composition_hermes_oidc and composition_hermes_disabled_toolsets | length == 0 %}
+  {}
+{% endif %}
+seed:
+  model:
+    default: "{{ composition_hermes_model }}"
+    provider: {{ composition_hermes_provider_key | default('custom', true) }}
+    base_url: "{{ composition_hermes_base_url }}"
+    api_key: "{{ composition_hermes_api_key }}"
+    context_length: {{ composition_hermes_context_length }}
+{% if composition_hermes_auxiliary_models | length > 0 %}
+  auxiliary:
+{% for _task, _model in composition_hermes_auxiliary_models.items() %}
+    {{ _task }}:
+      provider: {{ composition_hermes_provider_key | default('custom', true) }}
+      model: "{{ _model }}"
+      base_url: "{{ composition_hermes_base_url }}"
+      api_key: "{{ composition_hermes_api_key }}"
+{% endfor %}
+{% endif %}
+{% if composition_hermes_delegation_model | length > 0 %}
+  delegation:
+    provider: {{ composition_hermes_provider_key | default('custom', true) }}
+    model: "{{ composition_hermes_delegation_model }}"
+    base_url: "{{ composition_hermes_base_url }}"
+    api_key: "{{ composition_hermes_api_key }}"
+{% endif %}
+{% if composition_hermes_dashboard_theme or composition_hermes_dashboard_font %}
+  dashboard:
+{% if composition_hermes_dashboard_theme %}
+    theme: {{ composition_hermes_dashboard_theme }}
+{% endif %}
+{% if composition_hermes_dashboard_font %}
+    font: {{ composition_hermes_dashboard_font }}
+{% endif %}
+{% endif %}

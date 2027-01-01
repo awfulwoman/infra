@@ -29,6 +29,15 @@ def test_managed_scope_is_opt_in_in_the_role_and_on_for_this_host():
     assert DEFAULTS["composition_hermes_profiles"] == {}
 
 
+def test_the_managed_file_pins_lazy_installs_but_never_the_multiplex_flag():
+    # the boot's default-plugin pass reads allow_lazy_installs with the managed layer applied, so the pin holds
+    assert re.search(r"^security:\n  allow_lazy_installs: false$", MANAGED_J2, re.M)
+    # the boot reads gateway.multiplex_profiles RAW from the launch profile's file, so a pin would not stop its
+    # write, and the gateway config loader does apply the layer: a pin would reach every named profile's own
+    # gateway process (hermes -p <name> gateway run). The launch profile enforces it in its own file instead.
+    assert "multiplex_profiles" not in MANAGED_J2
+
+
 def test_the_managed_file_never_pins_enabled_for_a_server():
     # a pinned leaf wins in every profile and refuses edits, so `enabled` on a server would stop a profile
     # switching it off; the filter strips it from the root table. The only literal is the Webapp's own.
@@ -37,7 +46,7 @@ def test_the_managed_file_never_pins_enabled_for_a_server():
 
 
 def test_the_managed_file_holds_exactly_what_is_the_same_for_every_profile():
-    assert set(re.findall(r"^([a-z_]+):", MANAGED_J2, re.M)) == {"providers", "webapp", "dashboard"}
+    assert set(re.findall(r"^([a-z_]+):", MANAGED_J2, re.M)) == {"security", "providers", "webapp", "dashboard"}
     assert "{'mcp_servers':" in MANAGED_J2 or '{"mcp_servers":' in MANAGED_J2
 
 
