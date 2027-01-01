@@ -8,13 +8,6 @@
 # stay out of it: they arrive as environment variables from .environment_vars,
 # which takes precedence over /opt/data/.env. mcp_servers headers reference
 # ${ENVVAR} placeholders that Hermes interpolates from the process environment.
-{% if composition_hermes_managed_scope %}
-#
-# With composition_hermes_managed_scope the providers, the Webapp and its
-# sign-in, and the MCP server definitions are not here: they are Hermes'
-# managed scope (templates/managed-config.yaml.j2, mounted at /etc/hermes),
-# which every profile reads and none can edit.
-{% endif %}
 
 # Schema version this file is written against. Without it Hermes treats the
 # config as predating version 12 and refuses to migrate it. Read the value the
