@@ -604,6 +604,177 @@ composition_hermes_agentmemory_secret: "{{ lookup('onepassword_connect', 'App - 
 # Their tokens already ride the generic routed-profile .env delivery.
 composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofox-browser]
 
+# Managed profiles (roles/composition-hermes README, "Managed profiles"):
+# Ansible owns what is declared below and Hermes keeps the rest of each
+# profile's config.yaml. Declared from the running profiles, so the first
+# apply only changes what is called out here:
+#   - researcher: the retired obsidian MCP entry goes and the obsidian skill
+#     is enabled (the mounted vault replaces the MCP, see
+#     composition_hermes_obsidian_vault_dir).
+#   - secretary: her disabled, retired n8n and obsidian entries go.
+# The servers named here copy the root table (composition_hermes_mcp_servers)
+# verbatim, with the overrides shown: Bubbles' own Karakeep token, and
+# enabled: false for the ones she carries switched off. homeassistant is
+# granted to the homeassistant profile (Kryten) deliberately.
+# coding declares no mcp_servers: the agentmemory block above owns them.
+composition_hermes_profiles:
+  homeassistant:
+    mcp_servers:
+      homeassistant: {}
+    config:
+      platform_toolsets:
+        cli:
+        - clarify
+        - kanban
+        - memory
+        - session_search
+        - skills
+        api_server:
+        - kanban
+        - memory
+        - session_search
+        - skills
+        webhook:
+        - clarify
+        - kanban
+        cron:
+        - clarify
+        - kanban
+        - memory
+        - session_search
+        - skills
+  researcher:
+    mcp_servers:
+      camofox-browser: {}
+      searxng: {}
+      weather: {}
+    config:
+      platform_toolsets:
+        cli:
+        - memory
+      skills:
+        disabled:
+        - apple-notes
+        - apple-reminders
+        - architecture-diagram
+        - arxiv
+        - ascii-video
+        - awfulwoman-apple-mcp-servers
+        - awfulwoman-site-posting
+        - baoyu-infographic
+        - camofox-browser
+        - claude-code
+        - claude-design
+        - code-repos
+        - codebase-inspection
+        - codex
+        - competitor-news-monitor
+        - computer-use
+        - dogfood
+        - email-inbox-triage
+        - findmy
+        - github
+        - grounded-citations
+        - himalaya
+        - humanizer
+        - imessage
+        - manim-video
+        - microsoft-office
+        - p5js
+        - personal-organization
+        - popular-web-designs
+        - product-price-monitor
+        - requesting-code-review
+        - sdlc-review
+        - simplify-code
+        - songwriting-and-ai-music
+        - spike
+        - supply-chain-exposure-check
+        - systematic-debugging
+        - teams-meeting-pipeline
+        - test-driven-development
+        - web-search
+        - weekly-review-planning
+  secretary:
+    mcp_servers:
+      devops:
+        enabled: false
+      ebay:
+        enabled: false
+      email: {}
+      indieweb:
+        enabled: false
+      karakeep:
+        enabled: false
+        headers:
+          Authorization: Bearer ${MCP_KARAKEEP_BUBBLES_TOKEN}
+      location: {}
+      pim: {}
+      searxng:
+        enabled: false
+      weather: {}
+    config:
+      platform_toolsets:
+        cli:
+        - clarify
+        - computer_use
+        - connections
+        - cronjob
+        - delegation
+        - memory
+        - mobile_device
+        - session_search
+        - todo
+      skills:
+        disabled:
+        - apple-notes
+        - architecture-diagram
+        - arxiv
+        - baoyu-infographic
+        - claude-code
+        - codebase-inspection
+        - computer-use
+        - findmy
+        - github
+        - grounded-citations
+        - p5js
+        - simplify-code
+        - songwriting-and-ai-music
+        - teams-meeting-pipeline
+        - youtube-content
+      model:
+        default: '{{ composition_hermes_model }}'
+        provider: '{{ composition_hermes_provider_key }}'
+        base_url: '{{ composition_hermes_base_url }}'
+        api_mode: chat_completions
+  coding:
+    config:
+      model:
+        api_mode: anthropic_messages
+        base_url: https://api.anthropic.com
+        default: claude-sonnet-5-5
+        provider: anthropic
+      platform_toolsets:
+        cli:
+        - a2a
+        - clarify
+        - code_execution
+        - connections
+        - cronjob
+        - delegation
+        - file
+        - kanban
+        - memory
+        - mobile_device
+        - session_search
+        - skills
+        - terminal
+        - todo
+      terminal:
+        cwd: /opt/work/repos/awfulwoman
+      stt:
+        enabled: false
+
 # MCP servers this agent connects to. Mirrors the agent-on-agatha set over
 # the same public Traefik endpoints (the mcp-* services run on this host).
 # Excluded: knuspr (loopback proxy inside agatha's container;

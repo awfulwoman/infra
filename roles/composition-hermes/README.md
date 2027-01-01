@@ -488,6 +488,53 @@ Desktop needs the other half separately: the backend installs on the gateway, bu
 `desktop/plugin.js` must be present on the client (Capabilities -> Plugins ->
 Rescan, then enable Memory Wiki; or Install from Git). Nothing here installs it.
 
+## Managed profiles
+
+Profiles beside the launch profile are independent islands: `hermes profile
+create` seeds the model block and stamps the config, and from then on Hermes
+keeps writing bookkeeping into the profile's `config.yaml` (`_config_version`,
+`known_*` lists, plugin stamps). The role therefore cannot render a profile's
+file whole the way it renders the launch profile's (see config.yaml ownership).
+It declares the keys it owns and merges them into the file's current content,
+as the agentmemory profile above already does.
+
+```yaml
+composition_hermes_profiles:
+  researcher:
+    description: "Used only when the profile is created"
+    mcp_servers:              # optional - exact set of root servers
+      searxng: {}
+      karakeep:               # root definition, deep-merged with this override
+        enabled: false
+    config:                   # optional - deep-merged, lists replaced
+      platform_toolsets:
+        cli: [memory]
+```
+
+- **`mcp_servers`**, when present, is the profile's whole MCP table: each name
+  must exist in `composition_hermes_mcp_servers` (the assert refuses a typo)
+  and is copied verbatim, then deep-merged with the override given. Anything
+  else in the file's `mcp_servers` is removed, which is how a server retired
+  from the role stops lingering in a profile. Leave the key out and the file's
+  table is left alone (the agentmemory profile's own tasks own theirs).
+- **`config`** is deep-merged into the file. A declared list is the whole list.
+  Keys it does not mention are never touched.
+- **Only a difference by value writes the file**, through
+  `plugins/filters/hermes_profile_config.py` (unit tested). A byte comparison
+  would fire `Restart Hermes` every time Hermes reformatted its own file. A
+  profile that does not exist is created first (with the description); one
+  that exists is never recreated.
+- `${VAR}` placeholders in the declared servers resolve from the profile's own
+  `.env`, which the MCP env-file delivery below fills for every profile
+  directory. An override that names a new placeholder (Bubbles' Karakeep token)
+  must be in `composition_hermes_mcp_env_extra_deliveries`.
+
+What this means in practice: a declared key changed in the Hermes UI (toolsets,
+disabled skills, a model) is put back on the next apply. Change it in the
+host's `composition_hermes_profiles` instead. Keys nobody declared stay
+Hermes-owned. Not managed yet: `SOUL.md`, the profile's `.env` values beyond
+the MCP placeholders, `profile.yaml` (description and UI metadata) and cron.
+
 ## Shared work (syncthing)
 
 `composition_hermes_share_dir` names the host path of a syncthing
@@ -691,6 +738,7 @@ choices:
 | `composition_hermes_agentmemory_secret` | `""` | Shared bearer, delivered to the profile's `.env`; assert refuses empty |
 | `composition_hermes_agentmemory_project` | `""` | Optional `AGENTMEMORY_PROJECT_NAME` pin; empty = name projects like opencode does |
 | `composition_hermes_agentmemory_mcp_tools` | 3 read tools | Raw MCP names the profile's shim passes through |
+| `composition_hermes_profiles` | `{}` | Declared state for profiles beside the launch profile: exact `mcp_servers` (names from `composition_hermes_mcp_servers`, with overrides) and a deep-merged `config`; created when missing - see the Managed profiles section |
 | `composition_hermes_agent_skills` | `false` | Sync the agents repo's flagged skills into `composition_hermes_agent_skills_profiles` - see Agent skills section |
 | `composition_hermes_agent_skills_repo` | `awfulwoman/agents` | Skills source repo, the Contents API and install identifiers' prefix |
 | `composition_hermes_agent_skills_profiles` | `[]` | Profiles the sync script targets; empty = install nothing |

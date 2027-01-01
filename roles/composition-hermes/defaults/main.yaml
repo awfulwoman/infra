@@ -487,3 +487,30 @@ composition_hermes_agentmemory_mcp_tools:
 # in the role's assert; the merge below always re-applies the trimmed
 # agentmemory shim entry, so the shim keep winning its key.
 composition_hermes_agentmemory_profile_mcp_servers: []
+
+# -------------------------------------------------------------------
+# MANAGED PROFILES
+# Declarative state for profiles beside the launch profile. Ansible is the
+# owner of what is declared here; Hermes keeps everything else in the
+# profile's config.yaml (its stamps, _config_version, known_* lists), so the
+# role merges and never renders the file whole - see the README section
+# "Managed profiles".
+#
+#   composition_hermes_profiles:
+#     <name>:                        # lowercase, [a-z][a-z0-9_]*
+#       description: "..."           # used only when the profile is created
+#       mcp_servers:                 # optional. When present the profile's
+#         searxng: {}                #   mcp_servers is EXACTLY these root
+#         karakeep:                  #   composition_hermes_mcp_servers names,
+#           headers: {...}           #   each copied verbatim and deep-merged
+#                                    #   with the override given here
+#       config: {...}                # optional; deep-merged into the profile
+#                                    #   config.yaml, lists replaced
+#
+# The ${VAR} placeholders in those servers resolve from the profile's own
+# .env, which the MCP env-file delivery below already fills for every
+# profile directory. A profile named here that does not exist is created;
+# one that exists is never recreated. The agentmemory profile above can be
+# listed too: leave its mcp_servers out, that block owns them.
+# -------------------------------------------------------------------
+composition_hermes_profiles: {}
