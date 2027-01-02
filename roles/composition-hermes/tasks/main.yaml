@@ -291,7 +291,78 @@
     group: "{{ ansible_user }}"
     # Hermes normalises this file to 0640 on start; match it for idempotency.
     mode: "0640"
-  when: state | default('present') == 'present' and composition_hermes_manage_config
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_manage_config
+    and not composition_hermes_default_profile_merge
+  notify: Restart Hermes
+
+# Launch profile config as declared keys (composition_hermes_default_profile_merge):
+# Hermes owns the file, the role merges what it declares into it. See the
+# defaults for what is enforced, added to or seeded, and
+# plugins/filters/hermes_default_config.py for the merge. The file is
+# rewritten only when the merge changes it by value, so Hermes' own writes
+# (boot stamps, reformatting) never fire Restart Hermes.
+- name: Validate the launch profile merge
+  ansible.builtin.assert:
+    that:
+      - composition_hermes_managed_scope | bool
+      - composition_hermes_manage_config | bool
+      - composition_hermes_default_mcp_enabled is none or composition_hermes_default_mcp_enabled is sequence
+      - >-
+        (composition_hermes_default_mcp_enabled | default([], true))
+        | difference(composition_hermes_mcp_servers.keys()) | length == 0
+    fail_msg: >-
+      composition_hermes_default_profile_merge needs the managed scope
+      (composition_hermes_managed_scope: true), Ansible-managed config, and
+      composition_hermes_default_mcp_enabled naming only keys of
+      composition_hermes_mcp_servers.
+  when: state | default('present') == 'present' and composition_hermes_default_profile_merge
+
+# A fresh volume has no file yet. Only the schema version goes in (Hermes
+# refuses to migrate a file without one); the merge below seeds the rest in
+# the same run. force: false leaves an existing file alone.
+- name: Create the launch profile config.yaml when the volume has none
+  ansible.builtin.copy:
+    content: "_config_version: {{ composition_hermes_config_version }}\n"
+    dest: "{{ composition_config }}/data/config.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0640"
+    force: false
+  when: state | default('present') == 'present' and composition_hermes_default_profile_merge
+
+- name: Read the launch profile config.yaml
+  ansible.builtin.slurp:
+    src: "{{ composition_config }}/data/config.yaml"
+  register: _hermes_default_seed
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_default_profile_merge
+
+# Chained: declared keys first, then the on/off entry for each managed MCP
+# server the file has none for (hermes_mcp_seed).
+- name: Work out the launch profile config.yaml
+  ansible.builtin.set_fact:
+    _hermes_default_current: "{{ _hermes_default_seed.content | b64decode | from_yaml | default({}, true) }}"
+    _hermes_default_result: >-
+      {{ (_hermes_default_seed.content | b64decode | from_yaml | default({}, true))
+         | hermes_default_config(lookup('ansible.builtin.template', 'default-profile.yaml.j2') | from_yaml)
+         | hermes_mcp_seed(composition_hermes_mcp_servers.keys() | list, composition_hermes_default_mcp_enabled) }}
+  no_log: true
+  when: state | default('present') == 'present' and composition_hermes_default_profile_merge
+
+- name: Deploy the launch profile config.yaml
+  ansible.builtin.copy:
+    content: "{{ _hermes_default_result | to_nice_yaml(indent=2) }}"
+    dest: "{{ composition_config }}/data/config.yaml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0640"
+  no_log: true
+  when: >-
+    state | default('present') == 'present'
+    and composition_hermes_default_profile_merge
+    and _hermes_default_result != _hermes_default_current
   notify: Restart Hermes
 
 # GitHub App token: key and mint helper on the host (outside the container

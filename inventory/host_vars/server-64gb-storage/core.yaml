@@ -611,6 +611,13 @@ composition_hermes_agentmemory_profile_mcp_servers: [playrunner, searxng, camofo
 # Hermes and the user.
 composition_hermes_managed_scope: true
 
+# The launch profile's config.yaml as declared keys merged into the file Hermes
+# owns (roles/composition-hermes defaults, "LAUNCH PROFILE CONFIG"), not a file
+# rendered whole: the API port, terminal backend and multiplex flag are
+# enforced, the role's plugins are added to, and the model and the MCP on/off
+# entries are seeded once and then the user's.
+composition_hermes_default_profile_merge: true
+
 # Profiles beside the launch profile, created when missing. mcp_enabled is the
 # managed servers that start ON for the profile, written once as its own
 # `enabled` entries; every other server starts OFF. After that the choice is

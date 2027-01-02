@@ -509,10 +509,13 @@ the launch profile's `config.yaml`:
 | the Gateway Webapp, its public URL and trusted proxies | toolsets, skills |
 | Authentik sign-in (OIDC) | every profile's own `enabled` choice per MCP server |
 | MCP server definitions (url, headers, tool filters) | anything else in a profile's `config.yaml` |
+| `security.allow_lazy_installs: false`, so Hermes' boot fetches no plugins into any profile | |
 
-The launch profile's `config.yaml` is still rendered whole (model, terminal,
-the byte-stable boot pins in `test_hermes_config_immutable_render.py`); the
-managed scope only takes the sections above out of it.
+Unless `composition_hermes_default_profile_merge` is on (see config.yaml
+ownership), the launch profile's `config.yaml` is still rendered whole (model,
+terminal, the byte-stable boot pins in
+`test_hermes_config_immutable_render.py`); the managed scope only takes the
+sections above out of it.
 
 - **Lists are replaced, not merged, and a pinned leaf cannot be overridden.**
   Put in the managed file only what is meant for every profile. In particular
@@ -766,6 +769,8 @@ choices:
 | `composition_hermes_agentmemory_project` | `""` | Optional `AGENTMEMORY_PROJECT_NAME` pin; empty = name projects like opencode does |
 | `composition_hermes_agentmemory_mcp_tools` | 3 read tools | Raw MCP names the profile's shim passes through |
 | `composition_hermes_managed_scope` | `false` | Write the managed scope (providers, Webapp sign-in, MCP server definitions) to `composition_hermes_managed_scope_dir`, mount it at `/etc/hermes` and stop rendering those into the launch profile's `config.yaml` - see Managed scope |
+| `composition_hermes_default_profile_merge` | `false` | Merge declared keys into the launch profile's `config.yaml` instead of rendering it whole; needs the managed scope - see config.yaml ownership |
+| `composition_hermes_default_mcp_enabled` | `null` | Managed MCP servers that start on for the launch profile (null = all); written once, then the user's |
 | `composition_hermes_profiles` | `{}` | Profiles beside the launch profile, created when missing, and the MCP servers that start on for each (`mcp_enabled`); needs the managed scope - see Profiles and their MCP servers |
 | `composition_hermes_agent_skills` | `false` | Sync the agents repo's flagged skills into `composition_hermes_agent_skills_profiles` - see Agent skills section |
 | `composition_hermes_agent_skills_repo` | `awfulwoman/agents` | Skills source repo, the Contents API and install identifiers' prefix |
@@ -797,6 +802,44 @@ Matrix platform (infra#530).
 | `{{ composition_config }}/data` | Everything Hermes keeps: `config.yaml`, `.env`, `auth.json`, `SOUL.md`, `memories/`, `skills/`, `cron/`, `sessions/`, `logs/` |
 
 ## config.yaml ownership
+
+Two modes. With `composition_hermes_default_profile_merge: true` (needs the
+managed scope) the role does **not** own the file: Hermes does, as it owns
+every other profile's, and the role merges declared keys into it. Otherwise
+the role renders the whole file, described further down.
+
+### Declared keys (`composition_hermes_default_profile_merge`)
+
+`templates/default-profile.yaml.j2` declares three kinds of key, applied by
+`plugins/filters/hermes_default_config.py` (unit tested) and
+`hermes_mcp_seed.py`:
+
+| Kind | What | Behaviour |
+|---|---|---|
+| enforced | `platforms.api_server.port`, `terminal.backend`, `gateway.multiplex_profiles` (when the host serves profiles) | Put back on every apply. An edit to these in the app is reverted, silently. |
+| added to | `plugins.enabled` (the plugins the role installs), `plugins.disabled: [basic]` under OIDC, `agent.disabled_toolsets` | The role adds entries the file lacks and never removes one: a plugin you switch on in the app stays on. |
+| seeded once | the `model` block, `auxiliary`, `delegation`, dashboard theme and font, and an `enabled` entry per managed MCP server (`composition_hermes_default_mcp_enabled`, default all on) | Written only where the file has nothing. After that the value is yours and is never reverted. |
+
+- **Write on a difference in value only.** Boot stamps, reformatting and
+  migrations Hermes does to its own file never fire `Restart Hermes`, and a
+  stale `_config_version` no longer causes a restart on every apply.
+- **Fresh volume.** A missing file is created with just the schema version
+  (`composition_hermes_config_version`); the merge fills in the rest in the
+  same run.
+- **Switching a seeded value later.** Change it in the app (or with
+  `hermes config set`). The role's value only matters on a fresh volume. An
+  endpoint change in Ansible updates the provider in the managed scope but not
+  the `model.base_url` already seeded: change that one in the app too.
+- **Two settings are handled apart.** `security.allow_lazy_installs: false`
+  is pinned in the managed scope (Hermes' boot reads it with that layer applied, so
+  the UI refuses a change with a message; it reaches every profile, and
+  explicit `hermes plugins install` still works). `gateway.multiplex_profiles`
+  is enforced in the launch profile's file and deliberately not pinned in the
+  managed scope: the boot reads it raw from this file, and a managed value
+  would also reach every profile's own gateway process.
+- **Not declared, so yours:** toolsets, skills, every other key.
+
+### Whole-file render (`composition_hermes_default_profile_merge: false`)
 
 Ansible templates `config.yaml` on every run, so `hermes setup` and
 `hermes config set` inside the container do not survive. Change the role

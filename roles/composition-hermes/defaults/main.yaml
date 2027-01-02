@@ -327,6 +327,35 @@ composition_hermes_knuspr_proxy_bin: "{{ composition_config }}/data/bin/knuspr_m
 composition_hermes_manage_config: true
 
 # -------------------------------------------------------------------
+# LAUNCH PROFILE CONFIG: DECLARED KEYS, NOT A RENDERED FILE
+# With this on (it needs composition_hermes_managed_scope), the role stops
+# rendering the launch profile's config.yaml whole and merges declared keys
+# into the file Hermes owns (templates/default-profile.yaml.j2):
+#   - enforced on every apply: the API port, the terminal backend, the
+#     multiplex flag
+#   - added to, never removed from: the plugins the role installs, the
+#     toolsets it disables, `basic` in plugins.disabled under OIDC
+#   - seeded once, then yours: the model block, auxiliary and delegation
+#     models, dashboard theme and font, and the on/off entry of every managed
+#     MCP server (composition_hermes_default_mcp_enabled)
+# The file is rewritten only when that changes it by value, so Hermes'
+# own boot-time writes never fire Restart Hermes and edits made in the app
+# to anything not listed above are never reverted. A missing file is created
+# with just the schema version; the seed fills in the rest in the same run.
+# The two settings Hermes' boot must not change are handled apart: the
+# lazy-install switch is pinned in the managed scope (every profile reads it
+# with that layer applied), and the multiplex flag is enforced by this merge,
+# because the boot reads it raw from the launch profile's own file.
+# Off (default): config.yaml.j2 renders the whole file as before.
+# -------------------------------------------------------------------
+composition_hermes_default_profile_merge: false
+# The managed MCP servers that start ON for the launch profile. Null (the
+# default) starts them all on; a list starts only those on, every other one
+# off. Only entries the file lacks are written: after that the choice is
+# Hermes' and the user's.
+composition_hermes_default_mcp_enabled: null
+
+# -------------------------------------------------------------------
 # MATRIX (REMOVED)
 # infra#530: the Matrix platform is gone from this role and from the
 # composition-matrix homeserver it pointed at; the official mobile-app
